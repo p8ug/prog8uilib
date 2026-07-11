@@ -1,0 +1,18 @@
+# JetBrains IDE settings
+.idea/
+# build directory
+build/
+# CTags files
+.ctags
+.ctags.d/
+tags
+# stash directory
+save/
+# compiler library
+prog8lib-*
+# VICE screenshots
+vice-*.png
+# VICE recordings
+vice-*.avi
+vice-*.mp4
+vice-*.mov

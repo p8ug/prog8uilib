@@ -48,7 +48,7 @@ PCCARGSF256=-srcdirs src:src$(SEP)f256 -asmlist -target config$(SEP)f256.propert
 
 PROGS	= build/uilib-c64.prg build/uilib-cx16.prg build/uilib-pet32.prg build/uilib-c128.prg build/uilib-vic20.prg build/uilib-plus4.prg build/uilib-mega65.prg
 
-SRCS	= src/main.p8
+SRCS	= demo/main.p8 src/uilib.p8
 
 all: build $(PROGS)
 
@@ -83,7 +83,7 @@ build/uilib-mega65.prg: $(SRCS) src/mega65/uilib_platform.p8
 	$(PCC) $(PCCARGSM65) $<
 	mv build/main.prg build/uilib-mega65.prg
 
-build/uilib-f256.pgz: src/main.p8 src/main.p8 src/f256/uilib_platform.p8
+build/uilib-f256.pgz: $(SRCS) src/f256/uilib_platform.p8
 	$(PCC) $(PCCARGSF256) $<
 	mv build/main.bin build/uilib-f256.pgz
 

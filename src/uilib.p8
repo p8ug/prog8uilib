@@ -2,7 +2,7 @@
 %import textio
 %import uilib_platform
 ; various elements of the user interface.
-ui {
+uilib {
     ; C64 colors
     const ubyte COLOR_BLACK = 0
     const ubyte COLOR_WHITE = 1
@@ -104,7 +104,7 @@ ui {
     ; rounded corners, upper/graphics only
     ^^Theme theme5 = [$55, $49, $4a, $4b, $40, $40, $5d, $5d, $b2, $b1, $ab, $b3, $db]
 
-    ^^Theme theme_nosides = [ui.SPACE, ui.SPACE, ui.SPACE, ui.SPACE, $40, $40, ui.SPACE, ui.SPACE, 0, 0, 0, 0, 0]
+    ^^Theme theme_nosides = [uilib.SPACE, uilib.SPACE, uilib.SPACE, uilib.SPACE, $40, $40, uilib.SPACE, uilib.SPACE, 0, 0, 0, 0, 0]
 
     ; mismatched look ok?
     ;ubyte[theme_size] themeX = [$6c, $7b, $7c, $7e, $6f, $77, $67, $65, $b2, $b1, $ab, $b3, $db]
@@ -134,7 +134,7 @@ ui {
         if w.title != NULL
           window_title(w)
         if w.shadow != NULL
-          ui.window_shadow(w)
+          uilib.window_shadow(w)
     }
 
     ; clears *inside* the window outline

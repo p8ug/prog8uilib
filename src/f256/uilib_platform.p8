@@ -1,4 +1,51 @@
+; uilib for the F256.
+;
+; The F256 is an ISO target with its own font, and its colour byte is the
+; foreground in the high nibble and the background in the low nibble.
+; Not yet checked on the machine: the boxes use plain ASCII characters,
+; and the colours assume that the text palette is in the C64's order,
+; on the default background (2).
 uilib {
 %option merge
     alias text_color = f256.screen_color
+
+    const ubyte BACKGROUND = $02
+
+    const ubyte COLOR_BLACK = 0<<4 | BACKGROUND
+    const ubyte COLOR_WHITE = 1<<4 | BACKGROUND
+    const ubyte COLOR_RED = 2<<4 | BACKGROUND
+    const ubyte COLOR_CYAN = 3<<4 | BACKGROUND
+    const ubyte COLOR_PURPLE = 4<<4 | BACKGROUND
+    const ubyte COLOR_GREEN = 5<<4 | BACKGROUND
+    const ubyte COLOR_BLUE = 6<<4 | BACKGROUND
+    const ubyte COLOR_YELLOW = 7<<4 | BACKGROUND
+    const ubyte COLOR_ORANGE = 8<<4 | BACKGROUND
+    const ubyte COLOR_BROWN = 9<<4 | BACKGROUND
+    const ubyte COLOR_PINK = 10<<4 | BACKGROUND
+    const ubyte COLOR_DARK_GRAY = 11<<4 | BACKGROUND
+    const ubyte COLOR_DARK_GREY = 11<<4 | BACKGROUND
+    const ubyte COLOR_GRAY = 12<<4 | BACKGROUND
+    const ubyte COLOR_GREY = 12<<4 | BACKGROUND
+    const ubyte COLOR_LIGHT_GREEN = 13<<4 | BACKGROUND
+    const ubyte COLOR_LIGHT_BLUE = 14<<4 | BACKGROUND
+    const ubyte COLOR_LIGHT_GRAY = 15<<4 | BACKGROUND
+    const ubyte COLOR_LIGHT_GREY = 15<<4 | BACKGROUND
+
+    const ubyte GLYPH_SHADE = '#'
+    const ubyte GLYPH_BLOCK = '#'
+
+    ^^Theme theme_ascii = ['+', '+', '+', '+', '-', '-', '|', '|', '+', '+', '+', '+', '+']
+    ^^Theme theme_nosides = [' ', ' ', ' ', ' ', '-', '-', ' ', ' ', ' ', ' ', ' ', ' ', ' ']
+    ^^Theme theme_solid = ['#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#']
+    alias theme1 = theme_ascii
+    alias theme2 = theme_ascii
+    alias theme3 = theme_solid
+    alias theme4 = theme_nosides
+    alias theme5 = theme_ascii
+    alias theme_default = theme_ascii
+
+    ; the strings are ISO, as the screen is
+    sub screen_char(ubyte ch) -> ubyte {
+        return ch
+    }
 }

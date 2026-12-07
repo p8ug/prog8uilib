@@ -52,11 +52,18 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
   appended: `src/c64/uilib_platform.p8`, imported with
   `%import uilib_platform`.  It merges into the module's block with
-  `%option merge`.  Every target directory has the same set of files,
-  and a routine or variable that the portable code uses has to be in
-  all of them, with the same parameters.
+  `%option merge`.  Code that all the Commodore machines share (PETSCII
+  screen codes, themes, the C64 colours) is in `src/cbm/`, which
+  `p8lib.toml` puts behind each Commodore target's own directory.
+- The comment at the top of `src/uilib.p8` lists what every platform
+  file has to give (colours, glyphs, themes, `text_color`,
+  `screen_char`).  Each target has to give all of it, with the same
+  names and parameters.
+- Strings that the library draws are ordinary strings in the program's
+  encoding (PETSCII on Commodore machines, ISO on the F256), not `sc:`
+  strings: the library converts them with `screen_char`.
 - A new target needs a directory in `src/`, an entry under `[targets]`
-  in `p8lib.toml`, and its name in `TARGETS` in the `Makefile`.
+  in `p8lib.toml` (with `src/cbm` for a Commodore machine), and its name in `TARGETS` in the `Makefile`.
 - An address is not 16 bits on every machine: a parameter that takes
   `&array` is `^^ubyte`, not `uword`.
 - Try to use portable libraries, and create portable libraries and code

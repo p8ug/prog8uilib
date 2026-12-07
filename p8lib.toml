@@ -1,17 +1,17 @@
 [package]
 name = "uilib"
-description = "Simple text UI library. Just a start. Very incomplete."
+description = "Text user interface library: windows, with menus and input fields to come."
 license = ""
-prog8 = "12"            # the oldest version of the language this is written for
+prog8 = "12.2"           # the oldest version of the language this is written for
 
 [targets]
-c128   = ["src/c128"]
-c64    = ["src/c64"]
-cx16   = ["src/cx16"]
+c128   = ["src/c128", "src/cbm"]
+c64    = ["src/c64", "src/cbm"]
+cx16   = ["src/cx16", "src/cbm"]
 f256   = ["src/f256"]
-mega65 = ["src/mega65"]
-pet32  = ["src/pet32"]
-plus4  = ["src/plus4"]
-vic20  = ["src/vic20"]
+mega65 = ["src/mega65", "src/cbm"]
+pet32  = ["src/pet32", "src/cbm"]
+plus4  = ["src/plus4", "src/cbm"]
+vic20  = ["src/vic20", "src/cbm"]
 
 [dependencies]

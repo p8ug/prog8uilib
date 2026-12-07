@@ -68,7 +68,7 @@ get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
 # The demo, and the library it uses.
 MAIN	= demo/main.p8
-SRCS	= $(MAIN) src/uilib.p8
+SRCS	= $(MAIN) $(wildcard src/*.p8 src/cbm/*.p8)
 
 # A build, a check and a variable for the output file, for each machine.
 define DEFINE_TARGET

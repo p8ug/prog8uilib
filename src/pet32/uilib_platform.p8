@@ -1,4 +1,27 @@
+; uilib for the PET.  It has no colours: textio ignores them.
+%import uilib_cbm
+
 uilib {
 %option merge
-    ubyte text_color = $00
+    const ubyte text_color = 0
+
+    const ubyte COLOR_BLACK = 0
+    const ubyte COLOR_WHITE = 0
+    const ubyte COLOR_RED = 0
+    const ubyte COLOR_CYAN = 0
+    const ubyte COLOR_PURPLE = 0
+    const ubyte COLOR_GREEN = 0
+    const ubyte COLOR_BLUE = 0
+    const ubyte COLOR_YELLOW = 0
+    const ubyte COLOR_ORANGE = 0
+    const ubyte COLOR_BROWN = 0
+    const ubyte COLOR_PINK = 0
+    const ubyte COLOR_DARK_GRAY = 0
+    const ubyte COLOR_DARK_GREY = 0
+    const ubyte COLOR_GRAY = 0
+    const ubyte COLOR_GREY = 0
+    const ubyte COLOR_LIGHT_GREEN = 0
+    const ubyte COLOR_LIGHT_BLUE = 0
+    const ubyte COLOR_LIGHT_GRAY = 0
+    const ubyte COLOR_LIGHT_GREY = 0
 }

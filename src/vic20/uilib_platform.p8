@@ -1,4 +1,29 @@
+; uilib for the VIC-20.
+%import uilib_cbm
+
 uilib {
 %option merge
     alias text_color = cbm.COLOR
+
+    ; The VIC-20 has 8 character colours.  The C64's other colour names
+    ; are mapped to the closest of them.
+    const ubyte COLOR_BLACK = 0
+    const ubyte COLOR_WHITE = 1
+    const ubyte COLOR_RED = 2
+    const ubyte COLOR_CYAN = 3
+    const ubyte COLOR_PURPLE = 4
+    const ubyte COLOR_GREEN = 5
+    const ubyte COLOR_BLUE = 6
+    const ubyte COLOR_YELLOW = 7
+    const ubyte COLOR_ORANGE = COLOR_YELLOW
+    const ubyte COLOR_BROWN = COLOR_RED
+    const ubyte COLOR_PINK = COLOR_PURPLE
+    const ubyte COLOR_DARK_GRAY = COLOR_BLACK
+    const ubyte COLOR_DARK_GREY = COLOR_BLACK
+    const ubyte COLOR_GRAY = COLOR_BLACK
+    const ubyte COLOR_GREY = COLOR_BLACK
+    const ubyte COLOR_LIGHT_GREEN = COLOR_GREEN
+    const ubyte COLOR_LIGHT_BLUE = COLOR_BLUE
+    const ubyte COLOR_LIGHT_GRAY = COLOR_BLUE
+    const ubyte COLOR_LIGHT_GREY = COLOR_BLUE
 }

@@ -1,3 +1,0 @@
-[submodule "targets"]
-	path = targets
-	url = https://github.com/gillham/prog8targets.git

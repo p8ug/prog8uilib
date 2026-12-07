@@ -16,3 +16,14 @@ vice-*.png
 vice-*.avi
 vice-*.mp4
 vice-*.mov
+# IDE files
+.idea/
+# Prog8 reference information
+.prog8-reference/
+# Copied over Claude skills
+.claude/skills/
+# Python leftovers
+__pycache__/
+# temporary info
+temp/
+

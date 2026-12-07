@@ -29,4 +29,8 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 1024
+
+    ; what the machine needs before the library is used: nothing
+    sub init_platform() {
+    }
 }

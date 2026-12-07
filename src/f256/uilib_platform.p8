@@ -72,4 +72,8 @@ uilib {
             return ch | $20
         return ch
     }
+
+    ; what the machine needs before the library is used: nothing
+    sub init_platform() {
+    }
 }

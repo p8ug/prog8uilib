@@ -19,6 +19,7 @@
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
+;   init_platform()                   what the machine needs, run by init()
 ; and uilib_files_platform.p8 gives list_files() for the file picker.
 ;
 ; The parts: windows (here), menus (uilib_menu.p8), input fields
@@ -113,8 +114,11 @@ uilib {
     ubyte screen_width = txt.DEFAULT_WIDTH
     ubyte screen_height = txt.DEFAULT_HEIGHT
 
-    ; reads the size of the screen: call it after changing screen mode.
+    ; call it first, and after changing screen mode: it reads the size of
+    ; the screen.  On the Plus/4 it also makes the function keys give
+    ; KEY_F1 .. KEY_F8.
     sub init() {
+        init_platform()
         screen_width = txt.width()
         screen_height = txt.height()
     }

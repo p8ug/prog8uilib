@@ -8,4 +8,20 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 2048
+
+    ; The function keys type a string each, "GRAPHIC" for F1 and so on.
+    ; Make each string one character, the key's code on the C64, so that
+    ; getkey() sees KEY_F1 .. KEY_F8.  The KERNAL keeps the strings' lengths
+    ; at $055f and the strings after them, at $0567; the keys are in the
+    ; order F1, F2, F3, F4, F5, F6, F7, HELP (F8).
+    ; They stay so when the program ends.
+    ubyte[8] fkey_codes = [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8]
+
+    sub init_platform() {
+        ubyte i
+        for i in 0 to len(fkey_codes) - 1 {
+            @($055f + i) = 1
+            @($0567 + i) = fkey_codes[i]
+        }
+    }
 }

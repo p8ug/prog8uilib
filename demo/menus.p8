@@ -1,4 +1,3 @@
-%zeropage basicsafe
 %import textio
 %import strings
 %import uilib

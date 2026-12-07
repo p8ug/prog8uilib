@@ -184,7 +184,5 @@ VICE can run a demo without a window, type keys and save a screenshot:
 (`\x85` is F1, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
 `\x03` STOP, `\x14` DEL; `xvic`, `xpet` and `xplus4` take the same options.)
 
-The demos use `%zeropage basicsafe`: with the default zero page, the PET
-build crashes, because the pet32 target's `zp_kernalsafe` (in p8c 14)
-gives out $90-$96, the PET's interrupt vectors.  The `x16` tools, when there are
+The `x16` tools, when there are
 any, can load `build/menus-cx16.prg` and take a screenshot.

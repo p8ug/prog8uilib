@@ -48,4 +48,28 @@ uilib {
     sub screen_char(ubyte ch) -> ubyte {
         return ch
     }
+
+    ; reverse video: the font has no reversed characters, so the colour's
+    ; foreground and background swap
+    const ubyte REVERSE_BIT = 0
+
+    sub reverse_color(ubyte color) -> ubyte {
+        return (color << 4) | (color >> 4)
+    }
+
+    ; the screen under menus and dialogs
+    const uword SAVE_SIZE = 4096
+
+    ; waits for a key and returns it.  Not yet checked: which codes the
+    ; F256's cursor and function keys give, to map them to the KEY_ constants.
+    sub getkey() -> ubyte {
+        return txt.waitkey()
+    }
+
+    ; a letter in the case that a hotkey is compared in: lowercase
+    sub fold_case(ubyte ch) -> ubyte {
+        if ch >= 'A' and ch <= 'Z'
+            return ch | $20
+        return ch
+    }
 }

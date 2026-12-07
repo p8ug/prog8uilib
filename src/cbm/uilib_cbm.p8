@@ -9,15 +9,15 @@ uilib {
 
     ; box drawing themes, in screen codes.
     ; middle of character cells
-    ^^Theme theme1 = [$70, $6e, $6d, $7d, $40, $40, $5d, $5d, $b2, $b1, $ab, $b3, $db]
+    ^^Theme theme1 = [$70, $6e, $6d, $7d, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
     ; lines closer to inside, no sub-windows?
-    ^^Theme theme2 = [$6c, $7b, $7c, $7e, $62, $e2, $e1, $61, $b2, $b1, $ab, $b3, $db]
+    ^^Theme theme2 = [$6c, $7b, $7c, $7e, $62, $e2, $e1, $61, $72, $71, $6b, $73, $5b]
     ; full 8x8 bitmap (inverse space)
     ^^Theme theme3 = [$a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0]
     ; skinny lines no corners
     ^^Theme theme4 = [$20, $20, $20, $20, $64, $63, $67, $65, $20, $20, $20, $20, $20]
     ; rounded corners, upper/graphics only
-    ^^Theme theme5 = [$55, $49, $4a, $4b, $40, $40, $5d, $5d, $b2, $b1, $ab, $b3, $db]
+    ^^Theme theme5 = [$55, $49, $4a, $4b, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
     ; only the top and bottom lines
     ^^Theme theme_nosides = [$20, $20, $20, $20, $40, $40, $20, $20, $20, $20, $20, $20, $20]
     ; plain characters that every character set has
@@ -27,4 +27,29 @@ uilib {
 
     ; converts a character of a string (PETSCII) to a screen code
     alias screen_char = txt.petscii2scr
+
+    ; reverse video: the screen code's high bit, the colour stays
+    const ubyte REVERSE_BIT = $80
+
+    inline sub reverse_color(ubyte color) -> ubyte {
+        return color
+    }
+
+    ; waits for a key and returns it as one of the KEY_ constants, or as
+    ; the character typed.  The KEY_ constants are the Commodore's own
+    ; codes, and ESC (Commander X16, MEGA65, Plus/4) counts as STOP.
+    sub getkey() -> ubyte {
+        ubyte key = txt.waitkey()
+        if key == $1b
+            key = KEY_ESCAPE
+        return key
+    }
+
+    ; a letter in the case that a hotkey is compared in: PETSCII
+    ; shifted letters ($c1-$da) become unshifted ($41-$5a).
+    sub fold_case(ubyte ch) -> ubyte {
+        if ch >= $c1 and ch <= $da
+            return ch & $7f
+        return ch
+    }
 }

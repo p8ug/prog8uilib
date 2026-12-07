@@ -5,4 +5,7 @@
 uilib {
 %option merge
     alias text_color = cbm.COLOR
+
+    ; bytes for the screen under menus and dialogs
+    const uword SAVE_SIZE = 4096
 }

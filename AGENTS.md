@@ -33,21 +33,23 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 - This project uses `make` with instructions written in the `Makefile`.
   - After changing source code run `make check` to syntax check every
     machine (`make check-c64` for one).
-  - Run `make` to build the demo for every machine into
-    `build/uilib-<target>.prg` (`.pgz` for the f256).
+  - Run `make` to build every demo for every machine into
+    `build/<demo>-<target>.prg` (`.pgz` for the f256).
   - `make emu-<target>` builds one machine's demo and runs it in its
-    emulator (VICE, x16emu, xmega65); it does not return until the
-    window is closed.
+    emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
+    (the default) chooses it.  It does not return until the window is
+    closed.
 - `p8lib` reads `p8lib.toml` and gives each target's source directories.
   When running `p8c` directly, get them the same way as the `Makefile`:
-  `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/main.p8`.
+  `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/menus.p8`.
   Use `-check` for a fast syntax-only pass and `-o build/<file>` to keep
   the project clean.
 
 ## Repository rules
 
 - The library's source code goes in `src/`; the portable part is
-  `src/uilib.p8`.  The demo program is `demo/main.p8`.
+  `src/uilib.p8`, with the menus in `src/uilib_menu.p8`.  The demo
+  programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
   appended: `src/c64/uilib_platform.p8`, imported with
@@ -165,8 +167,16 @@ Directories with some example code written in Prog8:
 ## Testing Prog8 source code changes
 
 There is no automatic test.  After a change, run `make check` and `make`,
-then run the demo in an emulator (`make emu-c64`, `make emu-cx16`, ...).
-The demo draws a page of windows and waits for a key before each of the
-next pages.  For the C64 and the cx16, the `commodore64` and `x16` tools,
-when there are any, can load `build/uilib-c64.prg` or
-`build/uilib-cx16.prg` and take a screenshot.
+then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
+`windows` draws pages of windows and waits for a key before each of the
+next pages; `menus` is a menu bar with pull-downs and a pop-up.
+
+VICE can run a demo without a window, type keys and save a screenshot:
+
+    x64sc -default -model ntsc -warp -limitcycles 14000000 \
+        -keybuf-delay 300 -keybuf '\x85\x1d' -exitscreenshot shot.png \
+        -autostartprgmode 1 -autostart build/menus-c64.prg
+
+(`\x85` is F1, `\x1d` cursor right, `\x11` cursor down; `xvic`, `xpet`
+and `xplus4` take the same options.)  The `x16` tools, when there are
+any, can load `build/menus-cx16.prg` and take a screenshot.

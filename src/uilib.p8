@@ -1,6 +1,7 @@
 %import strings
 %import textio
 %import uilib_platform
+%import uilib_menu
 
 ; uilib: a small text user interface library.
 ;
@@ -78,6 +79,25 @@ uilib {
     const uword NULL = $0000
     const ubyte SPACE = sc:' '
 
+    ; the keys that getkey() returns: the Commodore's codes
+    const ubyte KEY_ENTER = $0d
+    const ubyte KEY_ESCAPE = $03        ; STOP, or ESC
+    const ubyte KEY_UP = $91
+    const ubyte KEY_DOWN = $11
+    const ubyte KEY_LEFT = $9d
+    const ubyte KEY_RIGHT = $1d
+    const ubyte KEY_HOME = $13
+    const ubyte KEY_DELETE = $14
+    const ubyte KEY_INSERT = $94
+    const ubyte KEY_F1 = $85
+    const ubyte KEY_F2 = $89
+    const ubyte KEY_F3 = $86
+    const ubyte KEY_F4 = $8a
+    const ubyte KEY_F5 = $87
+    const ubyte KEY_F6 = $8b
+    const ubyte KEY_F7 = $88
+    const ubyte KEY_F8 = $8c
+
     ; the size of the screen, set by init()
     ubyte screen_width = txt.DEFAULT_WIDTH
     ubyte screen_height = txt.DEFAULT_HEIGHT
@@ -94,6 +114,131 @@ uilib {
     sub put(ubyte col, ubyte row, ubyte char, ubyte color) {
         if col < screen_width and row < screen_height
             txt.setcc(col, row, char, color)
+    }
+
+    ; puts a screen code on the screen in reverse video when rev is true
+    sub put_rev(ubyte col, ubyte row, ubyte char, ubyte color, bool rev) {
+        if rev
+            put(col, row, char | REVERSE_BIT, reverse_color(color))
+        else
+            put(col, row, char, color)
+    }
+
+    ; puts count copies of a screen code in a row
+    sub fill(ubyte col, ubyte row, ubyte count, ubyte char, ubyte color, bool rev) {
+        repeat count {
+            put_rev(col, row, char, color, rev)
+            col++
+        }
+    }
+
+    ; the number of columns a label takes: its length without the '&'
+    ; that marks its hotkey
+    sub label_length(str label) -> ubyte {
+        ubyte length = 0
+        ubyte i = 0
+        while label[i] != 0 {
+            if label[i] != '&'
+                length++
+            i++
+        }
+        return length
+    }
+
+    ; the hotkey of a label, the character after its '&', in the case of
+    ; fold_case; 0 if it has none
+    sub label_hotkey(str label) -> ubyte {
+        ubyte i = 0
+        while label[i] != 0 {
+            if label[i] == '&'
+                return fold_case(label[i + 1])
+            i++
+        }
+        return 0
+    }
+
+    ; draws a label; the character after '&' is drawn in hot_color.
+    ; Returns the column after the label.
+    sub draw_label(ubyte col, ubyte row, str label, ubyte color, ubyte hot_color, bool rev) -> ubyte {
+        ubyte i = 0
+        ubyte tcolor = color
+        while label[i] != 0 {
+            if label[i] == '&'
+                tcolor = hot_color
+            else {
+                put_rev(col, row, screen_char(label[i]), tcolor, rev)
+                tcolor = color
+                col++
+            }
+            i++
+        }
+        return col
+    }
+
+    ; ---- saving and restoring the screen under menus and dialogs ----
+    ; A stack: restore_rect() puts back the rectangle of the last
+    ; save_rect() that is not yet restored.  Each one takes two bytes for
+    ; each character cell, and four more.  The size is the platform's
+    ; SAVE_SIZE.
+
+    ^^ubyte save_buffer = memory("uilib_save", SAVE_SIZE, 1)
+    uword save_top = 0
+
+    ; saves the characters and colours of a rectangle (the part that is on
+    ; the screen).  Returns false if the buffer has no room for it: then
+    ; nothing is saved and restore_rect() must not be called for it.
+    sub save_rect(ubyte col, ubyte row, ubyte width, ubyte height) -> bool {
+        if col >= screen_width or row >= screen_height
+            width = 0
+        else {
+            width = min(width, screen_width - col)
+            height = min(height, screen_height - row)
+        }
+        if width == 0
+            height = 0
+        uword need = (width as uword) * height * 2 + 4
+        if save_top + need > SAVE_SIZE
+            return false
+        ^^ubyte p = save_buffer + save_top
+        ubyte r, c
+        if width != 0 {
+            for r in row to row + height - 1 {
+                for c in col to col + width - 1 {
+                    p^^ = txt.getchr(c, r)
+                    p++
+                    p^^ = txt.getclr(c, r)
+                    p++
+                }
+            }
+        }
+        p[0] = col
+        p[1] = row
+        p[2] = width
+        p[3] = height
+        save_top += need
+        return true
+    }
+
+    ; puts back the last saved rectangle
+    sub restore_rect() {
+        if save_top == 0
+            return
+        ^^ubyte p = save_buffer + save_top - 4
+        ubyte col = p[0]
+        ubyte row = p[1]
+        ubyte width = p[2]
+        ubyte height = p[3]
+        save_top -= (width as uword) * height * 2 + 4
+        p = save_buffer + save_top
+        ubyte r, c
+        if width != 0 {
+            for r in row to row + height - 1 {
+                for c in col to col + width - 1 {
+                    txt.setcc(c, r, p[0], p[1])
+                    p += 2
+                }
+            }
+        }
     }
 
     ; draw a window defined by a ^^Window struct.

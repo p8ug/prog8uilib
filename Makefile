@@ -5,12 +5,15 @@
 # code is in src/<target>/uilib_platform.p8.  p8lib reads p8lib.toml to
 # give the -srcdirs of each target.
 #
+# The demos are in demo/, one program each: build/<demo>-<target>.prg.
+#
 # Make targets:
-# all:          builds the demo for every machine in TARGETS
-# check:        a syntax check of every machine, without building
-# check-<t>:    a syntax check of one machine
-# emu-<t>:      builds the demo for one machine and runs it in an emulator
-# disk:         a C64 disk image with the C64 demo
+# all:          builds every demo for every machine in TARGETS
+# check:        a syntax check of every demo on every machine
+# check-<t>:    a syntax check of every demo on one machine
+# emu-<t>:      builds a demo for one machine and runs it in an emulator;
+#               DEMO=windows (or menus, the default) chooses the demo
+# disk:         a C64 disk image with the C64 demos
 # clean:        removes everything in build/
 #
 
@@ -66,24 +69,30 @@ EXT_f256 := pgz
 
 get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
-# The demo, and the library it uses.
-MAIN	= demo/main.p8
-SRCS	= $(MAIN) $(wildcard src/*.p8 src/cbm/*.p8)
+# The demos, and the library they use.
+DEMOS	:= windows menus
+DEMO	?= menus
+LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
 
-# A build, a check and a variable for the output file, for each machine.
+# A build of one demo for one machine.
+define DEFINE_DEMO
+build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) src/$(1)/uilib_platform.p8 | build
+	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
+PROGS += build/$(2)-$(1).$(call get_ext,$(1))
+endef
+
+# The demos' builds, a check and a variable for the output file (the
+# demo DEMO), for each machine.
 define DEFINE_TARGET
 $(1)_SRCDIRS := $$(shell $$(P8LIB) srcdirs -target $(call get_ptarget,$(1)) --own)
 ifeq ($$(strip $$($(1)_SRCDIRS)),)
 $$(error Failed to resolve $(1) source directories using $$(P8LIB))
 endif
-PROG_$(1) := build/uilib-$(1).$(call get_ext,$(1))
-PROGS += $$(PROG_$(1))
-
-$$(PROG_$(1)): $$(SRCS) src/$(1)/uilib_platform.p8 | build
-	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
+PROG_$(1) := build/$$(DEMO)-$(1).$(call get_ext,$(1))
+$$(foreach d,$$(DEMOS),$$(eval $$(call DEFINE_DEMO,$(1),$$(d))))
 
 check-$(1):
-	$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(MAIN)
+	$$(foreach d,$$(DEMOS),$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) demo/$$(d).p8 &&) true
 endef
 
 PROGS :=
@@ -101,9 +110,9 @@ build:
 clean:
 	$(RM) build$(SEP)*
 
-disk: $(PROG_c64)
+disk: $(foreach d,$(DEMOS),build/$(d)-c64.prg)
 	c1541 -format $(DISKNAME),52 $(DISKTYPE) $(DISK)
-	c1541 -attach $(DISK) -write $(PROG_c64) uilib-c64,p
+	$(foreach d,$(DEMOS),c1541 -attach $(DISK) -write build/$(d)-c64.prg $(d) &&) true
 
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<
@@ -127,7 +136,7 @@ emu-mega65:	$(PROG_mega65)
 	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -prg $<
 
 emu-f256:	$(PROG_f256)
-	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:uilib.pgz
+	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:$(DEMO).pgz
 	(cd ../f256 && ./f256 f256k -sound none -window -resolution 1440x900 -harddisk ./sdcard.img)
 
 push-to-c64u:	$(PROG_c64)

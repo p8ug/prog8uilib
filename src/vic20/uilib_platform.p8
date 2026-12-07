@@ -26,4 +26,7 @@ uilib {
     const ubyte COLOR_LIGHT_BLUE = COLOR_BLUE
     const ubyte COLOR_LIGHT_GRAY = COLOR_BLUE
     const ubyte COLOR_LIGHT_GREY = COLOR_BLUE
+
+    ; bytes for the screen under menus and dialogs
+    const uword SAVE_SIZE = 1024
 }

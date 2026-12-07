@@ -2,7 +2,7 @@
 name = "uilib"
 description = "Text user interface library: windows, with menus and input fields to come."
 license = ""
-prog8 = "12.2"           # the oldest version of the language this is written for
+prog8 = "14"             # the oldest version of the language this is written for
 
 [targets]
 c128   = ["src/c128", "src/cbm"]

@@ -28,7 +28,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## Prog8 project
 - uilib is a small text user interface library for retro computers.
   The machines it builds for are the `TARGETS` of the `Makefile`:
-  c64, cx16, c128, pet32, vic20 (compiled as `vic20plus8`), plus4,
+  c64, cx16, c128, pet32, vic20 (compiled as `vic20plus24`, the 24 KB expansion), plus4,
   mega65 and f256.
 - This project uses `make` with instructions written in the `Makefile`.
   - After changing source code run `make check` to syntax check every
@@ -48,7 +48,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## Repository rules
 
 - The library's source code goes in `src/`; the portable part is
-  `src/uilib.p8`, with the menus in `src/uilib_menu.p8`.  The demo
+  `src/uilib.p8`, with the menus, input fields, lists and file picker in
+  `src/uilib_menu.p8`, `src/uilib_input.p8`, `src/uilib_list.p8` and
+  `src/uilib_files.p8`.  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
@@ -58,8 +60,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   screen codes, themes, the C64 colours) is in `src/cbm/`, which
   `p8lib.toml` puts behind each Commodore target's own directory.
 - The comment at the top of `src/uilib.p8` lists what every platform
-  file has to give (colours, glyphs, themes, `text_color`,
-  `screen_char`).  Each target has to give all of it, with the same
+  file has to give (colours, glyphs, themes, keys, reverse video, the
+  save buffer's size).  Each target has to give all of it, with the same
   names and parameters.
 - Strings that the library draws are ordinary strings in the program's
   encoding (PETSCII on Commodore machines, ISO on the F256), not `sc:`
@@ -169,7 +171,9 @@ Directories with some example code written in Prog8:
 There is no automatic test.  After a change, run `make check` and `make`,
 then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `windows` draws pages of windows and waits for a key before each of the
-next pages; `menus` is a menu bar with pull-downs and a pop-up.
+next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
+(Options, Target), an input field (Options, Name) and the file picker
+(File, Open).  For the file picker, attach a disk: `-8 disk.d64`.
 
 VICE can run a demo without a window, type keys and save a screenshot:
 
@@ -177,6 +181,10 @@ VICE can run a demo without a window, type keys and save a screenshot:
         -keybuf-delay 300 -keybuf '\x85\x1d' -exitscreenshot shot.png \
         -autostartprgmode 1 -autostart build/menus-c64.prg
 
-(`\x85` is F1, `\x1d` cursor right, `\x11` cursor down; `xvic`, `xpet`
-and `xplus4` take the same options.)  The `x16` tools, when there are
+(`\x85` is F1, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
+`\x03` STOP, `\x14` DEL; `xvic`, `xpet` and `xplus4` take the same options.)
+
+The demos use `%zeropage basicsafe`: with the default zero page, the PET
+build crashes, because the pet32 target's `zp_kernalsafe` (in p8c 14)
+gives out $90-$96, the PET's interrupt vectors.  The `x16` tools, when there are
 any, can load `build/menus-cx16.prg` and take a screenshot.

@@ -27,8 +27,8 @@ uilib {
         ubyte col       ; menubar_draw() sets the column of its title
     }
 
-    ; how menus look
-    struct MenuStyle {
+    ; how menus, lists and dialogs look
+    struct Style {
         ^^Theme theme       ; NULL for theme_default
         ubyte color
         ubyte hot_color     ; the colour of the hotkey characters
@@ -40,7 +40,7 @@ uilib {
         ^^Menu menus
         ubyte count
         ubyte row
-        ^^MenuStyle style
+        ^^Style style
     }
 
     ; the window that frames the open menu, and a pop-up's title
@@ -49,7 +49,7 @@ uilib {
 
     ; draws the menu bar: a reversed row with the menus' titles
     sub menubar_draw(^^MenuBar bar) {
-        ^^MenuStyle style = bar.style
+        ^^Style style = bar.style
         fill(0, bar.row, screen_width, SPACE, style.color, true)
         ubyte col = 1
         ^^Menu m = bar.menus
@@ -105,7 +105,7 @@ uilib {
 
     ; runs a pop-up menu with its upper left corner at col, row (moved left
     ; if it would not fit).  Returns the command of the chosen item, or 0.
-    sub menu_popup(^^Menu m, ^^MenuStyle style, ubyte col, ubyte row) -> ubyte {
+    sub menu_popup(^^Menu m, ^^Style style, ubyte col, ubyte row) -> ubyte {
         ubyte command
         ubyte key
         command, key = menu_run(m, style, col, row, false)
@@ -150,7 +150,7 @@ uilib {
     }
 
     ; draws one row of a menu's window: an item, or a separator line
-    sub menu_draw_item(^^Menu m, ^^MenuStyle style, ubyte index, bool selected) {
+    sub menu_draw_item(^^Menu m, ^^Style style, ubyte index, bool selected) {
         ^^MenuItem item = m.items + index
         ubyte col = menu_window.start_col
         ubyte row = menu_window.start_row + 1 + index
@@ -164,7 +164,7 @@ uilib {
             put(col + width - 1, row, t.ml, color)
             return
         }
-        if item.flags & MENU_DISABLED != 0 {
+        if (item.flags & MENU_DISABLED) != 0 {
             color = style.disabled_color
             hot_color = color
         }
@@ -177,7 +177,7 @@ uilib {
     ; Returns the command (0 for none) and the key that closed the menu:
     ; KEY_ENTER when an item was chosen, KEY_ESCAPE, or with bar_keys
     ; KEY_LEFT or KEY_RIGHT.
-    sub menu_run(^^Menu m, ^^MenuStyle style, ubyte col, ubyte row, bool bar_keys) -> ubyte, ubyte {
+    sub menu_run(^^Menu m, ^^Style style, ubyte col, ubyte row, bool bar_keys) -> ubyte, ubyte {
         ubyte width = menu_width(m)
         ubyte height = m.count + 2
         ubyte key
@@ -265,7 +265,7 @@ uilib {
     ; draws a menu's title on the menu bar: reversed like the bar, or
     ; normal when its menu is open
     sub menubar_title(^^MenuBar bar, ^^Menu m, bool open) {
-        ^^MenuStyle style = bar.style
+        ^^Style style = bar.style
         bool rev = not open
         put_rev(m.col, bar.row, SPACE, style.color, rev)
         ubyte end = draw_label(m.col + 1, bar.row, m.title, style.color, style.hot_color, rev)

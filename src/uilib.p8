@@ -2,6 +2,8 @@
 %import textio
 %import uilib_platform
 %import uilib_menu
+%import uilib_input
+%import uilib_list
 
 ; uilib: a small text user interface library.
 ;
@@ -13,6 +15,15 @@
 ;                                     box drawing themes
 ;   text_color                        the colour text is printed in
 ;   screen_char(ch) -> ubyte          a string's character as a screen code
+;   REVERSE_BIT, reverse_color(c)     how a character is shown in reverse
+;   SAVE_SIZE                         bytes for the screen under menus
+;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters
+;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
+; and uilib_files_platform.p8 gives list_files() for the file picker.
+;
+; The parts: windows (here), menus (uilib_menu.p8), input fields
+; (uilib_input.p8), lists (uilib_list.p8), and the file picker
+; (uilib_files.p8, imported on its own because it needs diskio).
 ;
 ; Strings, such as a window's title, are ordinary strings in the program's
 ; encoding: the library converts them for the screen.
@@ -173,6 +184,22 @@ uilib {
             i++
         }
         return col
+    }
+
+    ; draws at most width characters of a text, padded with spaces to width
+    sub draw_text(ubyte col, ubyte row, str text, ubyte width, ubyte color, bool rev) {
+        ubyte i = 0
+        while i < width and text[i] != 0 {
+            put_rev(col, row, screen_char(text[i]), color, rev)
+            col++
+            i++
+        }
+        fill(col, row, width - i, SPACE, color, rev)
+    }
+
+    ; true for a key that types a character, false for a control key
+    sub is_printable(ubyte key) -> bool {
+        return (key & $60) != 0 and key != $7f
     }
 
     ; ---- saving and restoring the screen under menus and dialogs ----

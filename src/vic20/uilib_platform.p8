@@ -20,12 +20,12 @@ uilib {
     const ubyte COLOR_PINK = COLOR_PURPLE
     const ubyte COLOR_DARK_GRAY = COLOR_BLACK
     const ubyte COLOR_DARK_GREY = COLOR_BLACK
-    const ubyte COLOR_GRAY = COLOR_BLACK
-    const ubyte COLOR_GREY = COLOR_BLACK
+    const ubyte COLOR_GRAY = COLOR_CYAN
+    const ubyte COLOR_GREY = COLOR_CYAN
     const ubyte COLOR_LIGHT_GREEN = COLOR_GREEN
-    const ubyte COLOR_LIGHT_BLUE = COLOR_BLUE
-    const ubyte COLOR_LIGHT_GRAY = COLOR_BLUE
-    const ubyte COLOR_LIGHT_GREY = COLOR_BLUE
+    const ubyte COLOR_LIGHT_BLUE = COLOR_CYAN
+    const ubyte COLOR_LIGHT_GRAY = COLOR_WHITE
+    const ubyte COLOR_LIGHT_GREY = COLOR_WHITE
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 1024

@@ -59,8 +59,8 @@ PCCARGS	?= -asmlist
 TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256
 
 # The compiler's -target, where it is not the directory's name.
-# The VIC-20 demo needs the 8 KB expansion.
-PTARGET_vic20 := vic20plus8
+# The VIC-20 demos need the 24 KB expansion (the menu demo is about 10 KB).
+PTARGET_vic20 := vic20plus24
 
 get_ptarget = $(if $(PTARGET_$(1)),$(PTARGET_$(1)),$(1))
 
@@ -127,7 +127,7 @@ emu-c128:	$(PROG_c128)
 	x128 -autostartprgmode 1 $<
 
 emu-vic20:	$(PROG_vic20)
-	xvic -model vic20ntsc -memory 8k -autostartprgmode 1 $<
+	xvic -model vic20ntsc -memory 24k -autostartprgmode 1 $<
 
 emu-plus4:	$(PROG_plus4)
 	xplus4 -default -model plus4ntsc -autostartprgmode 1 $<

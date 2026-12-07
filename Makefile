@@ -1,16 +1,26 @@
 #
-# Simple Makefile for a Prog8 program.
+# Makefile for uilib, a Prog8 text user interface library, and its demo.
+#
+# The library is in src/: uilib.p8 is portable, and each target's own
+# code is in src/<target>/uilib_platform.p8.  p8lib reads p8lib.toml to
+# give the -srcdirs of each target.
+#
+# Make targets:
+# all:          builds the demo for every machine in TARGETS
+# check:        a syntax check of every machine, without building
+# check-<t>:    a syntax check of one machine
+# emu-<t>:      builds the demo for one machine and runs it in an emulator
+# disk:         a C64 disk image with the C64 demo
+# clean:        removes everything in build/
 #
 
 # Cross-platform commands
 ifeq ($(OS),Windows_NT)
-    CLEAN = del /Q build\*
     CP = copy
     RM = del /Q
     MD = mkdir
     SEP = \\
 else
-    CLEAN = rm -f build/*
     CP = cp -p
     RM = rm -f
     MD = mkdir -p
@@ -36,91 +46,93 @@ EMU_REUSIZE=512
 EMU_REU=-reu -reusize $(EMU_REUSIZE)
 EMU=$(EMU_CMD) $(EMU_BASE) $(EMU_KERNAL) $(EMU_DISK) $(EMU_DOS) $(EMU_REU)
 
-PCC=prog8c
-PCCARGSC64=-srcdirs src:src$(SEP)c64:input/src:input/src/c64 -asmlist -target c64 -out build
-PCCARGSX16=-srcdirs src:src$(SEP)cx16 -asmlist -target cx16 -out build
-PCCARGSP32=-srcdirs src:src$(SEP)pet32 -asmlist -target pet32 -out build
-PCCARGS128=-srcdirs src:src$(SEP)c128 -asmlist -target c128 -out build
-PCCARGSVIC=-srcdirs src:src$(SEP)vic20 -asmlist -target config$(SEP)vic20plus8.properties -out build
-PCCARGS264=-srcdirs src:src$(SEP)plus4 -asmlist -target config$(SEP)plus4.properties -out build
-PCCARGSM65=-srcdirs src:src$(SEP)mega65 -asmlist -target config$(SEP)mega65.properties -out build
-PCCARGSF256=-srcdirs src:src$(SEP)f256 -asmlist -target config$(SEP)f256.properties -out build
+.DEFAULT_GOAL := all
 
-PROGS	= build/uilib-c64.prg build/uilib-cx16.prg build/uilib-pet32.prg build/uilib-c128.prg build/uilib-vic20.prg build/uilib-plus4.prg build/uilib-mega65.prg
+P8LIB	?= p8lib
+PCC	?= p8c
+PCCARGS	?= -asmlist
 
-SRCS	= demo/main.p8 src/uilib.p8
+# The machines, by the name of their directory in src/.
+TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256
 
-all: build $(PROGS)
+# The compiler's -target, where it is not the directory's name.
+# The VIC-20 demo needs the 8 KB expansion.
+PTARGET_vic20 := vic20plus8
+
+get_ptarget = $(if $(PTARGET_$(1)),$(PTARGET_$(1)),$(1))
+
+# The file name extension, where it is not prg.
+EXT_f256 := pgz
+
+get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
+
+# The demo, and the library it uses.
+MAIN	= demo/main.p8
+SRCS	= $(MAIN) src/uilib.p8
+
+# A build, a check and a variable for the output file, for each machine.
+define DEFINE_TARGET
+$(1)_SRCDIRS := $$(shell $$(P8LIB) srcdirs -target $(call get_ptarget,$(1)) --own)
+ifeq ($$(strip $$($(1)_SRCDIRS)),)
+$$(error Failed to resolve $(1) source directories using $$(P8LIB))
+endif
+PROG_$(1) := build/uilib-$(1).$(call get_ext,$(1))
+PROGS += $$(PROG_$(1))
+
+$$(PROG_$(1)): $$(SRCS) src/$(1)/uilib_platform.p8 | build
+	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
+
+check-$(1):
+	$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(MAIN)
+endef
+
+PROGS :=
+$(foreach t,$(TARGETS),$(eval $(call DEFINE_TARGET,$(t))))
+
+.PHONY: all check clean disk $(addprefix check-,$(TARGETS)) $(addprefix emu-,$(TARGETS)) push-to-c64u
+
+all: $(PROGS)
+
+check: $(addprefix check-,$(TARGETS))
 
 build:
 	$(MD) build
 
-build/uilib-c64.prg: $(SRCS) src/c64/uilib_platform.p8
-	$(PCC) $(PCCARGSC64) $<
-	mv build/main.prg build/uilib-c64.prg
-
-build/uilib-cx16.prg: $(SRCS) src/cx16/uilib_platform.p8
-	$(PCC) $(PCCARGSX16) $<
-	mv build/main.prg build/uilib-cx16.prg
-
-build/uilib-pet32.prg: $(SRCS) src/pet32/uilib_platform.p8
-	$(PCC) $(PCCARGSP32) $<
-	mv build/main.prg build/uilib-pet32.prg
-
-build/uilib-c128.prg: $(SRCS) src/c128/uilib_platform.p8
-	$(PCC) $(PCCARGS128) $<
-	mv build/main.prg build/uilib-c128.prg
-
-build/uilib-vic20.prg: $(SRCS) src/vic20/uilib_platform.p8
-	$(PCC) $(PCCARGSVIC) $<
-	mv build/main.prg build/uilib-vic20.prg
-
-build/uilib-plus4.prg: $(SRCS) src/plus4/uilib_platform.p8
-	$(PCC) $(PCCARGS264) $<
-	mv build/main.prg build/uilib-plus4.prg
-
-build/uilib-mega65.prg: $(SRCS) src/mega65/uilib_platform.p8
-	$(PCC) $(PCCARGSM65) $<
-	mv build/main.prg build/uilib-mega65.prg
-
-build/uilib-f256.pgz: $(SRCS) src/f256/uilib_platform.p8
-	$(PCC) $(PCCARGSF256) $<
-	mv build/main.bin build/uilib-f256.pgz
-
 clean:
 	$(RM) build$(SEP)*
 
-disk:
+disk: $(PROG_c64)
 	c1541 -format $(DISKNAME),52 $(DISKTYPE) $(DISK)
-	c1541 -attach $(DISK) -write build/uilib-c64.prg uilib-c64,p
+	c1541 -attach $(DISK) -write $(PROG_c64) uilib-c64,p
 
-emu-c64:	build/uilib-c64.prg
-	$(EMU) -autostartprgmode 1 build/uilib-c64.prg
+emu-c64:	$(PROG_c64)
+	$(EMU) -autostartprgmode 1 $<
 
-emu-cx16:	build/uilib-cx16.prg
-	x16emu -scale 2 -run -prg build/uilib-cx16.prg
+emu-cx16:	$(PROG_cx16)
+	x16emu -scale 2 -run -prg $<
 
-emu-pet32:	build/uilib-pet32.prg
-	xpet -model 4032 -autostartprgmode 1 build/uilib-pet32.prg
+emu-pet32:	$(PROG_pet32)
+	xpet -model 4032 -autostartprgmode 1 $<
 
-emu-c128:	build/uilib-c128.prg
-	x128 -autostartprgmode 1 build/uilib-c128.prg
+emu-c128:	$(PROG_c128)
+	x128 -autostartprgmode 1 $<
 
-emu-vic20:	build/uilib-vic20.prg
-	xvic -model vic20ntsc -memory 8k -autostartprgmode 1 build/uilib-vic20.prg
+emu-vic20:	$(PROG_vic20)
+	xvic -model vic20ntsc -memory 8k -autostartprgmode 1 $<
 
-emu-plus4:	build/uilib-plus4.prg
-	xplus4 -default -model plus4ntsc -autostartprgmode 1 build/uilib-plus4.prg
+emu-plus4:	$(PROG_plus4)
+	xplus4 -default -model plus4ntsc -autostartprgmode 1 $<
 
-emu-mega65:	build/uilib-mega65.prg
-	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -prg build/uilib-mega65.prg
+emu-mega65:	$(PROG_mega65)
+	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -prg $<
 
-emu-f256:	build/uilib-f256.pgz
-	env MTOOLSRC=../f256/mtools.rc mcopy -n -o build/uilib-f256.pgz p:uilib.pgz
+emu-f256:	$(PROG_f256)
+	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:uilib.pgz
 	(cd ../f256 && ./f256 f256k -sound none -window -resolution 1440x900 -harddisk ./sdcard.img)
 
-push-to-c64u:	build/uilib-c64.prg
-	c64u runners run-prg-upload build/uilib-c64.prg
+push-to-c64u:	$(PROG_c64)
+	c64u runners run-prg-upload $<
+
 #
 # end-of-file
 #

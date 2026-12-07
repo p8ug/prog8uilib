@@ -26,43 +26,39 @@ Only read `.prog8-reference/.agents/skills/asm6502-coder/SKILL.md`
 when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 
 ## Prog8 project
+- uilib is a small text user interface library for retro computers.
+  The machines it builds for are the `TARGETS` of the `Makefile`:
+  c64, cx16, c128, pet32, vic20 (compiled as `vic20plus8`), plus4,
+  mega65 and f256.
 - This project uses `make` with instructions written in the `Makefile`.
-  - After changing source code run `make check` to syntax check both
-    versions.
-  - Run `make` to build both, and read what `-meminfo` prints for the
-    GameTank: the fixed bank, the banks and the 6 KB of RAM are limits.
-  - Run `make test`: see "Testing" below.
-  - `make cx16` and `make run` start the emulators with a window; they do
-    not return until the window is closed.
-  - `make debug` builds the GameTank version that shows on the screen how
-    far it got, for a fault that only a console has: `BUILD.md`, "On a
-    console".  The emulators do not show everything a console does;
-    `.context/gametank_sdk.md`, section 10, has what was found.
-- When running `p8c` directly, copy the arguments from the `PCCARGS*`
-  variables in the `Makefile`.  Use `-check` for a fast syntax-only pass
-  and `-out build/<target>` to keep the project clean: each target needs a
-  directory of its own, and `-o` does not work for the GameTank.
-- There is no build for the virtual target: the game is its machines'
-  video, input and sound.  Test logic that both machines share on the
-  GameTank, with `make test`.
+  - After changing source code run `make check` to syntax check every
+    machine (`make check-c64` for one).
+  - Run `make` to build the demo for every machine into
+    `build/uilib-<target>.prg` (`.pgz` for the f256).
+  - `make emu-<target>` builds one machine's demo and runs it in its
+    emulator (VICE, x16emu, xmega65); it does not return until the
+    window is closed.
+- `p8lib` reads `p8lib.toml` and gives each target's source directories.
+  When running `p8c` directly, get them the same way as the `Makefile`:
+  `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/main.p8`.
+  Use `-check` for a fast syntax-only pass and `-o build/<file>` to keep
+  the project clean.
 
 ## Repository rules
 
-- Source code goes in `src/`; the toplevel source file is
-  `src/spaceman.p8`.
+- The library's source code goes in `src/`; the portable part is
+  `src/uilib.p8`.  The demo program is `demo/main.p8`.
 - Target specific (non-portable) code goes in the target's directory,
-  `src/cx16/` or `src/gametank/`, in a file named after the module with
-  `_platform.p8` appended, e.g. `src/cx16/input_platform.p8` imported with
-  `%import input_platform`.  Both directories (and `src/nes/`; `src/snes/` with `src/nes/` behind it) have the same set: `video`,
-  `screens`, `input`, `audio`, `music`, `storage` and `target`.  A routine
-  that the game calls has to be in both, with the same parameters.
-- `-srcdirs` always includes `src`, the current target's directory, so
-  that the right `_platform.p8` is picked up, and the directory of its
-  processor: `-srcdirs src:src/cx16:src/6502` with `-target cx16`,
-  `-srcdirs src:src/gametank:src/6502` with `-target gametank`.  Copy the
-  `PCCARGS*` variables of the `Makefile`.
+  e.g. `src/c64/`, in a file named after the module with `_platform.p8`
+  appended: `src/c64/uilib_platform.p8`, imported with
+  `%import uilib_platform`.  It merges into the module's block with
+  `%option merge`.  Every target directory has the same set of files,
+  and a routine or variable that the portable code uses has to be in
+  all of them, with the same parameters.
+- A new target needs a directory in `src/`, an entry under `[targets]`
+  in `p8lib.toml`, and its name in `TARGETS` in the `Makefile`.
 - An address is not 16 bits on every machine: a parameter that takes
-  `&array` is `^^ubyte`, not `uword` (16 bits on a 6502, 32 on the 68000).
+  `&array` is `^^ubyte`, not `uword`.
 - Try to use portable libraries, and create portable libraries and code
   as much as possible.  Ask questions if you're unsure.
 
@@ -110,7 +106,6 @@ already cover.
 | `nes_sdk.md`          |complete|NES game development with the `nes` and `nesmmc1` targets: the PPU, the vertical blank, banks, the save page|
 | `snes_sdk.md`         |complete|SNES game development with the `snes` target: layers, the draw queue and the maps in RAM, sprites, sound, saves, banks|
 | `genesis_sdk.md`      |complete|Genesis game development with the `genesis` target: tiles, layers, sprites, the two sound chips, saves|
-| `life_and_releases.md` |current|Life simulation and rendering constraints, two-platform validation, and release packaging|
 
 Only look in `.context/versions.md` if there is a possible compiler bug.
 
@@ -162,24 +157,9 @@ Directories with some example code written in Prog8:
 
 ## Testing Prog8 source code changes
 
-`make test` builds both versions and runs the GameTank version in `gth`, a
-GameTank without a window (`tools/gametank/gth.cpp`; it needs a C++
-compiler).  `tests/gametank_test.py` presses buttons, reads the program's
-variables by name and prints a line for each thing it checks: the pages of
-the menu, a short game in every mode and its speed, pause, the demo, and
-saving the high scores to flash.  The output is compared with
-`tests/expected/gametank.txt`.  It takes about 20 seconds.
-
-- A page of text is checked by the CRC of the picture.  When a page is
-  changed on purpose, look at it
-  (`python3 tools/gametank/gt.py shot build/page.ppm --frames 0` for the
-  title page) before putting the new line in the expected file.
-- `tools/gametank/gt.py speed` and `gt.py profile` measure the speed of a
-  game and where the time of a frame goes.  A GameTank frame is 59,659
-  cycles; measure after a change to anything that runs every tick.
-- The Commander X16 version has no automatic test.  After a change that
-  reaches it, run it in x16emu (the `x16` debugger tools, when there are
-  any, can load `build/cx16/spaceman.prg`, write memory and take a
-  screenshot): the attract demo starts after 12 idle seconds on the title
-  page and shows the arena, the HUD and play.
-
+There is no automatic test.  After a change, run `make check` and `make`,
+then run the demo in an emulator (`make emu-c64`, `make emu-cx16`, ...).
+The demo draws a page of windows and waits for a key before each of the
+next pages.  For the C64 and the cx16, the `commodore64` and `x16` tools,
+when there are any, can load `build/uilib-c64.prg` or
+`build/uilib-cx16.prg` and take a screenshot.

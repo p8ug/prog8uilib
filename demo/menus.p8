@@ -4,10 +4,11 @@
 %import uilib_files
 
 ; A menu bar, pull-down menus, a pop-up menu, a list, a file picker, an
-; input field, a dialog and message boxes, laid out like a front end for a
-; make tool.  F1 opens the
-; menu bar, as does a menu's hotkey (f, b or o); t opens the target pop-up;
-; STOP/ESC on the desktop quits.
+; input field, a dialog, message boxes, a status line and text views, laid
+; out like a front end for a make tool.  F1 opens the menu bar, as does a
+; menu's hotkey (f, b or o); the status line's keys F3, F5 and F7 open a
+; file, make and show the log; t opens the target pop-up; STOP/ESC on the
+; desktop quits.
 main {
     const ubyte CMD_OPEN = 1
     const ubyte CMD_SAVE = 2
@@ -19,6 +20,8 @@ main {
     const ubyte CMD_NAME = 8
     const ubyte CMD_SETTINGS = 9
     const ubyte CMD_ABOUT = 10
+    const ubyte CMD_LOG = 11
+    const ubyte CMD_MENU = 12
     ; the targets of the pop-up
     const ubyte CMD_T_C64 = 20
     const ubyte CMD_T_C128 = 21
@@ -32,11 +35,13 @@ main {
         ["&About", CMD_ABOUT, 0],
         ["E&xit", CMD_QUIT, 0]
     ]
-    uilib.MenuItem[4] build_items = [
+    uilib.MenuItem[6] build_items = [
         ["&Make", CMD_MAKE, 0],
         ["&Rebuild all", CMD_REBUILD, 0],
         [uilib.NULL, 0, 0],
-        ["&Clean", CMD_CLEAN, 0]
+        ["&Clean", CMD_CLEAN, 0],
+        [uilib.NULL, 0, 0],
+        ["&Log", CMD_LOG, 0]
     ]
     uilib.MenuItem[3] options_items = [
         ["&Target...", CMD_TARGET, 0],
@@ -59,6 +64,21 @@ main {
 
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
     uilib.MenuBar bar = [&&menus[0], len(menus), 0, &&style]
+
+    uilib.StatusItem[4] status_items = [
+        ["F1 Menu", uilib.KEY_F1, CMD_MENU],
+        ["F3 Open", uilib.KEY_F3, CMD_OPEN],
+        ["F5 Make", uilib.KEY_F5, CMD_MAKE],
+        ["F7 Log", uilib.KEY_F7, CMD_LOG]
+    ]
+    uilib.StatusLine status_line = [&&status_items[0], len(status_items), 0, &&style]
+
+    ; the log of what the demo did, and a text view to show it or a file in
+    const uword LOG_SIZE = 1024
+    const uword FILE_SIZE = 2048
+    uilib.TextBuffer log = [memory("log", LOG_SIZE, 1), LOG_SIZE, 0]
+    ^^ubyte file_text = memory("file_text", FILE_SIZE, 1)
+    uilib.TextView view = [uilib.NULL, uilib.NULL, 0, 1, 0, 0]
 
     ; the list of all targets: more than its window shows
     uword[16] @nosplit target_names = [
@@ -99,15 +119,17 @@ main {
         txt.lowercase()
         txt.cls()
         void strings.copy("hello", name)
+        uilib.textbuf_clear(&&log)
         draw_desktop()
         uilib.menubar_draw(&&bar)
-        status("F1 menu  t target  STOP quit")
+        status_line.row = uilib.screen_height - 1
+        uilib.statusline_draw(&&status_line)
+        status("t target  STOP quit")
 
         repeat {
-            ubyte command = 0
             ubyte key = uilib.getkey()
+            ubyte command = uilib.statusline_command(&&status_line, key)
             when key {
-                uilib.KEY_F1 -> command = uilib.menubar_run(&&bar, 0)
                 uilib.KEY_ESCAPE -> command = CMD_QUIT
                 't' -> command = choose_target_popup()
                 else -> {
@@ -116,8 +138,11 @@ main {
                         command = uilib.menubar_run(&&bar, index)
                 }
             }
+            if command == CMD_MENU
+                command = uilib.menubar_run(&&bar, 0)
             when command {
                 0 -> status("nothing chosen")
+                CMD_LOG -> show_log()
                 CMD_OPEN -> open_file()
                 CMD_ABOUT -> about()
                 CMD_MAKE -> make("make ")
@@ -137,7 +162,8 @@ main {
         }
     }
 
-    ; "make ... name for target" on the status line
+    ; "make ... name for target" on the message line, and what make would
+    ; say in the log
     sub make(str what) {
         void strings.copy(what, message)
         void strings.append(message, name)
@@ -148,6 +174,31 @@ main {
         if settings_controls[SET_OUTPUT].value == 1
             void strings.append(message, " disk")
         status(message)
+        if what[0] == 'm' {
+            uilib.textbuf_add(&&log, "p8c -target ")
+            uilib.textbuf_add(&&log, target_names[target])
+            uilib.textbuf_add(&&log, " ")
+            uilib.textbuf_add(&&log, name)
+            uilib.textbuf_line(&&log, ".p8")
+            uilib.textbuf_line(&&log, "  parsing, checking, optimizing")
+            uilib.textbuf_line(&&log, "  writing assembly, assembling")
+            uilib.textbuf_line(&&log, "ok")
+        }
+    }
+
+    ; a text view between the menu bar and the message line
+    sub show_text(^^ubyte text, str title, bool at_end) {
+        view.text = text
+        view.title = title
+        view.width = uilib.screen_width
+        view.height = uilib.screen_height - 3
+        uilib.textview_run(&&view, &&style, at_end)
+    }
+
+    ; the log, with its last lines
+    sub show_log() {
+        show_text(log.data, "Log", true)
+        status("log closed")
     }
 
     ; a message box with three lines
@@ -186,6 +237,10 @@ main {
             void strings.copy("open ", message)
             void strings.append(message, file)
             status(message)
+            if uilib.read_file(file, file_text, FILE_SIZE) == 0
+                void uilib.msg_box("Open", "the file could\nnot be read", "&Ok", &&style)
+            else
+                show_text(file_text, file, false)
         }
     }
 
@@ -242,18 +297,19 @@ main {
             status("name not changed")
     }
 
-    ; a pattern under the menu bar, down to the status line
+    ; a pattern under the menu bar, down to the message line
     sub draw_desktop() {
         ubyte row
-        for row in 1 to uilib.screen_height - 2 {
+        for row in 1 to uilib.screen_height - 3 {
             uilib.fill(0, row, uilib.screen_width, uilib.GLYPH_SHADE, uilib.COLOR_BLUE, false)
         }
     }
 
-    ; the bottom row: reversed, like the menu bar
+    ; the message line, above the status line; the message goes in the
+    ; log too
     sub status(str text) {
-        ubyte row = uilib.screen_height - 1
-        uilib.fill(0, row, uilib.screen_width, uilib.SPACE, style.color, true)
-        void uilib.draw_label(1, row, text, style.color, style.hot_color, true)
+        ubyte row = uilib.screen_height - 2
+        uilib.draw_text(0, row, text, uilib.screen_width, uilib.text_color, false)
+        uilib.textbuf_line(&&log, text)
     }
 }

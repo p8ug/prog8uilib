@@ -5,6 +5,8 @@
 %import uilib_input
 %import uilib_list
 %import uilib_dialog
+%import uilib_status
+%import uilib_text
 
 ; uilib: a small text user interface library.
 ;
@@ -21,12 +23,14 @@
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
-; and uilib_files_platform.p8 gives list_files() for the file picker.
+; and uilib_files_platform.p8 gives list_files() and read_file() for the
+; file picker.
 ;
 ; The parts: windows (here), menus (uilib_menu.p8), input fields
 ; (uilib_input.p8), lists (uilib_list.p8), dialogs and message boxes
-; (uilib_dialog.p8), and the file picker (uilib_files.p8, imported on its
-; own because it needs diskio).
+; (uilib_dialog.p8), the status line (uilib_status.p8), text views and
+; buffers (uilib_text.p8), and the file picker (uilib_files.p8, imported
+; on its own because it needs diskio).
 ;
 ; Strings, such as a window's title, are ordinary strings in the program's
 ; encoding: the library converts them for the screen.
@@ -101,6 +105,7 @@ uilib {
     const ubyte KEY_LEFT = $9d
     const ubyte KEY_RIGHT = $1d
     const ubyte KEY_HOME = $13
+    const ubyte KEY_CLR = $93           ; shift-Home
     const ubyte KEY_DELETE = $14
     const ubyte KEY_INSERT = $94
     const ubyte KEY_TAB = $09           ; on the C64 and others without it, CTRL-I

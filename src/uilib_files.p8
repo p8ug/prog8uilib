@@ -1,7 +1,9 @@
-; uilib file picker: a list of the files on the disk to choose from.
+; uilib file picker: a list of the files on the disk to choose from, and
+; read_file() to read one (into a buffer for a text view, say).
 ; Not imported by uilib.p8, because it needs diskio: %import uilib_files.
-; Each machine's uilib_files_platform.p8 gives list_files().  The F256's
-; has no directory listing yet, so there the list is empty.
+; Each machine's uilib_files_platform.p8 gives list_files() and
+; read_file().  The F256's has no directory listing yet, so there the list
+; is empty and read_file() reads nothing.
 %import uilib
 %import uilib_files_platform
 

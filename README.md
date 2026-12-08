@@ -13,7 +13,10 @@ a result:
 - a file picker: a list of the files on the disk;
 - dialogs: a window of labels, input fields, check boxes, radio buttons,
   lists and buttons, with the focus moving between them;
-- message boxes: a few lines of text and a row of buttons.
+- message boxes: a few lines of text and a row of buttons;
+- a status line of the keys the program takes ("F1 Menu  F5 Make");
+- text views that scroll through a long text, such as a file or a log,
+  and text buffers that keep the last lines added to them.
 
 The screen under a menu, list or dialog is saved and put back.
 
@@ -88,12 +91,34 @@ options and message box buttons are labels separated by `|`; a message
 box's lines are separated by `\n`, and it returns the number of the
 button, or 255 for STOP.
 
+## Status line and text views
+
+    uilib.StatusItem[2] items = [
+        ["F1 Menu", uilib.KEY_F1, CMD_MENU],    ; the first word is the key
+        ["F5 Make", uilib.KEY_F5, CMD_MAKE]
+    ]
+    uilib.StatusLine status_line = [&&items[0], len(items), 24, &&style]
+    uilib.statusline_draw(&&status_line)
+    ubyte command = uilib.statusline_command(&&status_line, uilib.getkey())
+
+    uilib.TextBuffer log = [memory("log", 1024, 1), 1024, 0]
+    uilib.textbuf_clear(&&log)
+    uilib.textbuf_line(&&log, "make hello")     ; drops the first lines when full
+    uilib.TextView view = [log.data, "Log", col, row, 40, 20]
+    uilib.textview_run(&&view, &&style, true)   ; true: start at the end
+
+A text's lines end with `\n`.  In a text view, up and down scroll a line,
+left and right a page, Home and CLR go to the first and last line, and `<`
+and `>` scroll sideways.  `uilib.read_file(name, buffer, size)` (from
+`uilib_files`) reads a file to show.
+
 ## Layout
 
 - `src/uilib.p8`: the portable library, with `src/uilib_menu.p8` (menus),
   `src/uilib_input.p8` (input fields), `src/uilib_list.p8` (lists),
-  `src/uilib_dialog.p8` (dialogs and message boxes) and
-  `src/uilib_files.p8` (the file picker).
+  `src/uilib_dialog.p8` (dialogs and message boxes), `src/uilib_status.p8`
+  (the status line), `src/uilib_text.p8` (text views and buffers) and
+  `src/uilib_files.p8` (the file picker and reading files).
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours).
 - `src/<machine>/uilib_platform.p8`: each machine's own part.

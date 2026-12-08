@@ -48,9 +48,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## Repository rules
 
 - The library's source code goes in `src/`; the portable part is
-  `src/uilib.p8`, with the menus, input fields, lists, dialogs and file
-  picker in `src/uilib_menu.p8`, `src/uilib_input.p8`, `src/uilib_list.p8`,
-  `src/uilib_dialog.p8` and `src/uilib_files.p8`.  The demo
+  `src/uilib.p8`, with the menus, input fields, lists, dialogs, status
+  line, text views and file picker in `src/uilib_menu.p8`,
+  `src/uilib_input.p8`, `src/uilib_list.p8`, `src/uilib_dialog.p8`,
+  `src/uilib_status.p8`, `src/uilib_text.p8` and `src/uilib_files.p8`.  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
@@ -58,7 +59,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `%import uilib_platform`.  It merges into the module's block with
   `%option merge`.  Code that all the Commodore machines share (PETSCII
   screen codes, themes, the C64 colours) is in `src/cbm/`, which
-  `p8lib.toml` puts behind each Commodore target's own directory.
+  `p8lib.toml` puts behind each Commodore target's own directory.  A
+  module may not be in both a target's directory and `src/cbm/`:
+  `p8lib` refuses it.
 - The comment at the top of `src/uilib.p8` lists what every platform
   file has to give (colours, glyphs, themes, keys, reverse video, the
   save buffer's size).  Each target has to give all of it, with the same
@@ -173,8 +176,11 @@ then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `windows` draws pages of windows and waits for a key before each of the
 next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
 (Options, Target), an input field (Options, Name), a dialog (Options,
-Settings), message boxes (File, About; STOP on the desktop) and the file
-picker (File, Open).  For the file picker, attach a disk: `-8 disk.d64`.
+Settings), message boxes (File, About; STOP on the desktop), a status
+line (F1, F3, F5, F7), the log in a text view (F7) and the file picker
+(File, Open, or F3), which shows the chosen file in a text view.  For the
+file picker, attach a disk: `-8 disk.d64` (on `xpet` also
+`-drive8type 2031`).
 
 VICE can run a demo without a window, type keys and save a screenshot:
 
@@ -182,7 +188,7 @@ VICE can run a demo without a window, type keys and save a screenshot:
         -keybuf-delay 300 -keybuf '\x85\x1d' -exitscreenshot shot.png \
         -autostartprgmode 1 -autostart build/menus-c64.prg
 
-(`\x85` is F1, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
+(`\x85` is F1, `\x86` F3, `\x87` F5, `\x88` F7, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
 `\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.)
 
 The F256 build is only compile tested (`make check-f256`): its program

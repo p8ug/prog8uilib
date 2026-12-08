@@ -76,7 +76,7 @@ LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
-build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) src/$(1)/uilib_platform.p8 | build
+build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) | build
 	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef

@@ -39,6 +39,8 @@ uilib {
 
     ; no C= key: a menu's hotkey alone opens it
     const ubyte MENU_MODS = 0
+    ; the name of the C= key in a menu's shortcut ("c=x")
+    str MOD_CBM_LABEL = "c="
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

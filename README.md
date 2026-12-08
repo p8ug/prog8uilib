@@ -80,8 +80,11 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
       ]
       ubyte command = uilib.key_command(&&keys[0], len(keys), key)
 
-  A program's key commands and its menus' hotkeys both use C=, so they
-  must not share a letter (in the demo C=-O is Open, as in C64 OS, and
+  `uilib.menu_set_shortcuts(&&keys[0], len(keys))` makes the menus show
+  each key command beside the item with the same command: "Cut  c=x"
+  (`"alt-x"` on the X16 and F256, `"mega-x"` on the MEGA65, `"^s"` for
+  CTRL-S, `"f5"` for a function key).  A program's key commands and its
+  menus' hotkeys both use C=, so they must not share a letter (in the demo C=-O is Open, as in C64 OS, and
   the Options menu is C=-P).
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard

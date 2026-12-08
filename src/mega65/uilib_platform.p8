@@ -30,6 +30,8 @@ uilib {
 
     ; MEGA (the MEGA65's C=) and a menu's hotkey opens it
     const ubyte MENU_MODS = MOD_CBM
+    ; the name of the C= key in a menu's shortcut ("mega-x")
+    str MOD_CBM_LABEL = "mega-"
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

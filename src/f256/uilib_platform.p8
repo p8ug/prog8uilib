@@ -74,6 +74,8 @@ uilib {
 
     ; modifier keys are not read yet: a menu's hotkey alone opens it
     const ubyte MENU_MODS = 0
+    ; the name of the C= key in a menu's shortcut ("alt-x")
+    str MOD_CBM_LABEL = "alt-"
 
     ; a letter in the case that a hotkey is compared in: lowercase
     sub fold_case(ubyte ch) -> ubyte {

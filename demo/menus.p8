@@ -87,7 +87,8 @@ main {
 
     ; the log of what the demo did, and a text view to show it or a file in
     const uword LOG_SIZE = 1024
-    const uword FILE_SIZE = 2048
+    ; (less on the VIC-20, whose 24 KB the demo nearly fills)
+    const uword FILE_SIZE = if sys.target == 20 1024 else 2048
     uilib.TextBuffer log = [memory("log", LOG_SIZE, 1), LOG_SIZE, 0]
     ^^ubyte file_text = memory("file_text", FILE_SIZE, 1)
     uilib.TextView view = [uilib.NULL, uilib.NULL, 0, 1, 0, 0]
@@ -144,7 +145,8 @@ main {
         uilib.menubar_draw(&&bar)
         status_line.row = uilib.screen_height - 1
         uilib.statusline_draw(&&status_line)
-        status("c= f b p menus  c= t target  c= q quit")
+        uilib.menu_set_shortcuts(&&key_commands[0], len(key_commands))
+        show_hint()
 
         repeat {
             ubyte key = uilib.getkey()
@@ -183,6 +185,22 @@ main {
                 }
             }
         }
+    }
+
+    ; how to open the menus and the key commands, with this machine's name
+    ; for C= (none on the PET, where the bare letters do it)
+    sub show_hint() {
+        str prefix = "?" * 6
+        prefix[0] = 0
+        if uilib.MENU_MODS != 0
+            void strings.copy(uilib.MOD_CBM_LABEL, prefix)
+        void strings.copy(prefix, message)
+        void strings.append(message, "f/b/p menus  ")
+        void strings.append(message, prefix)
+        void strings.append(message, "t target  ")
+        void strings.append(message, prefix)
+        void strings.append(message, "q quit")
+        status(message)
     }
 
     ; "make ... name for target" on the message line, and what make would

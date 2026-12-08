@@ -31,6 +31,8 @@
 ;                                     with C= or CTRL as the letter (below)
 ;   MENU_MODS                         the modifiers that open a menu by its
 ;                                     hotkey: MOD_CBM, or 0 without a C= key
+;   MOD_CBM_LABEL                     the C= key's name in a menu: "c=",
+;                                     "alt-" (X16, F256), "mega-" (MEGA65)
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the

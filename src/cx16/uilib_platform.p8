@@ -23,6 +23,8 @@ uilib {
 
     ; Alt (the X16's C=) and a menu's hotkey opens it
     const ubyte MENU_MODS = MOD_CBM
+    ; the name of the C= key in a menu's shortcut ("alt-x")
+    str MOD_CBM_LABEL = "alt-"
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

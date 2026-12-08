@@ -15,6 +15,12 @@
 ; text entry, and the PET, which has no C= key).  In an open menu its
 ; items' hotkeys work with or without modifiers, and a menu bar
 ; hotkey with C= moves to that menu.
+;
+; menu_set_shortcuts() gives the menus the program's key commands: an
+; item whose command has a key command shows its key at the right, e.g.
+; "Open...  c=o" ("alt-o" on the X16, "mega-o" on the MEGA65, "^s" for
+; CTRL-S).  The key command itself is the program's to handle
+; (key_command()).
 uilib {
 %option merge
 
@@ -142,14 +148,75 @@ uilib {
     ; and the frame
     sub menu_width(^^Menu m) -> ubyte {
         ubyte width = 0
+        ubyte keys = 0          ; the widest shortcut
         ^^MenuItem item = m.items
         repeat m.count {
-            if item.label != NULL
+            if item.label != NULL {
                 width = max(width, label_length(item.label))
+                keys = max(keys, shortcut_text(item.command))
+            }
             item++
         }
+        if keys != 0
+            width += keys + 2
         return width + 4
     }
+
+    ; ---- the key commands that the menus show ----
+
+    ^^KeyCommand menu_shortcuts = NULL
+    ubyte menu_shortcut_count = 0
+    str shortcut = "?" * 15     ; shortcut_text() writes the text here
+
+    ; the key commands whose keys the menus show beside the items with
+    ; the same command; NULL for none
+    sub menu_set_shortcuts(^^KeyCommand commands, ubyte count) {
+        menu_shortcuts = commands
+        menu_shortcut_count = count
+        if commands == NULL
+            menu_shortcut_count = 0
+    }
+
+    ; writes the key of a command's first key command into shortcut, as
+    ; "^c=sh-x" for CTRL, C= and shift with x; returns its length, 0 when
+    ; the command has none (or its key has no name)
+    sub shortcut_text(ubyte command) -> ubyte {
+        if command == 0
+            return 0
+        ^^KeyCommand kc = menu_shortcuts
+        repeat menu_shortcut_count {
+            if kc.command == command {
+                shortcut[0] = 0
+                if kc.mods & MOD_CTRL != 0
+                    void strings.append(shortcut, "^")
+                if kc.mods & MOD_CBM != 0
+                    void strings.append(shortcut, MOD_CBM_LABEL)
+                if kc.mods & MOD_SHIFT != 0
+                    void strings.append(shortcut, "sh-")
+                ubyte n = strings.length(shortcut)
+                if kc.key >= KEY_F1 and kc.key <= KEY_F8 {
+                    ubyte i
+                    for i in 0 to 7 {
+                        if fkeys[i] == kc.key {
+                            shortcut[n] = 'f'
+                            shortcut[n + 1] = '1' + i
+                            shortcut[n + 2] = 0
+                            return n + 2
+                        }
+                    }
+                }
+                if (kc.key & $60) == 0 or kc.key == $7f
+                    return 0            ; a control key: no name for it
+                shortcut[n] = fold_case(kc.key)
+                shortcut[n + 1] = 0
+                return n + 1
+            }
+            kc++
+        }
+        return 0
+    }
+
+    ubyte[8] fkeys = [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8]
 
     sub menu_item_selectable(^^MenuItem item) -> bool {
         return item.label != NULL and (item.flags & MENU_DISABLED) == 0
@@ -197,6 +264,10 @@ uilib {
         put_rev(col + 1, row, SPACE, color, selected)
         ubyte end = draw_label(col + 2, row, item.label, color, hot_color, selected)
         fill(end, row, col + width - 1 - end, SPACE, color, selected)
+        ; its shortcut, at the right
+        ubyte keys = shortcut_text(item.command)
+        if keys != 0
+            draw_text(col + width - 2 - keys, row, shortcut, keys, color, selected)
     }
 
     ; draws a menu at col, row and handles its keys until it closes.

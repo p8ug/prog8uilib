@@ -68,7 +68,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   module may not be in both a target's directory and `src/cbm/`:
   `p8lib` refuses it.
 - Optional features are constants in `src/uilib_features.p8`
-  (`USE_XMEM`); code for one is written `if xmem.AVAILABLE and
+  (`USE_XMEM`, which defaults to `xmem.OVERLAYS`: on when the program
+  has overlays in the REU); code for one is written `if xmem.AVAILABLE and
   uilib_features.USE_XMEM { ... }` so that it folds away.  Names used in
   such code must exist on every target even where it folds away: that is
   why every platform gives `SCREEN_RAM` and `COLOR_RAM`.

@@ -123,12 +123,21 @@ same block and every constant, in a directory that comes before uilib's in
 `-srcdirs`: the compiler takes a module from the first directory that has
 it.  A feature that is off is left out of the program.
 
-`USE_XMEM = true` keeps the screen under menus, dialogs, lists and text
-views in extended memory, through the compiler's `xmem` and `xrects`
-modules: the REU on the C64 and the C128 (40 columns).  The 2 KB buffer in
-main memory goes, and saving and restoring a window is about three times
-as fast; the `xmem` code is about 5.4 KB, so for now the save stack alone
-does not make the program smaller.  `uilib.init()` reserves
+`USE_XMEM` keeps the screen under menus, dialogs, lists and text views
+in extended memory, through the compiler's `xmem` and `xrects` modules:
+the REU on the C64 and the C128 (40 columns).  The 2 KB buffer in main
+memory goes, and saving and restoring a window is about three times as
+fast.
+
+Its default is `xmem.OVERLAYS`: on when the program has overlays in the
+REU.  Such a program needs the REU anyway and has `xmem`'s code already,
+so the REU costs it nothing more, and there is nothing to set.  A program
+without overlays stays a main memory build and pays nothing.  One without
+overlays can still set `USE_XMEM = true` in its own copy of the module;
+it then brings in `xmem`'s code (about 5.4 KB, so for now the save stack
+alone does not make such a program smaller) and needs an REU.
+
+`uilib.init()` reserves
 `XMEM_SAVE_SIZE` bytes (16 KB) of the REU under the name `uilib_save`; the
 program then stops when there is no REU, or too small a one:
 
@@ -136,9 +145,11 @@ program then stops when there is no REU, or too small a one:
     if xmem.AVAILABLE and uilib_features.USE_XMEM and not xmem.require()
         return              ; it said "needs an reu of at least 128 kb"
 
-On the other machines (`xmem.AVAILABLE` is false) the switch does
-nothing.  `demo/xmem/uilib_features.p8` turns it on for the demos' REU
-builds, `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
+(With overlays, this check comes before the first call into one, which
+would also stop without an REU.)  On the other machines (`xmem.AVAILABLE`
+is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
+it on for the demos' REU builds without overlays,
+`build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
 
 ## Layout
 

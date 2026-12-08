@@ -1,5 +1,14 @@
 # What uilib needs from a shared REU library
 
+**Status (2026-12-08):** the compiler's library now has `reu`, `xmem` and
+`xrects` (its `lib/docs/reu.md` and `xmem.md`), which cover requirements
+1 to 4 and 7 below, with `xmem` on every machine (`AVAILABLE` false where
+there is no extended memory).  uilib uses them for step 1, the save
+stack, when `uilib_features.USE_XMEM` is true (see the README).  Still
+open: 5 (the C128's 80 columns in VDC RAM) and 6 (the X16's and the
+MEGA65's memory behind `xmem`).  The rest of this document is the
+requirements as they were written.
+
 uilib is the text UI library (windows, menus, dialogs, lists, text
 views).  This document lists what it would want from one shared library
 for the REU (and other extended memory), so that several libraries and

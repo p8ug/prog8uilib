@@ -34,11 +34,15 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   - After changing source code run `make check` to syntax check every
     machine (`make check-c64` for one).
   - Run `make` to build every demo for every machine into
-    `build/<demo>-<target>.prg` (`.pgz` for the f256).
+    `build/<demo>-<target>.prg` (`.pgz` for the f256), and the REU builds
+    `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg` (with
+    `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`).
+    `make check` checks those too (`make check-xmem`).
   - `make emu-<target>` builds one machine's demo and runs it in its
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
-    closed.
+    closed.  `make emu-c64reu` and `make emu-c128reu` run the REU builds
+    with an REU of `EMU_REUSIZE` (512) KB.
 - `p8lib` reads `p8lib.toml` and gives each target's source directories.
   When running `p8c` directly, get them the same way as the `Makefile`:
   `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/menus.p8`.
@@ -51,7 +55,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib.p8`, with the menus, input fields, lists, dialogs, status
   line, text views and file picker in `src/uilib_menu.p8`,
   `src/uilib_input.p8`, `src/uilib_list.p8`, `src/uilib_dialog.p8`,
-  `src/uilib_status.p8`, `src/uilib_text.p8` and `src/uilib_files.p8`.  The demo
+  `src/uilib_status.p8`, `src/uilib_text.p8` and `src/uilib_files.p8`, and the
+  switches of optional features in `src/uilib_features.p8`.  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
@@ -62,6 +67,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `p8lib.toml` puts behind each Commodore target's own directory.  A
   module may not be in both a target's directory and `src/cbm/`:
   `p8lib` refuses it.
+- Optional features are constants in `src/uilib_features.p8`
+  (`USE_XMEM`); code for one is written `if xmem.AVAILABLE and
+  uilib_features.USE_XMEM { ... }` so that it folds away.  Names used in
+  such code must exist on every target even where it folds away: that is
+  why every platform gives `SCREEN_RAM` and `COLOR_RAM`.
 - The comment at the top of `src/uilib.p8` lists what every platform
   file has to give (colours, glyphs, themes, keys, reverse video, the
   save buffer's size).  Each target has to give all of it, with the same
@@ -190,6 +200,11 @@ VICE can run a demo without a window, type keys and save a screenshot:
 
 (`\x85` is F1, `\x86` F3, `\x87` F5, `\x88` F7, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
 `\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.)
+
+The REU builds: run `x64sc` (or `x128` with `-exitscreenshotvicii`)
+with `-reu -reusize 512` to use the REU, and without `-reu` for the
+"needs an reu" message.  With the same `-keybuf`, the plain and REU
+builds should leave the same screen.
 
 The F256 build is only compile tested (`make check-f256`): its program
 does not come up yet.

@@ -18,7 +18,9 @@ a result:
 - text views that scroll through a long text, such as a file or a log,
   and text buffers that keep the last lines added to them.
 
-The screen under a menu, list or dialog is saved and put back.
+The screen under a menu, list or dialog is saved and put back; on the
+C64 and the C128 it can be kept in an REU instead of main memory (see
+"Extended memory").
 
 It builds for the C64, C128, Commander X16, MEGA65, PET, VIC-20 (with the
 24 KB expansion), Plus/4 and F256.  Drawing is clipped to the screen, and the demo lays itself out for the
@@ -33,6 +35,7 @@ machine's source directories.
     make check        # syntax check every machine
     make emu-c64      # build and run the menu demo in an emulator
     make emu-c64 DEMO=windows   # the window demo (emu-cx16, emu-pet32, ...)
+    make emu-c64reu   # the REU build of the menu demo, with a 512 KB REU
 
 ## Menus
 
@@ -112,6 +115,31 @@ left and right a page, Home and CLR go to the first and last line, and `<`
 and `>` scroll sideways.  `uilib.read_file(name, buffer, size)` (from
 `uilib_files`) reads a file to show.
 
+## Extended memory
+
+uilib's optional features are constants in `src/uilib_features.p8`.  A
+program that wants other values puts its own `uilib_features.p8`, with the
+same block and every constant, in a directory that comes before uilib's in
+`-srcdirs`: the compiler takes a module from the first directory that has
+it.  A feature that is off is left out of the program.
+
+`USE_XMEM = true` keeps the screen under menus, dialogs, lists and text
+views in extended memory, through the compiler's `xmem` and `xrects`
+modules: the REU on the C64 and the C128 (40 columns).  The 2 KB buffer in
+main memory goes, and saving and restoring a window is about three times
+as fast; the `xmem` code is about 5.4 KB, so for now the save stack alone
+does not make the program smaller.  `uilib.init()` reserves
+`XMEM_SAVE_SIZE` bytes (16 KB) of the REU under the name `uilib_save`; the
+program then stops when there is no REU, or too small a one:
+
+    uilib.init()
+    if xmem.AVAILABLE and uilib_features.USE_XMEM and not xmem.require()
+        return              ; it said "needs an reu of at least 128 kb"
+
+On the other machines (`xmem.AVAILABLE` is false) the switch does
+nothing.  `demo/xmem/uilib_features.p8` turns it on for the demos' REU
+builds, `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
+
 ## Layout
 
 - `src/uilib.p8`: the portable library, with `src/uilib_menu.p8` (menus),
@@ -122,7 +150,10 @@ and `>` scroll sideways.  `uilib.read_file(name, buffer, size)` (from
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours).
 - `src/<machine>/uilib_platform.p8`: each machine's own part.
-- `demo/windows.p8`, `demo/menus.p8`: the demos.
+- `src/uilib_features.p8`: the switches of optional features (extended
+  memory).
+- `demo/windows.p8`, `demo/menus.p8`: the demos; `demo/xmem/` has the
+  features module of their REU builds.
 
 The menu demo has been run on the C64, C128, Commander X16, MEGA65,
 VIC-20, Plus/4 and PET.  The F256 version is only compile tested: the

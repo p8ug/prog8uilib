@@ -59,6 +59,10 @@ uilib {
 
     ; the screen under menus and dialogs
     const uword SAVE_SIZE = 4096
+    ; the screen and its colours in main memory, for the copies of an
+    ; extended memory build: none, there is no xmem here yet
+    const uword SCREEN_RAM = 0
+    const uword COLOR_RAM = 0
 
     ; waits for a key and returns it.  Not yet checked: which codes the
     ; F256's cursor and function keys give, to map them to the KEY_ constants.

@@ -7,6 +7,9 @@
 %import uilib_dialog
 %import uilib_status
 %import uilib_text
+%import uilib_features
+%import xmem
+%import xrects
 
 ; uilib: a small text user interface library.
 ;
@@ -20,6 +23,9 @@
 ;   screen_char(ch) -> ubyte          a string's character as a screen code
 ;   REVERSE_BIT, reverse_color(c)     how a character is shown in reverse
 ;   SAVE_SIZE                         bytes for the screen under menus
+;   SCREEN_RAM, COLOR_RAM             the screen and its colours in main
+;                                     memory, for an extended memory build
+;                                     (0 where there is no xmem)
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
@@ -31,6 +37,10 @@
 ; (uilib_dialog.p8), the status line (uilib_status.p8), text views and
 ; buffers (uilib_text.p8), and the file picker (uilib_files.p8, imported
 ; on its own because it needs diskio).
+;
+; uilib_features.p8 has the switches of optional features, such as
+; keeping the screen under menus in the REU (USE_XMEM); a program changes
+; them with its own copy of the module (see there).
 ;
 ; Strings, such as a window's title, are ordinary strings in the program's
 ; encoding: the library converts them for the screen.
@@ -125,11 +135,20 @@ uilib {
 
     ; call it first, and after changing screen mode: it reads the size of
     ; the screen.  On the Plus/4 it also makes the function keys give
-    ; KEY_F1 .. KEY_F8.
+    ; KEY_F1 .. KEY_F8.  In an extended memory build (USE_XMEM) the first
+    ; call finds the REU and reserves "uilib_save" in it; the program then
+    ; calls xmem.require() and stops when it says no.
     sub init() {
         init_platform()
         screen_width = txt.width()
         screen_height = txt.height()
+        if xmem.AVAILABLE and uilib_features.USE_XMEM {
+            if not save_open {
+                save_open = true
+                void xmem.init()
+                void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
+            }
+        }
     }
 
     ; puts a screen code and colour on the screen, if it is on the screen.
@@ -240,10 +259,15 @@ uilib {
     ; A stack: restore_rect() puts back the rectangle of the last
     ; save_rect() that is not yet restored.  Each one takes two bytes for
     ; each character cell, and four more.  The size is the platform's
-    ; SAVE_SIZE.
+    ; SAVE_SIZE; in an extended memory build (uilib_features.USE_XMEM) the
+    ; stack is in the REU instead (xrects), and SAVE_SIZE is not used.
 
-    ^^ubyte save_buffer = memory("uilib_save", SAVE_SIZE, 1)
+    ; (one byte in an extended memory build, where it is not used)
+    const uword SAVE_BYTES = if xmem.AVAILABLE and uilib_features.USE_XMEM 1 else SAVE_SIZE
+    ^^ubyte save_buffer = memory("uilib_save", SAVE_BYTES, 1)
     uword save_top = 0
+    ubyte[xrects.STATE] save_xrects     ; the stack in extended memory
+    bool save_open = false
 
     ; saves the characters and colours of a rectangle (the part that is on
     ; the screen).  Returns false if the buffer has no room for it: then
@@ -257,6 +281,8 @@ uilib {
         }
         if width == 0
             height = 0
+        if xmem.AVAILABLE and uilib_features.USE_XMEM
+            return save_rect_xmem(col, row, width, height)
         uword need = (width as uword) * height * 2 + 4
         if save_top + need > SAVE_SIZE
             return false
@@ -280,8 +306,28 @@ uilib {
         return true
     }
 
+    ; the same in extended memory: the characters, then the colours, as
+    ; two rectangles of xrects
+    sub save_rect_xmem(ubyte col, ubyte row, ubyte width, ubyte height) -> bool {
+        if width == 0
+            return false            ; nothing of it is on the screen
+        uword offset = (row as uword) * screen_width + col
+        if not xrects.save(&save_xrects, SCREEN_RAM + offset, width, height, screen_width)
+            return false
+        if not xrects.save(&save_xrects, COLOR_RAM + offset, width, height, screen_width) {
+            void xrects.drop(&save_xrects)
+            return false
+        }
+        return true
+    }
+
     ; puts back the last saved rectangle
     sub restore_rect() {
+        if xmem.AVAILABLE and uilib_features.USE_XMEM {
+            void xrects.restore(&save_xrects)     ; the colours
+            void xrects.restore(&save_xrects)     ; the characters
+            return
+        }
         if save_top == 0
             return
         ^^ubyte p = save_buffer + save_top - 4

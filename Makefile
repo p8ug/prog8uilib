@@ -13,6 +13,9 @@
 # check-<t>:    a syntax check of every demo on one machine
 # emu-<t>:      builds a demo for one machine and runs it in an emulator;
 #               DEMO=windows (or menus, the default) chooses the demo
+# check-xmem:   a syntax check of the extended memory builds
+# emu-<t>reu:   the extended memory build of a demo (c64reu, c128reu), run
+#               with an REU of EMU_REUSIZE KB
 # disk:         a C64 disk image with the C64 demos
 # clean:        removes everything in build/
 #
@@ -98,11 +101,28 @@ endef
 PROGS :=
 $(foreach t,$(TARGETS),$(eval $(call DEFINE_TARGET,$(t))))
 
-.PHONY: all check clean disk $(addprefix check-,$(TARGETS)) $(addprefix emu-,$(TARGETS)) push-to-c64u
+# The machines that also get an extended memory build of each demo,
+# build/<demo>-<t>reu.prg: demo/xmem comes first in -srcdirs, so that its
+# uilib_features.p8 (USE_XMEM) is used instead of the library's.
+XMEM_TARGETS := c64 c128
+XMEM_SRCDIR := $(CURDIR)/demo/xmem
+
+define DEFINE_XMEM_DEMO
+build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8) | build
+	$$(PCC) -srcdirs $$(XMEM_SRCDIR):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) -o $$@ $$<
+PROGS += build/$(2)-$(1)reu.prg
+endef
+
+$(foreach t,$(XMEM_TARGETS),$(foreach d,$(DEMOS),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
+
+check-xmem:
+	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(XMEM_SRCDIR):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
+
+.PHONY: all check check-xmem clean disk $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
-check: $(addprefix check-,$(TARGETS))
+check: $(addprefix check-,$(TARGETS)) check-xmem
 
 build:
 	$(MD) build
@@ -116,6 +136,12 @@ disk: $(foreach d,$(DEMOS),build/$(d)-c64.prg)
 
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<
+
+emu-c64reu:	build/$(DEMO)-c64reu.prg
+	$(EMU) -autostartprgmode 1 $<
+
+emu-c128reu:	build/$(DEMO)-c128reu.prg
+	x128 -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<
 
 emu-cx16:	$(PROG_cx16)
 	x16emu -scale 2 -run -prg $<

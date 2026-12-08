@@ -8,6 +8,10 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 2048
+    ; the screen and its colours in main memory, for the copies of an
+    ; extended memory build (uilib_features.USE_XMEM)
+    const uword SCREEN_RAM = cbm.Screen
+    const uword COLOR_RAM = cbm.Colors
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

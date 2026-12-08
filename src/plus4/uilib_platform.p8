@@ -8,6 +8,10 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 2048
+    ; the screen and its colours in main memory, for the copies of an
+    ; extended memory build: none, there is no xmem here yet
+    const uword SCREEN_RAM = 0
+    const uword COLOR_RAM = 0
 
     ; The function keys type a string each, "GRAPHIC" for F1 and so on.
     ; Make each string one character, the key's code on the C64, so that

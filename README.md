@@ -10,7 +10,10 @@ a result:
 - one-line input fields that scroll, with STOP putting the text back;
 - scrolling lists to choose a string from, with a letter jumping to the
   next string that starts with it;
-- a file picker: a list of the files on the disk.
+- a file picker: a list of the files on the disk;
+- dialogs: a window of labels, input fields, check boxes, radio buttons,
+  lists and buttons, with the focus moving between them;
+- message boxes: a few lines of text and a row of buttons.
 
 The screen under a menu, list or dialog is saved and put back.
 
@@ -62,10 +65,34 @@ the `uilib.KEY_` constants on every machine; see `demo/menus.p8`.
 A list's strings are a `uword` array with `@nosplit`.  The file picker is
 empty on the F256 for now: its diskio has no directory listing.
 
+## Dialogs and message boxes
+
+    uilib.Control[4] controls = [
+        ; kind, label, col, row, width, height, data, size, value
+        [uilib.ControlKind::label, "&Name:", 2, 1, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::input, uilib.NULL, 8, 1, 12, 0, &name, len(name) + 1, 0],
+        [uilib.ControlKind::check, "&Verbose", 2, 3, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::button, "&Ok", 2, 5, 0, 0, uilib.NULL, 0, 1]
+    ]
+    uilib.Dialog dialog = ["Settings", &&controls[0], len(controls), col, row, 22, 7, 1]
+    ubyte button = uilib.dialog_run(&&dialog, &&style)  ; 0 when cancelled
+
+    ubyte answer = uilib.msg_box("Exit", "Leave the make tool?", "&Yes|&No", &&style)
+
+A control's col and row count from the dialog's upper left corner.  The
+dialog changes the controls' values (and the fields' texts) in place;
+STOP, or a button whose value is 0, cancels it and puts them back.  Tab
+(CTRL-I on the C64) and shift-Tab, or the cursor keys that a control does
+not use, move the focus; Return presses the first button.  Radio button
+options and message box buttons are labels separated by `|`; a message
+box's lines are separated by `\n`, and it returns the number of the
+button, or 255 for STOP.
+
 ## Layout
 
 - `src/uilib.p8`: the portable library, with `src/uilib_menu.p8` (menus),
-  `src/uilib_input.p8` (input fields), `src/uilib_list.p8` (lists) and
+  `src/uilib_input.p8` (input fields), `src/uilib_list.p8` (lists),
+  `src/uilib_dialog.p8` (dialogs and message boxes) and
   `src/uilib_files.p8` (the file picker).
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours).

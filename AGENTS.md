@@ -48,9 +48,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## Repository rules
 
 - The library's source code goes in `src/`; the portable part is
-  `src/uilib.p8`, with the menus, input fields, lists and file picker in
-  `src/uilib_menu.p8`, `src/uilib_input.p8`, `src/uilib_list.p8` and
-  `src/uilib_files.p8`.  The demo
+  `src/uilib.p8`, with the menus, input fields, lists, dialogs and file
+  picker in `src/uilib_menu.p8`, `src/uilib_input.p8`, `src/uilib_list.p8`,
+  `src/uilib_dialog.p8` and `src/uilib_files.p8`.  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
@@ -172,8 +172,9 @@ There is no automatic test.  After a change, run `make check` and `make`,
 then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `windows` draws pages of windows and waits for a key before each of the
 next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
-(Options, Target), an input field (Options, Name) and the file picker
-(File, Open).  For the file picker, attach a disk: `-8 disk.d64`.
+(Options, Target), an input field (Options, Name), a dialog (Options,
+Settings), message boxes (File, About; STOP on the desktop) and the file
+picker (File, Open).  For the file picker, attach a disk: `-8 disk.d64`.
 
 VICE can run a demo without a window, type keys and save a screenshot:
 
@@ -182,7 +183,7 @@ VICE can run a demo without a window, type keys and save a screenshot:
         -autostartprgmode 1 -autostart build/menus-c64.prg
 
 (`\x85` is F1, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
-`\x03` STOP, `\x14` DEL; `xvic`, `xpet` and `xplus4` take the same options.)
+`\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.)
 
 The F256 build is only compile tested (`make check-f256`): its program
 does not come up yet.

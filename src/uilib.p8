@@ -4,6 +4,7 @@
 %import uilib_menu
 %import uilib_input
 %import uilib_list
+%import uilib_dialog
 
 ; uilib: a small text user interface library.
 ;
@@ -23,8 +24,9 @@
 ; and uilib_files_platform.p8 gives list_files() for the file picker.
 ;
 ; The parts: windows (here), menus (uilib_menu.p8), input fields
-; (uilib_input.p8), lists (uilib_list.p8), and the file picker
-; (uilib_files.p8, imported on its own because it needs diskio).
+; (uilib_input.p8), lists (uilib_list.p8), dialogs and message boxes
+; (uilib_dialog.p8), and the file picker (uilib_files.p8, imported on its
+; own because it needs diskio).
 ;
 ; Strings, such as a window's title, are ordinary strings in the program's
 ; encoding: the library converts them for the screen.
@@ -101,6 +103,8 @@ uilib {
     const ubyte KEY_HOME = $13
     const ubyte KEY_DELETE = $14
     const ubyte KEY_INSERT = $94
+    const ubyte KEY_TAB = $09           ; on the C64 and others without it, CTRL-I
+    const ubyte KEY_BACKTAB = $18       ; shift-TAB, on machines that have it
     const ubyte KEY_F1 = $85
     const ubyte KEY_F2 = $89
     const ubyte KEY_F3 = $86
@@ -147,12 +151,21 @@ uilib {
         }
     }
 
+    ; A label is a string such as "&Open", whose character after '&' is its
+    ; hotkey.  It ends at its 0 or at a '|', so that one string can hold
+    ; several labels: "&Yes|&No".
+    const ubyte LABEL_SEPARATOR = '|'
+
+    sub label_end(ubyte ch) -> bool {
+        return ch == 0 or ch == LABEL_SEPARATOR
+    }
+
     ; the number of columns a label takes: its length without the '&'
     ; that marks its hotkey
     sub label_length(str label) -> ubyte {
         ubyte length = 0
         ubyte i = 0
-        while label[i] != 0 {
+        while not label_end(label[i]) {
             if label[i] != '&'
                 length++
             i++
@@ -164,7 +177,7 @@ uilib {
     ; fold_case; 0 if it has none
     sub label_hotkey(str label) -> ubyte {
         ubyte i = 0
-        while label[i] != 0 {
+        while not label_end(label[i]) {
             if label[i] == '&'
                 return fold_case(label[i + 1])
             i++
@@ -172,12 +185,24 @@ uilib {
         return 0
     }
 
+    ; the label after the one that label points to in a string of labels
+    ; separated by '|', and NULL after the last one
+    sub label_next(str label) -> uword {
+        ubyte i = 0
+        while label[i] != 0 {
+            if label[i] == LABEL_SEPARATOR
+                return label + i + 1
+            i++
+        }
+        return NULL
+    }
+
     ; draws a label; the character after '&' is drawn in hot_color.
     ; Returns the column after the label.
     sub draw_label(ubyte col, ubyte row, str label, ubyte color, ubyte hot_color, bool rev) -> ubyte {
         ubyte i = 0
         ubyte tcolor = color
-        while label[i] != 0 {
+        while not label_end(label[i]) {
             if label[i] == '&'
                 tcolor = hot_color
             else {

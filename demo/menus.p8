@@ -3,8 +3,9 @@
 %import uilib
 %import uilib_files
 
-; A menu bar, pull-down menus, a pop-up menu, a list, a file picker and an
-; input field, laid out like a front end for a make tool.  F1 opens the
+; A menu bar, pull-down menus, a pop-up menu, a list, a file picker, an
+; input field, a dialog and message boxes, laid out like a front end for a
+; make tool.  F1 opens the
 ; menu bar, as does a menu's hotkey (f, b or o); t opens the target pop-up;
 ; STOP/ESC on the desktop quits.
 main {
@@ -16,7 +17,7 @@ main {
     const ubyte CMD_REBUILD = 6
     const ubyte CMD_TARGET = 7
     const ubyte CMD_NAME = 8
-    const ubyte CMD_VERBOSE = 9
+    const ubyte CMD_SETTINGS = 9
     const ubyte CMD_ABOUT = 10
     ; the targets of the pop-up
     const ubyte CMD_T_C64 = 20
@@ -40,7 +41,7 @@ main {
     uilib.MenuItem[3] options_items = [
         ["&Target...", CMD_TARGET, 0],
         ["&Name...", CMD_NAME, 0],
-        ["&Verbose", CMD_VERBOSE, 0]
+        ["&Settings...", CMD_SETTINGS, 0]
     ]
     uilib.MenuItem[4] target_items = [
         ["C&64", CMD_T_C64, 0],
@@ -72,6 +73,24 @@ main {
     uilib.Window name_window = [uilib.NULL, uilib.NULL, 0, 0, uilib.NULL, 0, 0, 20, 3]
     uilib.Title name_title = ["Name", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, 0]
 
+    ; the settings dialog: what it changes is in its controls
+    const ubyte SET_TARGET = 2
+    const ubyte SET_VERBOSE = 3
+    const ubyte SET_OUTPUT = 5
+    const ubyte SETTINGS_WIDTH = 22
+    const ubyte SETTINGS_HEIGHT = 17
+    uilib.Control[8] settings_controls = [
+        [uilib.ControlKind::label, "&Name:", 2, 1, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::input, uilib.NULL, 8, 1, 12, 0, &name, len(name) + 1, 0],
+        [uilib.ControlKind::list, "&Target", 2, 3, 18, 6, &target_names, len(target_names), 4],
+        [uilib.ControlKind::check, "&Verbose", 2, 10, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::label, "Output:", 2, 12, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::radio, "&Program|&Disk", 10, 12, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::button, "&Ok", 2, 15, 0, 0, uilib.NULL, 0, 1],
+        [uilib.ControlKind::button, "&Cancel", 9, 15, 0, 0, uilib.NULL, 0, 0]
+    ]
+    uilib.Dialog settings = ["Settings", &&settings_controls[0], len(settings_controls), 0, 0, SETTINGS_WIDTH, SETTINGS_HEIGHT, 1]
+
     ubyte target = 4                ; c64
     str message = "?" * 60
 
@@ -100,16 +119,19 @@ main {
             when command {
                 0 -> status("nothing chosen")
                 CMD_OPEN -> open_file()
-                CMD_ABOUT -> status("uilib menu demo")
+                CMD_ABOUT -> about()
                 CMD_MAKE -> make("make ")
                 CMD_REBUILD -> make("make clean all ")
                 CMD_CLEAN -> make("make clean ")
-                CMD_VERBOSE -> status("verbose")
+                CMD_SETTINGS -> edit_settings()
                 CMD_TARGET -> choose_target()
                 CMD_NAME -> edit_name()
                 CMD_QUIT -> {
-                    txt.cls()
-                    return
+                    if uilib.msg_box("Exit", "Leave the make tool?", "&Yes|&No", &&style) == 0 {
+                        txt.cls()
+                        return
+                    }
+                    status("not leaving")
                 }
             }
         }
@@ -121,7 +143,34 @@ main {
         void strings.append(message, name)
         void strings.append(message, " for ")
         void strings.append(message, target_names[target])
+        if settings_controls[SET_VERBOSE].value != 0
+            void strings.append(message, " -v")
+        if settings_controls[SET_OUTPUT].value == 1
+            void strings.append(message, " disk")
         status(message)
+    }
+
+    ; a message box with three lines
+    sub about() {
+        void uilib.msg_box("About", "uilib menu demo\na text ui\nfor prog8", "&Ok", &&style)
+        status("about")
+    }
+
+    ; the settings dialog in the middle of the screen
+    sub edit_settings() {
+        settings.col = 0
+        if uilib.screen_width > SETTINGS_WIDTH
+            settings.col = (uilib.screen_width - SETTINGS_WIDTH) / 2
+        settings.row = 1
+        if uilib.screen_height > SETTINGS_HEIGHT + 2
+            settings.row = (uilib.screen_height - SETTINGS_HEIGHT) / 2
+        settings_controls[SET_TARGET].value = target
+        if uilib.dialog_run(&&settings, &&style) == 0
+            status("settings not changed")
+        else {
+            target = settings_controls[SET_TARGET].value
+            make("settings ")
+        }
     }
 
     ; the file picker, in the middle of the screen

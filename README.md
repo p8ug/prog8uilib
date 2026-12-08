@@ -55,6 +55,39 @@ machine's source directories.
 The character after `&` is the hotkey.  `uilib.getkey()` returns keys as
 the `uilib.KEY_` constants on every machine; see `demo/menus.p8`.
 
+## Keys and modifiers
+
+The modifiers follow C64 OS: C= is the command key, as Cmd is on a Mac,
+and `uilib.key_mods` has the bits of C64 OS's keymods (and of the digit
+of a shortcut in its `menu.m` files): `MOD_SHIFT` 1, `MOD_CBM` 2,
+`MOD_CTRL` 4.  On the Commander X16 Alt counts as C=, on the MEGA65 the
+MEGA key.  `getkey()` gives a letter typed with C= or CTRL as the letter
+itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
+`MOD_CTRL`, not Home.  CTRL-I and CTRL-X stay Tab and back-Tab.
+
+- A menu of the bar opens with C= and its hotkey (`uilib.menubar_mods`,
+  `MOD_CBM` by default), so that a bare letter can go into the program's
+  text.  Set it to 0 for bare letters (the PET, which has no C= key, has
+  0).  In an open menu the items' hotkeys work with or without C=, and
+  C= with another menu's hotkey moves there.
+- In a dialog a control's hotkey works with C= too, also while an input
+  field has the focus.
+- A program's own key commands are a table:
+
+      uilib.KeyCommand[2] keys = [
+          ['x', uilib.MOD_CBM, CMD_CUT],      ; C64 OS: "Cut:2xx"
+          ['s', uilib.MOD_CTRL, CMD_SAVE]
+      ]
+      ubyte command = uilib.key_command(&&keys[0], len(keys), key)
+
+  A program's key commands and its menus' hotkeys both use C=, so they
+  must not share a letter (in the demo C=-O is Open, as in C64 OS, and
+  the Options menu is C=-P).
+
+The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
+itself for that); both are `MOD_SHIFT`, and `MOD_RSHIFT` (8) is kept for
+a keyboard scanner.  The F256's modifiers are not read yet.
+
 ## Input fields, lists and files
 
     str name = "?" * 24

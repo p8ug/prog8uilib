@@ -15,6 +15,15 @@ uilib {
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 
+    ; the modifier keys held now, as MOD_ bits: the KERNAL gives shift, Alt
+    ; (in C='s bit) and Ctrl in the same bits
+    sub key_modifiers() -> ubyte {
+        return cx16.kbdbuf_get_modifiers() & (MOD_SHIFT | MOD_CBM | MOD_CTRL)
+    }
+
+    ; Alt (the X16's C=) and a menu's hotkey opens it
+    const ubyte MENU_MODS = MOD_CBM
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

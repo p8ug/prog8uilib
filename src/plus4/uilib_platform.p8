@@ -21,6 +21,15 @@ uilib {
     ; They stay so when the program ends.
     ubyte[8] fkey_codes = [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8]
 
+    ; the modifier keys held now, as MOD_ bits: the KERNAL's SHFLAG has
+    ; shift, C= and CTRL in the same bits
+    sub key_modifiers() -> ubyte {
+        return cbm.SHFLAG & (MOD_SHIFT | MOD_CBM | MOD_CTRL)
+    }
+
+    ; C= and a menu's hotkey opens it
+    const ubyte MENU_MODS = MOD_CBM
+
     sub init_platform() {
         ubyte i
         for i in 0 to len(fkey_codes) - 1 {

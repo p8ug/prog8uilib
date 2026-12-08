@@ -6,9 +6,11 @@
 ; A menu bar, pull-down menus, a pop-up menu, a list, a file picker, an
 ; input field, a dialog, message boxes, a status line and text views, laid
 ; out like a front end for a make tool.  F1 opens the menu bar, as does a
-; menu's hotkey (f, b or o); the status line's keys F3, F5 and F7 open a
-; file, make and show the log; t opens the target pop-up; STOP/ESC on the
-; desktop quits.
+; menu's hotkey with C= (C=-F, C=-B, C=-P; Alt on the X16, the bare letter
+; on the PET); the status line's keys F3, F5 and F7 open a file, make and
+; show the log; the key commands C=-T, C=-O, C=-L and C=-Q open the target
+; pop-up, open a file, show the log and quit, as does STOP/ESC on the
+; desktop.
 main {
     const ubyte CMD_OPEN = 1
     const ubyte CMD_SAVE = 2
@@ -22,6 +24,7 @@ main {
     const ubyte CMD_ABOUT = 10
     const ubyte CMD_LOG = 11
     const ubyte CMD_MENU = 12
+    const ubyte CMD_POPUP = 13
     ; the targets of the pop-up
     const ubyte CMD_T_C64 = 20
     const ubyte CMD_T_C128 = 21
@@ -58,7 +61,7 @@ main {
     uilib.Menu[3] menus = [
         ["&File", &&file_items[0], len(file_items), 0],
         ["&Build", &&build_items[0], len(build_items), 0],
-        ["&Options", &&options_items[0], len(options_items), 0]
+        ["O&ptions", &&options_items[0], len(options_items), 0]
     ]
     uilib.Menu target_menu = ["Target", &&target_items[0], len(target_items), 0]
 
@@ -72,6 +75,15 @@ main {
         ["F7 Log", uilib.KEY_F7, CMD_LOG]
     ]
     uilib.StatusLine status_line = [&&status_items[0], len(status_items), 0, &&style]
+
+    ; key commands, as in C64 OS ("Open:2oo" is C=-O); with the menus'
+    ; modifiers, so that on the PET, without C=, they are the bare letters
+    uilib.KeyCommand[4] key_commands = [
+        ['t', uilib.MENU_MODS, CMD_POPUP],
+        ['o', uilib.MENU_MODS, CMD_OPEN],
+        ['l', uilib.MENU_MODS, CMD_LOG],
+        ['q', uilib.MENU_MODS, CMD_QUIT]
+    ]
 
     ; the log of what the demo did, and a text view to show it or a file in
     const uword LOG_SIZE = 1024
@@ -132,20 +144,23 @@ main {
         uilib.menubar_draw(&&bar)
         status_line.row = uilib.screen_height - 1
         uilib.statusline_draw(&&status_line)
-        status("t target  STOP quit")
+        status("c= f b p menus  c= t target  c= q quit")
 
         repeat {
             ubyte key = uilib.getkey()
             ubyte command = uilib.statusline_command(&&status_line, key)
-            when key {
-                uilib.KEY_ESCAPE -> command = CMD_QUIT
-                't' -> command = choose_target_popup()
-                else -> {
-                    ubyte index = uilib.menubar_find(&&bar, key)
-                    if index != 255
-                        command = uilib.menubar_run(&&bar, index)
-                }
+            if command == 0
+                command = uilib.key_command(&&key_commands[0], len(key_commands), key)
+            if key == uilib.KEY_ESCAPE
+                command = CMD_QUIT
+            if command == 0 {
+                ; C= and a menu's hotkey (the bare hotkey on the PET)
+                ubyte index = uilib.menubar_find(&&bar, key)
+                if index != 255
+                    command = uilib.menubar_run(&&bar, index)
             }
+            if command == CMD_POPUP
+                command = choose_target_popup()
             if command == CMD_MENU
                 command = uilib.menubar_run(&&bar, 0)
             when command {

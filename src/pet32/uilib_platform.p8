@@ -32,6 +32,14 @@ uilib {
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 
+    ; the modifier keys held now: the PET has no C= or CTRL key
+    sub key_modifiers() -> ubyte {
+        return 0
+    }
+
+    ; no C= key: a menu's hotkey alone opens it
+    const ubyte MENU_MODS = 0
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

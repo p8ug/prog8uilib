@@ -12,8 +12,9 @@
 ; presses the button that has the focus, or the first button.  Space
 ; toggles a check box or presses a button.  A hotkey moves to its control
 ; (a label's hotkey to the control after the label), toggles a check box,
-; chooses a radio button or presses a button, but not while an input
-; field or a list has the focus: there the keys are for the control.
+; chooses a radio button or presses a button.  While an input field or a
+; list has the focus the bare letters are for the control; the hotkey
+; with C= (or CTRL) works there too.
 uilib {
 %option merge
 
@@ -197,7 +198,7 @@ uilib {
     ; presses; 255 for none.  It toggles a check box and chooses a radio
     ; button itself.
     sub dialog_hotkey(^^Dialog d, ubyte key) -> ubyte, ubyte {
-        if not is_printable(key) or d.count == 0
+        if not (is_printable(key) or is_command_key()) or d.count == 0
             return 255, 255
         ubyte hotkey = fold_case(key)
         ubyte i

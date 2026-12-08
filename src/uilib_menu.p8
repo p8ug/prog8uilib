@@ -7,6 +7,14 @@
 ; Keys: up and down move, Return chooses, STOP/ESC closes, and an item's
 ; hotkey (the character after '&' in its label) chooses it at once.  On
 ; the menu bar, left and right move to the next menu.
+;
+; A menu bar's menu opens with its hotkey and the modifiers in
+; menubar_mods: C= (Alt on the X16, MEGA on the MEGA65) by default, as
+; in C64 OS and on modern machines, so that a bare letter can go into
+; the program's text; 0 lets the bare letter open it (a program without
+; text entry, and the PET, which has no C= key).  In an open menu its
+; items' hotkeys work with or without modifiers, and a menu bar
+; hotkey with C= moves to that menu.
 uilib {
 %option merge
 
@@ -70,11 +78,21 @@ uilib {
         if current >= bar.count
             current = 0
         menubar_draw(bar)
+        menubar_current = bar
+        defer menubar_current = NULL
         repeat {
             ^^Menu m = bar.menus + current
             menubar_title(bar, m, true)
             command, key = menu_run(m, bar.style, m.col, bar.row + 1, true)
             menubar_title(bar, m, false)
+            if command == 0 and key != KEY_ESCAPE {
+                ; C= and another menu's hotkey
+                ubyte other = menubar_find(bar, key)
+                if other != 255 {
+                    current = other
+                    continue
+                }
+            }
             when key {
                 KEY_LEFT -> {
                     if current == 0
@@ -91,8 +109,16 @@ uilib {
         }
     }
 
-    ; the number of the menu whose title has this hotkey, or 255
+    ; the modifiers that open a menu of the bar with its hotkey
+    ubyte menubar_mods = MENU_MODS
+    ^^MenuBar menubar_current       ; the bar of menubar_run(), or NULL
+
+    ; the number of the menu whose title has this hotkey, or 255: for the
+    ; key that getkey() returned last, with the modifiers of menubar_mods
+    ; (shift does not count)
     sub menubar_find(^^MenuBar bar, ubyte key) -> ubyte {
+        if key_mods & MOD_COMMAND != menubar_mods
+            return 255
         ubyte hotkey = fold_case(key)
         ubyte i
         for i in 0 to bar.count - 1 {
@@ -236,6 +262,11 @@ uilib {
                         break
                 }
                 else -> {
+                    ; with C=, a menu bar hotkey moves to its menu
+                    if bar_keys and is_command_key() and menubar_current != NULL {
+                        if menubar_find(menubar_current, key) != 255
+                            break
+                    }
                     ; a hotkey chooses its item
                     ubyte hotkey = fold_case(key)
                     for i in 0 to m.count - 1 {

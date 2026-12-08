@@ -34,7 +34,19 @@ uilib {
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 
+    ; the modifier keys held now, as MOD_ bits: the KERNAL's SHFLAG has
+    ; shift, C= and CTRL in the same bits
+    sub key_modifiers() -> ubyte {
+        return cbm.SHFLAG & (MOD_SHIFT | MOD_CBM | MOD_CTRL)
+    }
+
+    ; C= and a menu's hotkey opens it
+    const ubyte MENU_MODS = MOD_CBM
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
+        ; shift and C= must not switch the character set: C= is held for
+        ; key commands (the KERNAL's MODE flag)
+        @($0291) = $80
     }
 }

@@ -38,10 +38,40 @@ uilib {
     ; waits for a key and returns it as one of the KEY_ constants, or as
     ; the character typed.  The KEY_ constants are the Commodore's own
     ; codes, and ESC (Commander X16, MEGA65, Plus/4) counts as STOP.
+    ; Sets key_mods to the modifier keys held as it was read (the
+    ; platform's key_modifiers()), and gives a letter typed with C= or
+    ; CTRL as the letter.
     sub getkey() -> ubyte {
         ubyte key = txt.waitkey()
+        key_mods = key_modifiers()
         if key == $1b
             key = KEY_ESCAPE
+        return command_letter(key)
+    }
+
+    ; the C= graphics code of each letter, 'a' to 'z': the same in the
+    ; KERNALs of the C64, VIC-20, C128 and Plus/4
+    ubyte[26] cbm_letters = [$b0, $bf, $bc, $ac, $b1, $bb, $a5, $b4, $a2, $b5, $a1, $b6, $a7,
+                             $aa, $b9, $af, $ab, $b2, $ae, $a3, $b8, $be, $b3, $bd, $b7, $ad]
+
+    ; a key typed with C= or CTRL held as its letter, else the key
+    sub command_letter(ubyte key) -> ubyte {
+        if key_mods & MOD_CBM != 0 {
+            ubyte i
+            for i in 0 to len(cbm_letters) - 1 {
+                if cbm_letters[i] == key
+                    return 'a' + i
+            }
+        }
+        if key_mods & MOD_CTRL != 0 {
+            ; CTRL with a letter gives the letter's code - $40; Tab and
+            ; back-Tab are CTRL-I and CTRL-X on the machines without them
+            if key >= 1 and key <= 26 and key != KEY_TAB and key != KEY_BACKTAB
+                return key + $40
+        }
+        ; (a machine whose KERNAL gives the letter itself with C= held)
+        if key_mods & MOD_COMMAND != 0
+            return fold_case(key)
         return key
     }
 

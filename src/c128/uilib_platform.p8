@@ -13,6 +13,15 @@ uilib {
     const uword SCREEN_RAM = cbm.Screen
     const uword COLOR_RAM = cbm.Colors
 
+    ; the modifier keys held now, as MOD_ bits: the KERNAL's SHFLAG has
+    ; shift, C= and CTRL in the same bits
+    sub key_modifiers() -> ubyte {
+        return cbm.SHFLAG & (MOD_SHIFT | MOD_CBM | MOD_CTRL)
+    }
+
+    ; C= and a menu's hotkey opens it
+    const ubyte MENU_MODS = MOD_CBM
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

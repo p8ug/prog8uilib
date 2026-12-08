@@ -26,7 +26,11 @@
 ;   SCREEN_RAM, COLOR_RAM             the screen and its colours in main
 ;                                     memory, for an extended memory build
 ;                                     (0 where there is no xmem)
-;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters
+;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters;
+;                                     sets key_mods, and gives a letter typed
+;                                     with C= or CTRL as the letter (below)
+;   MENU_MODS                         the modifiers that open a menu by its
+;                                     hotkey: MOD_CBM, or 0 without a C= key
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
@@ -128,6 +132,57 @@ uilib {
     const ubyte KEY_F6 = $8b
     const ubyte KEY_F7 = $88
     const ubyte KEY_F8 = $8c
+
+    ; ---- modifier keys ----
+    ; getkey() sets key_mods to the modifier keys that were held, in the bit
+    ; layout of C64 OS (its keymods, and the digit of a shortcut in its
+    ; menu.m files): 2 is C=, 4 is CTRL, 6 both.  A letter typed with C= or
+    ; CTRL comes back as the letter ('a' .. 'z', $41-$5a), not as its
+    ; graphics or control code, so that C=-X and CTRL-S can be told from
+    ; a graphics character and from Home.  CTRL-I (Tab) and CTRL-X
+    ; (back-Tab) stay KEY_TAB and KEY_BACKTAB.
+    ;   C64, C128, VIC-20, Plus/4   C=, CTRL, shift (the KERNAL's SHFLAG)
+    ;   Commander X16               Alt counts as C=, Ctrl, shift
+    ;   MEGA65                      the MEGA key counts as C=, CTRL, shift
+    ;   PET, F256                   none yet: key_mods is 0
+    ; Both shift keys are MOD_SHIFT: the KERNAL cannot tell them apart.
+    ; MOD_RSHIFT is C64 OS's right shift, for a keyboard scanner that can.
+    const ubyte MOD_SHIFT = 1
+    const ubyte MOD_CBM = 2
+    const ubyte MOD_CTRL = 4
+    const ubyte MOD_RSHIFT = 8
+    const ubyte MOD_COMMAND = MOD_CBM | MOD_CTRL    ; the ones that make a command
+    ubyte key_mods
+
+    ; a key command: a key with modifiers, and what it stands for.  key is a
+    ; letter ('x') or a KEY_ constant; mods is MOD_ bits, the same as the
+    ; digit of a C64 OS shortcut ("Cut:2xx" is ['x', MOD_CBM, ...]).
+    struct KeyCommand {
+        ubyte key
+        ubyte mods
+        ubyte command   ; what key_command() gives for it; not 0
+    }
+
+    ; the command of the key that getkey() returned last, or 0.  Its
+    ; letter is compared in either case, and its modifiers must be
+    ; exactly the ones of the key command (shift counts too).
+    sub key_command(^^KeyCommand commands, ubyte count, ubyte key) -> ubyte {
+        key = fold_case(key)
+        ubyte mods = key_mods & (MOD_COMMAND | MOD_SHIFT)
+        ^^KeyCommand kc = commands
+        repeat count {
+            if fold_case(kc.key) == key and kc.mods == mods
+                return kc.command
+            kc++
+        }
+        return 0
+    }
+
+    ; true when the key that getkey() returned last was typed with C= or
+    ; CTRL: a command, not a character
+    sub is_command_key() -> bool {
+        return key_mods & MOD_COMMAND != 0
+    }
 
     ; the size of the screen, set by init()
     ubyte screen_width = txt.DEFAULT_WIDTH
@@ -250,9 +305,10 @@ uilib {
         fill(col, row, width - i, SPACE, color, rev)
     }
 
-    ; true for a key that types a character, false for a control key
+    ; true for a key that types a character, false for a control key or a
+    ; letter typed with C= or CTRL (the last key that getkey() returned)
     sub is_printable(ubyte key) -> bool {
-        return (key & $60) != 0 and key != $7f
+        return (key & $60) != 0 and key != $7f and not is_command_key()
     }
 
     ; ---- saving and restoring the screen under menus and dialogs ----

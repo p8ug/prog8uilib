@@ -66,9 +66,14 @@ uilib {
 
     ; waits for a key and returns it.  Not yet checked: which codes the
     ; F256's cursor and function keys give, to map them to the KEY_ constants.
+    ; Its modifier keys are not read yet: key_mods is 0.
     sub getkey() -> ubyte {
+        key_mods = 0
         return txt.waitkey()
     }
+
+    ; modifier keys are not read yet: a menu's hotkey alone opens it
+    const ubyte MENU_MODS = 0
 
     ; a letter in the case that a hotkey is compared in: lowercase
     sub fold_case(ubyte ch) -> ubyte {

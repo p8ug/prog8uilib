@@ -72,8 +72,11 @@ empty on the F256 for now: its diskio has no directory listing.
 - `src/<machine>/uilib_platform.p8`: each machine's own part.
 - `demo/windows.p8`, `demo/menus.p8`: the demos.
 
-The F256 version draws its boxes with plain ASCII characters, and its
-colours are not yet checked on the machine.
+The menu demo has been run on the C64, C128, Commander X16, MEGA65,
+VIC-20, Plus/4 and PET.  The F256 version is only compile tested: the
+program does not come up yet, which may be the compiler's limited F256
+support.  It draws its boxes with plain ASCII characters, and its colours
+and keys are not yet checked.
 
 ## Screenshots
 

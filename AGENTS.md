@@ -184,5 +184,8 @@ VICE can run a demo without a window, type keys and save a screenshot:
 (`\x85` is F1, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
 `\x03` STOP, `\x14` DEL; `xvic`, `xpet` and `xplus4` take the same options.)
 
+The F256 build is only compile tested (`make check-f256`): its program
+does not come up yet.
+
 The `x16` tools, when there are
 any, can load `build/menus-cx16.prg` and take a screenshot.

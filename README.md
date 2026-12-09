@@ -90,7 +90,9 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
 `demo/keys.p8` shows what `getkey()` returns for each key and the
 modifiers it saw: `make emu-c64 DEMO=keys`.  On a C64 Ultimate, C=-F,
 CTRL-S, Home and shift-F came out as described above, and the menu
-demo's C= menus and key commands worked there and in VICE.  In VICE (`-keymap 1`) C= is
+demo's C= menus and key commands worked there and in VICE.  In x16emu
+Alt-S and in xmega65 MEGA-S (the Mac's Option key) gave `'s'` with
+`MOD_CBM`.  In VICE (`-keymap 1`) C= is
 the host's left Control key and CTRL is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard

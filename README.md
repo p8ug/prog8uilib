@@ -163,16 +163,27 @@ button, or 255 for STOP.
     uilib.statusline_draw(&&status_line)
     ubyte command = uilib.statusline_command(&&status_line, uilib.getkey())
 
-    uilib.TextBuffer log = [memory("log", 1024, 1), 1024, 0]
+    uilib.TextBuffer log = [memory("log", 1024, 1), 1024, 0, 0]
     uilib.textbuf_clear(&&log)
     uilib.textbuf_line(&&log, "make hello")     ; drops the first lines when full
-    uilib.TextView view = [log.data, "Log", col, row, 40, 20]
+    uilib.TextView view = [&&log, "Log", col, row, 40, 20]
     uilib.textview_run(&&view, &&style, true)   ; true: start at the end
 
-A text's lines end with `\n`.  In a text view, up and down scroll a line,
-left and right a page, Home and CLR go to the first and last line, and `<`
-and `>` scroll sideways.  `uilib.read_file(name, buffer, size)` (from
-`uilib_files`) reads a file to show.
+A text view shows a text buffer: lines that end with `\n`, up to 64 KB.
+In a text view, up and down scroll a line, left and right a page, Home
+and CLR go to the first and last line, and `<` and `>` scroll sideways.
+`uilib.read_file_text(name, &&buffer)` (from `uilib_files`) reads a file
+into a buffer, as much of it as fits; `textbuf_append()` adds bytes
+without dropping any.
+
+In an extended memory build a text buffer can be in the REU:
+`uilib.textbuf_open(&&log, "mylog", 16384)` (after `uilib.init()`, before
+`xmem.require()`) reserves it there under the program's name for it, and
+does nothing in a main memory build.  The rest is the same; the view
+reads the REU's text through a 256-byte cache.  So that the buffer takes
+no main memory there, give it a size that follows the build:
+
+    uilib.TextBuffer log = [memory("log", if uilib.XMEM 1 else 1024, 1), 1024, 0, 0]
 
 ## Extended memory
 
@@ -186,7 +197,10 @@ it.  A feature that is off is left out of the program.
 in extended memory, through the compiler's `xmem` and `xrects` modules:
 the REU on the C64 and the C128 (40 columns).  The 2 KB buffer in main
 memory goes, and saving and restoring a window is about three times as
-fast.
+fast.  Text buffers opened with `textbuf_open()` go there too (see
+above): the demo's REU builds keep an 8 KB log and up to 32 KB of a file
+in the REU, where the main memory builds have 1 KB and 2 KB.
+`uilib.XMEM` is a constant that is true in such a build.
 
 Its default is `xmem.OVERLAYS`: on when the program has overlays in the
 REU.  Such a program needs the REU anyway and has `xmem`'s code already,
@@ -201,7 +215,7 @@ alone does not make such a program smaller) and needs an REU.
 program then stops when there is no REU, or too small a one:
 
     uilib.init()
-    if xmem.AVAILABLE and uilib_features.USE_XMEM and not xmem.require()
+    if uilib.XMEM and not xmem.require()
         return              ; it said "needs an reu of at least 128 kb"
 
 (With overlays, this check comes before the first call into one, which

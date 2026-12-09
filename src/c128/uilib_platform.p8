@@ -24,6 +24,14 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("c=x")
     str MOD_CBM_LABEL = "c="
 
+    ; shift with a cursor key selects: the four arrow keys of the top row are the
+    ; same with shift.  (The C64's two CRSR keys turn around with shift, so
+    ; shift with one of those selects the other way.)
+    const bool SHIFT_SELECTS = true
+    sub shift_cursor(ubyte key) -> ubyte {
+        return key
+    }
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

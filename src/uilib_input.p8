@@ -7,12 +7,15 @@
 ; cursor.  A text longer than the field scrolls.
 ;
 ; The edit keys, as in C64 OS (edit_keys, which a program may change):
-; C=-C copies the field's text to the clipboard, C=-X cuts it (copies it
-; and empties the field), C=-V inserts the clipboard at the cursor, as much
-; of it as fits, and C=-Z puts the text back as it was when the field was
-; started; C=-Z again brings the changes back.  There is no selection yet:
-; cut and copy take the whole text.  uilib_features.USE_CLIPBOARD off leaves
-; them out.
+; C=-A selects the whole text, C=-C copies the selection (or the whole
+; text) to the clipboard, C=-X cuts it (copies it and deletes it), C=-V puts
+; the clipboard in place of the selection or at the cursor, as much of it as
+; fits, and C=-Z puts the text back as it was when the field was started;
+; C=-Z again brings the changes back.  Shift with left and right selects
+; where the machine has four cursor keys (SHIFT_SELECTS: not on the C64,
+; VIC-20 and PET, whose two cursor keys use shift for left; a keyboard
+; scanner will tell left shift from right).  A character or DEL replaces
+; the selection, and left or right ends it at its start or end.  uilib_features.USE_CLIPBOARD off leaves all of this out.
 ;
 ; A dialog edits a field one key at a time: input_start() when the field
 ; gets the focus, then input_key() and input_draw() for each key.  Only one
@@ -38,6 +41,9 @@ uilib {
     ; the cursor, and the number of the first character the field shows
     ubyte input_cursor = 0
     ubyte input_offset = 0
+    ; the other end of the selection, which goes from here to the cursor
+    const ubyte NO_SELECTION = 255
+    ubyte input_anchor = NO_SELECTION
 
     ; ---- the clipboard, and the edit keys ----
 
@@ -50,23 +56,67 @@ uilib {
     const ubyte EDIT_CUT = 2
     const ubyte EDIT_COPY = 3
     const ubyte EDIT_PASTE = 4
-    ; the keys of the edit commands: C=-Z, C=-X, C=-C, C=-V, as in C64 OS
-    ; and on the Mac.  A program may change them (a key of 0 turns one off).
-    KeyCommand[4] edit_keys = [
+    const ubyte EDIT_SELECT_ALL = 5
+    ; the keys of the edit commands: C=-Z, C=-X, C=-C, C=-V, C=-A, as in
+    ; C64 OS and on the Mac.  A program may change them (a key of 0 turns
+    ; one off).
+    KeyCommand[5] edit_keys = [
         ['z', MOD_CBM, EDIT_UNDO],
         ['x', MOD_CBM, EDIT_CUT],
         ['c', MOD_CBM, EDIT_COPY],
-        ['v', MOD_CBM, EDIT_PASTE]
+        ['v', MOD_CBM, EDIT_PASTE],
+        ['a', MOD_CBM, EDIT_SELECT_ALL]
     ]
 
     ; puts a text on the clipboard, as much of it as fits
     sub clipboard_set(str text) {
+        clipboard_put(text, strings.length(text))
+    }
+
+    ; puts count bytes of text on the clipboard, as much of them as fits
+    sub clipboard_put(^^ubyte text, ubyte count) {
+        count = min(count, CLIPBOARD_SIZE - 1)
         ubyte i = 0
-        while text[i] != 0 and i < CLIPBOARD_SIZE - 1 {
+        while i < count {
             clipboard[i] = text[i]
             i++
         }
         clipboard[i] = 0
+    }
+
+    ; the selection: where it starts and its length (0: there is none)
+    sub input_selection() -> ubyte, ubyte {
+        if input_anchor == NO_SELECTION or input_anchor == input_cursor
+            return 0, 0
+        if input_anchor < input_cursor
+            return input_anchor, input_cursor - input_anchor
+        return input_cursor, input_anchor - input_cursor
+    }
+
+    ; deletes count characters from start; the cursor goes to start and
+    ; the selection goes
+    sub input_delete(^^InputField f, ubyte start, ubyte count) {
+        ^^ubyte text = f.text
+        input_cursor = start
+        input_anchor = NO_SELECTION
+        ; move the rest, with the 0, to the left
+        repeat {
+            ubyte ch = text[start + count]
+            text[start] = ch
+            if ch == 0
+                break
+            start++
+        }
+    }
+
+    ; deletes the selection; false when there is none
+    sub input_delete_selection(^^InputField f) -> bool {
+        ubyte start, count = input_selection()
+        if count == 0
+            return false
+        input_changing(f)
+        input_delete(f, start, count)
+        return true
     }
 
     ; starts editing a field: the cursor goes after its text, and its
@@ -76,6 +126,7 @@ uilib {
         input_offset = 0
         void strings.copy(f.text, input_undo)
         input_undone = false
+        input_anchor = NO_SELECTION
     }
 
     ; before the text is changed: after C=-Z, the text as it was becomes
@@ -98,6 +149,7 @@ uilib {
         }
         input_undone = not input_undone
         input_cursor = strings.length(text)
+        input_anchor = NO_SELECTION
     }
 
     ; the text as it was when the field was started (for STOP)
@@ -105,6 +157,7 @@ uilib {
         if not input_undone
             void strings.copy(input_undo, f.text)
         input_undone = false
+        input_anchor = NO_SELECTION
     }
 
     ; an edit command on the field: EDIT_UNDO .. EDIT_PASTE
@@ -112,14 +165,23 @@ uilib {
         ^^ubyte text = f.text
         when command {
             EDIT_UNDO -> input_swap_undo(f)
-            EDIT_COPY -> clipboard_set(text)
-            EDIT_CUT -> {
-                clipboard_set(text)
-                input_changing(f)
-                text[0] = 0
-                input_cursor = 0
+            EDIT_SELECT_ALL -> {
+                input_anchor = 0
+                input_cursor = strings.length(text)
+            }
+            EDIT_COPY, EDIT_CUT -> {
+                ; the selection, or the whole text
+                ubyte start, count = input_selection()
+                if count == 0
+                    count = strings.length(text)
+                clipboard_put(&text[start], count)
+                if command == EDIT_CUT {
+                    input_changing(f)
+                    input_delete(f, start, count)
+                }
             }
             EDIT_PASTE -> {
+                void input_delete_selection(f)
                 input_changing(f)
                 ubyte i = 0
                 while clipboard[i] != 0 and input_insert(f, clipboard[i])
@@ -146,13 +208,22 @@ uilib {
 
     ; draws the field.  With cursor (a character's number) the field
     ; scrolls to show it, and it is drawn the other way round from the
-    ; rest; with 255 the field shows the start of its text, without a
-    ; cursor.  With rev, the field is drawn in reverse video.
+    ; rest (the selection instead, when there is one); with 255 the field
+    ; shows the start of its text, without a cursor.  With rev, the field
+    ; is drawn in reverse video.
     sub input_draw(^^InputField f, ubyte cursor, bool rev) {
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
         ubyte offset = 0
+        ubyte sel_start = cursor
+        ubyte sel_end = cursor + 1
         if cursor != 255 {
+            ubyte count
+            sel_start, count = input_selection()
+            if count == 0
+                sel_start = cursor
+            else
+                sel_end = sel_start + count
             ; keep the cursor in the field
             if cursor < input_offset
                 input_offset = cursor
@@ -166,7 +237,7 @@ uilib {
             ubyte ch = SPACE
             if index < length
                 ch = screen_char(text[index])
-            put_rev(col, f.row, ch, f.color, rev xor (index == cursor))
+            put_rev(col, f.row, ch, f.color, rev xor (index >= sel_start and index < sel_end))
             col++
             index++
         }
@@ -178,7 +249,6 @@ uilib {
     sub input_key(^^InputField f, ubyte key) -> bool {
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
-        ubyte i
         if uilib_features.USE_CLIPBOARD {
             ubyte command = key_command(&&edit_keys[0], len(edit_keys), key)
             if command != 0 {
@@ -186,7 +256,30 @@ uilib {
                 return true
             }
         }
+        ; shift with left or right: the selection grows or shrinks
+        bool selecting = false
+        if uilib_features.USE_CLIPBOARD and SHIFT_SELECTS and key_mods & MOD_SHIFT != 0 {
+            key = shift_cursor(key)     ; (the Plus/4 gives other codes)
+            if key == KEY_LEFT or key == KEY_RIGHT {
+                selecting = true
+                if input_anchor == NO_SELECTION
+                    input_anchor = input_cursor
+            }
+        }
+        ; left or right without shift ends a selection at its start or end
+        ; (as on the Mac) instead of moving
+        ubyte sel_start, sel_count = input_selection()
+        if sel_count != 0 and not selecting {
+            if key == KEY_LEFT {
+                input_cursor = sel_start
+                key = 0
+            } else if key == KEY_RIGHT {
+                input_cursor = sel_start + sel_count
+                key = 0
+            }
+        }
         when key {
+            0 -> {}
             KEY_LEFT -> {
                 if input_cursor != 0
                     input_cursor--
@@ -197,22 +290,21 @@ uilib {
             }
             KEY_HOME -> input_cursor = 0
             KEY_DELETE -> {
-                if input_cursor != 0 {
+                if not input_delete_selection(f) and input_cursor != 0 {
                     input_changing(f)
-                    ; move the rest, with the 0, one to the left
-                    for i in input_cursor to length {
-                        text[i - 1] = text[i]
-                    }
-                    input_cursor--
+                    input_delete(f, input_cursor - 1, 1)
                 }
             }
             else -> {
                 if not is_printable(key)
                     return false
+                void input_delete_selection(f)
                 input_changing(f)
                 void input_insert(f, key)
             }
         }
+        if not selecting
+            input_anchor = NO_SELECTION
         return true
     }
 

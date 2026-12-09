@@ -121,14 +121,26 @@ a keyboard scanner.  The F256's modifiers are not read yet.
 A list's strings are a `uword` array with `@nosplit`.  The file picker is
 empty on the F256 for now: its diskio has no directory listing.
 
-Input fields have C64 OS's edit keys: C=-C copies the field's text to the
-clipboard (`uilib.clipboard`, 128 bytes, shared by every field), C=-X cuts
-it, C=-V inserts the clipboard at the cursor, and C=-Z puts the text back
-as it was when the field was started (C=-Z again brings the changes back).
-There is no selection yet: cut and copy take the whole text.  The keys are
-the table `uilib.edit_keys`, which a program may change; the PET, without
-a C= key, has none unless the program gives it some.  Checked by hand in
-the menu demo's name field.
+Input fields have C64 OS's edit keys: C=-A selects the whole text, C=-C
+copies the selection (or the whole text) to the clipboard
+(`uilib.clipboard`, 128 bytes, shared by every field), C=-X cuts it, C=-V
+puts the clipboard in place of the selection or at the cursor, and C=-Z
+puts the text back as it was when the field was started (C=-Z again brings
+the changes back).  The keys are the table `uilib.edit_keys`, which a
+program may change; the PET, without a C= key, has none unless the program
+gives it some.  The edit keys were checked by hand in the menu demo's name
+field.
+
+Shift with left and right selects, where the cursor keys are four keys:
+the X16, the C128's top row arrows, the Plus/4 and the MEGA65 (the
+platform's `SHIFT_SELECTS`).  A character or DEL replaces the selection,
+and left or right without shift ends it at its start or end, as on the
+Mac.  The C64's, VIC-20's and PET's two cursor keys use shift for left and
+up, so there shift does not select (C=-A does): that waits for a keyboard
+scanner that tells left shift from right (`docs/KEYBOARD-REQUIREMENTS.md`).
+On the C128, shift with the two CRSR keys at the bottom selects the other
+way.  The Plus/4 gives shift with a cursor key as `<`, `]`, `$cc` and
+`$ce`, so in a field those select or move instead of typing `<` and `]`.
 
 ## Dialogs and message boxes
 

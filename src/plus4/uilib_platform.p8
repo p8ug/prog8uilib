@@ -32,6 +32,20 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("c=x")
     str MOD_CBM_LABEL = "c="
 
+    ; shift with a cursor key selects: there are four cursor keys.  Shifted,
+    ; the KERNAL gives them as $ce, $cc, '<' and ']' (no other key gives
+    ; those), which shift_cursor() turns back into the cursor keys
+    const bool SHIFT_SELECTS = true
+    sub shift_cursor(ubyte key) -> ubyte {
+        when key {
+            $ce -> return KEY_DOWN
+            $cc -> return KEY_UP
+            '<' -> return KEY_LEFT
+            ']' -> return KEY_RIGHT
+        }
+        return key
+    }
+
     sub init_platform() {
         ubyte i
         for i in 0 to len(fkey_codes) - 1 {

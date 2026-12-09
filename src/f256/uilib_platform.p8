@@ -77,6 +77,14 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("alt-x")
     str MOD_CBM_LABEL = "alt-"
 
+    ; shift with a cursor key does not select here: shift turns the two
+    ; cursor keys around (left shift and right shift apart would need a
+    ; keyboard scanner)
+    const bool SHIFT_SELECTS = false
+    sub shift_cursor(ubyte key) -> ubyte {
+        return key
+    }
+
     ; a letter in the case that a hotkey is compared in: lowercase
     sub fold_case(ubyte ch) -> ubyte {
         if ch >= 'A' and ch <= 'Z'

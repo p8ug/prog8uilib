@@ -33,6 +33,13 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("mega-x")
     str MOD_CBM_LABEL = "mega-"
 
+    ; shift with a cursor key selects: the cursor keys are four keys (to be checked on
+    ; the machine)
+    const bool SHIFT_SELECTS = true
+    sub shift_cursor(ubyte key) -> ubyte {
+        return key
+    }
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

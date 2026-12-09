@@ -42,6 +42,14 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("c=x")
     str MOD_CBM_LABEL = "c="
 
+    ; shift with a cursor key does not select here: shift turns the two
+    ; cursor keys around (left shift and right shift apart would need a
+    ; keyboard scanner)
+    const bool SHIFT_SELECTS = false
+    sub shift_cursor(ubyte key) -> ubyte {
+        return key
+    }
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
     }

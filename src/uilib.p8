@@ -315,6 +315,11 @@ uilib {
         return (key & $60) != 0 and key != $7f and not is_command_key()
     }
 
+    ; true in an extended memory build: the machine's library has extended
+    ; memory and uilib_features.USE_XMEM is on.  A constant, so code under
+    ; "if uilib.XMEM" is left out of the other builds.
+    const bool XMEM = xmem.AVAILABLE and uilib_features.USE_XMEM
+
     ; ---- saving and restoring the screen under menus and dialogs ----
     ; A stack: restore_rect() puts back the rectangle of the last
     ; save_rect() that is not yet restored.  Each one takes two bytes for

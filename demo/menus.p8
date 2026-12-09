@@ -88,9 +88,13 @@ main {
     ; the log of what the demo did, and a text view to show it or a file in
     ; (less on the VIC-20, whose 24 KB the demo nearly fills)
     const uword LOG_SIZE = if sys.target == 20 512 else 1024
-    const uword FILE_SIZE = if sys.target == 20 1024 else 2048
-    uilib.TextBuffer log = [memory("log", LOG_SIZE, 1), LOG_SIZE, 0]
-    ^^ubyte file_text = memory("file_text", FILE_SIZE, 1)
+    const uword FILE_SIZE = if sys.target == 20 512 else 2048
+    ; in an extended memory build they are in the REU (textbuf_open()), and
+    ; larger, and take a byte each of main memory
+    const uword XLOG_SIZE = 8192
+    const uword XFILE_SIZE = 32768
+    uilib.TextBuffer log = [memory("log", if uilib.XMEM 1 else LOG_SIZE, 1), LOG_SIZE, 0, 0]
+    uilib.TextBuffer file_text = [memory("file_text", if uilib.XMEM 1 else FILE_SIZE, 1), FILE_SIZE, 0, 0]
     uilib.TextView view = [uilib.NULL, uilib.NULL, 0, 1, 0, 0]
 
     ; the list of all targets: more than its window shows
@@ -129,9 +133,11 @@ main {
 
     sub start() {
         uilib.init()
+        void uilib.textbuf_open(&&log, "demo_log", XLOG_SIZE)
+        void uilib.textbuf_open(&&file_text, "demo_file", XFILE_SIZE)
         ; an extended memory build (uilib_features.USE_XMEM) stops here
         ; without an REU, or with one that is too small, saying what it needs
-        if xmem.AVAILABLE and uilib_features.USE_XMEM and not xmem.require() {
+        if uilib.XMEM and not xmem.require() {
             ; (the program resets the machine when it ends: keep the message)
             txt.print("press a key")
             void uilib.getkey()
@@ -228,7 +234,7 @@ main {
     }
 
     ; a text view between the menu bar and the message line
-    sub show_text(^^ubyte text, str title, bool at_end) {
+    sub show_text(^^uilib.TextBuffer text, str title, bool at_end) {
         view.text = text
         view.title = title
         view.width = uilib.screen_width
@@ -238,7 +244,7 @@ main {
 
     ; the log, with its last lines
     sub show_log() {
-        show_text(log.data, "Log", true)
+        show_text(&&log, "Log", true)
         status("log closed")
     }
 
@@ -278,10 +284,10 @@ main {
             void strings.copy("open ", message)
             void strings.append(message, file)
             status(message)
-            if uilib.read_file(file, file_text, FILE_SIZE) == 0
+            if not uilib.read_file_text(file, &&file_text)
                 void uilib.msg_box("Open", "the file could\nnot be read", "&Ok", &&style)
             else
-                show_text(file_text, file, false)
+                show_text(&&file_text, file, false)
         }
     }
 

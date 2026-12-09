@@ -8,7 +8,7 @@ main {
         uilib.init()
         ; an extended memory build (uilib_features.USE_XMEM) stops here
         ; without an REU, or with one that is too small, saying what it needs
-        if xmem.AVAILABLE and uilib_features.USE_XMEM and not xmem.require() {
+        if uilib.XMEM and not xmem.require() {
             ; (the program resets the machine when it ends: keep the message)
             txt.print("press a key")
             void uilib.getkey()

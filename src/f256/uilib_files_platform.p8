@@ -16,4 +16,10 @@ uilib {
         buffer[0] = 0
         return 0
     }
+
+    ; reads a file into a text buffer: not yet, the buffer stays empty
+    sub read_file_text(str name, ^^TextBuffer tb) -> bool {
+        textbuf_clear(tb)
+        return false
+    }
 }

@@ -40,8 +40,8 @@ DISK=build/$(DISKNAME).$(DISKTYPE)
 
 # Emulator settings
 EMU_CMD=x64sc
-# VICE's positional keymap: on every Commodore machine C= is the host's
-# left Control key and CTRL is Tab (VICE's own default for x128 swaps them)
+# VICE's positional keymap, for every VICE machine: C= is the host's left
+# Control key and CTRL is Tab (VICE's own default for x128 swaps them)
 VICE_KEYMAP=-keymap 1
 EMU_BASE=-default $(VICE_KEYMAP) -model ntsc
 EMU_DISK08=-8 $(DISK) -drive8type 1542
@@ -150,7 +150,7 @@ emu-cx16:	$(PROG_cx16)
 	x16emu -scale 2 -run -prg $<
 
 emu-pet32:	$(PROG_pet32)
-	xpet -model 4032 -autostartprgmode 1 $<
+	xpet $(VICE_KEYMAP) -model 4032 -autostartprgmode 1 $<
 
 emu-c128:	$(PROG_c128)
 	x128 $(VICE_KEYMAP) -autostartprgmode 1 $<

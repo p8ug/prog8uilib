@@ -195,15 +195,17 @@ file picker, attach a disk: `-8 disk.d64` (on `xpet` also
 
 VICE can run a demo without a window, type keys and save a screenshot:
 
-    x64sc -default -model ntsc -warp -limitcycles 14000000 \
+    x64sc -default -keymap 1 -model ntsc -warp -limitcycles 14000000 \
         -keybuf-delay 300 -keybuf '\x85\x1d' -exitscreenshot shot.png \
         -autostartprgmode 1 -autostart build/menus-c64.prg
 
 (`\x85` is F1, `\x86` F3, `\x87` F5, `\x88` F7, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
-`\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.)
+`\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.
+Give VICE `-keymap 1` on every launch, so that the keys are the same on
+every machine.)
 `keys` shows what `uilib.getkey()` returns for each key and the
 modifiers it saw (`make emu-c64 DEMO=keys`); in VICE with `-keymap 1`
-(the Makefile's `VICE_KEYMAP`, for x64sc, x128, xvic and xplus4), C= is
+(the Makefile's `VICE_KEYMAP`, on every VICE launch), C= is
 the host's left Control and CTRL is Tab.
 `-keybuf` puts characters in the keyboard buffer: it cannot hold C= or
 CTRL, so C= and a hotkey cannot be tried that way.  Open the menus with

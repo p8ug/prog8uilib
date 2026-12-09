@@ -10,6 +10,10 @@
 ; own box lines into the font's custom characters ($77-$7f, and reversed
 ; at $f7-$ff) and uses them as a theme.
 ;
+; The program carries the font's lower half (1 KB): the upper half is its
+; reverse, but for three characters ($e6, $ee, $ef) that it carries too and
+; the custom ones.  font.start() makes the upper half.
+;
 ; The font goes into the RAM under the KERNAL at $f800 and the screen to
 ; $c800, both in the VIC-II's bank 3, as in p8vi's src/c64/font.p8.  The
 ; KERNAL draws on the screen HIBASE says, and textio (so uilib) through
@@ -224,8 +228,20 @@ font {
 
     ; puts the font in place and shows it on the moved screen
     sub start() {
-        ; (writes go to the RAM under the KERNAL ROM)
-        sys.memcopy(&data, CHARS, 2048)
+        ; (writes go to the RAM under the KERNAL ROM; reads would get the
+        ; ROM, so the reversed half is made from the program's copy)
+        sys.memcopy(&data, CHARS, 1024)
+        uword src = &data
+        uword dst = CHARS + 1024
+        repeat 1024 {
+            @(dst) = ~@(src)
+            src++
+            dst++
+        }
+        ; the three upper characters that are not the reverse of their lower
+        ; ones: the clock ($e6), the memory chip ($ee) and shift ($ef)
+        sys.memcopy(&data_e6, CHARS + $e6 * 8, 8)
+        sys.memcopy(&data_ee, CHARS + $ee * 8, 16)
         uword custom = CHARS + (CUSTOM as uword) * 8
         ubyte i
         for i in 0 to len(BOX) - 1 {
@@ -269,8 +285,13 @@ font {
         }}
     }
 
-    ; oscii.fnt without its load address: the C64 OS character set with
-    ; PETSCII's (no licence restrictions, its author's word, 2026-10-30)
+    ; oscii.fnt (after its 2-byte load address): the C64 OS character set
+    ; with PETSCII's (no licence restrictions, its author's word,
+    ; 2026-10-30).  The lower half, and the upper characters $e6, $ee and $ef.
 data:
-    %asmbinary "oscii.fnt", 2, 2048
+    %asmbinary "oscii.fnt", 2, 1024
+data_e6:
+    %asmbinary "oscii.fnt", 1842, 8        ; 2 + $e6 * 8
+data_ee:
+    %asmbinary "oscii.fnt", 1906, 16       ; 2 + $ee * 8
 }

@@ -306,8 +306,12 @@ buttons and check mark as `uilib.marks`.  File, About and Quit; Show,
 Glyphs and Ascii; and Options, Settings (a dialog), C64 OS marks (them or
 uilib's text marks) and Stripes (the desktop) show what it has.
 
-The font goes into the RAM under the KERNAL at `$f800` and the screen to
-`$c800` (the VIC-II's bank 3), as in p8vi: the KERNAL follows `HIBASE`, and
+The demo carries the font's lower half (1 KB): the upper half is its
+reverse but for three characters, which it carries too, and the custom
+ones, so it makes that half when it starts.  With the code, the font
+costs the program about 1.4 KB.  The font goes into the RAM under the
+KERNAL at `$f800` and the screen to `$c800` (the VIC-II's bank 3), as in
+p8vi: the KERNAL follows `HIBASE`, and
 `txt` (so uilib) its row table `txt.setchr._screenrows`, which the demo
 moves.  `txt.setcc` takes the colour's row from its own table, so it is
 right on a moved screen (p8p8's library, since 2026-12-08); the screen's

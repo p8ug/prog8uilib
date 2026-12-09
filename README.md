@@ -127,7 +127,8 @@ it, C=-V inserts the clipboard at the cursor, and C=-Z puts the text back
 as it was when the field was started (C=-Z again brings the changes back).
 There is no selection yet: cut and copy take the whole text.  The keys are
 the table `uilib.edit_keys`, which a program may change; the PET, without
-a C= key, has none unless the program gives it some.
+a C= key, has none unless the program gives it some.  Checked by hand in
+the menu demo's name field.
 
 ## Dialogs and message boxes
 

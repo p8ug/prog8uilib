@@ -36,7 +36,7 @@ uilib {
         return count
     }
 
-    ; lists the files of the disk in drive diskio.drivenumber that match
+    ; lists the files of the disk in drive current_drive that match
     ; pattern (NULL for all of them, e.g. "*.p8") in a window, and returns
     ; the name of the one chosen, or NULL.  The name stays valid until
     ; file_pick() runs again.
@@ -57,12 +57,14 @@ uilib {
 
     ; ---- save as ----
 
-    Control[5] save_controls = [
+    str files_label = "&Files on 8 "       ; the list's title, with the drive
+    Control[6] save_controls = [
         [ControlKind::label, "&Name:", 2, 1, 0, 0, NULL, 0, 0],
         [ControlKind::input, NULL, 8, 1, 0, 0, NULL, 0, 0],
-        [ControlKind::list, "&Files", 2, 3, 0, 0, NULL, 0, 0],
+        [ControlKind::list, files_label, 2, 3, 0, 0, NULL, 0, 0],
         [ControlKind::button, "&Save", 2, 0, 0, 0, NULL, 0, 1],
-        [ControlKind::button, "&Cancel", 11, 0, 0, 0, NULL, 0, 0]
+        [ControlKind::button, "&Cancel", 11, 0, 0, 0, NULL, 0, 0],
+        [ControlKind::button, "&Drive", 22, 0, 0, 0, NULL, 0, 2]
     ]
     Dialog save_dialog = [NULL, &&save_controls[0], len(save_controls), 0, 0, 0, 0, 1]
 
@@ -70,10 +72,11 @@ uilib {
     ; which it starts with and changes) and the files on the disk that match
     ; pattern (NULL for all): moving in the list puts a file's name in the
     ; field.  A name that is there already is replaced only after "replace
-    ; name?".  Returns true with the name to save to, false when cancelled.
+    ; name?".  Drive chooses another drive (drive_choose()).  Returns true
+    ; with the name to save to (on drive current_drive), false when
+    ; cancelled.
     sub file_save(str title, ^^ubyte name, ubyte size, str pattern, ^^Style style) -> bool {
-        ubyte count = files_read(pattern)
-        ubyte width = min(screen_width, 30)
+        ubyte width = min(screen_width, 34)
         ubyte height = min(screen_height - 2, 16)
         save_dialog.title = title
         save_dialog.width = width
@@ -87,16 +90,27 @@ uilib {
         save_controls[2].width = width - 4        ; the files
         save_controls[2].height = height - 7
         save_controls[2].data = &files_index
-        save_controls[2].size = count
-        save_controls[2].value = 0
         save_controls[3].row = height - 3         ; the buttons
         save_controls[4].row = height - 3
+        ; Drive after the others, or on the next row on a narrow screen
+        save_controls[5].row = height - 3
+        save_controls[5].col = 22
+        if width < 34 {
+            save_controls[5].row = height - 2
+            save_controls[5].col = 2
+        }
         bool saving = false
         dialog_follow = &&save_controls[1]
         dialog_follow_index = 1
         repeat {
-            if dialog_run(&&save_dialog, style) == 0
+            save_files(pattern)
+            ubyte button = dialog_run(&&save_dialog, style)
+            if button == 0
                 break
+            if button == 2 {
+                void drive_choose(style)
+                continue
+            }
             if name[0] != 0 and (not file_exists(name) or ask_replace(name, style)) {
                 saving = true
                 break
@@ -104,5 +118,76 @@ uilib {
         }
         dialog_follow = NULL
         return saving
+    }
+
+    ; the files of the drive in the save dialog's list, and the drive in its title
+    sub save_files(str pattern) {
+        save_controls[2].size = files_read(pattern)
+        save_controls[2].value = 0
+        ubyte device = current_drive
+        if device >= 10 {
+            files_label[10] = '0' + device / 10
+            files_label[11] = '0' + device % 10
+        } else {
+            files_label[10] = '0' + device
+            files_label[11] = 0
+        }
+    }
+
+    ; ---- drives ----
+
+    ; the device numbers that drive_choose() looks at
+    const ubyte DRIVE_FIRST = 8
+    const ubyte DRIVE_LAST = 15
+    const ubyte DRIVES = DRIVE_LAST - DRIVE_FIRST + 1
+
+    ubyte[DRIVES * 9] drive_text            ; "drive 15" and its 0, for each
+    uword[DRIVES] @nosplit drive_index
+    ubyte[DRIVES] drive_number
+    ListBox drive_list
+
+    ; a list of the drives that are there (devices 8 to 15, drive_present()),
+    ; and current_drive becomes the one chosen.  False for STOP, or
+    ; when there is none.
+    sub drive_choose(^^Style style) -> bool {
+        ubyte count = 0
+        ubyte selected = 0
+        ^^ubyte p = &drive_text
+        ubyte device
+        for device in DRIVE_FIRST to DRIVE_LAST {
+            if drive_present(device) {
+                if device == current_drive
+                    selected = count
+                drive_index[count] = p
+                drive_number[count] = device
+                void strings.copy("drive ", p)
+                p += 6
+                if device >= 10 {
+                    p^^ = '1'
+                    p++
+                }
+                p^^ = '0' + device % 10
+                p++
+                p^^ = 0
+                p++
+                count++
+            }
+        }
+        if count == 0 {
+            void msg_box("Drive", "No drive found", "&Ok", style)
+            return false
+        }
+        drive_list.items = &&drive_index
+        drive_list.count = count
+        drive_list.title = "Drive"
+        drive_list.width = 12
+        drive_list.height = count + 2
+        drive_list.col = (screen_width - 12) / 2
+        drive_list.row = (screen_height - drive_list.height) / 2
+        ubyte chosen = list_run(&&drive_list, style, selected)
+        if chosen == 255
+            return false
+        current_drive = drive_number[chosen]
+        return true
     }
 }

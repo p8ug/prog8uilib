@@ -45,6 +45,24 @@ uilib {
         }
         return key
     }
+    ; is there a drive (any device) with this number?  LISTEN, a secondary
+    ; address and UNLISTEN: the KERNAL sets "device not present" in the
+    ; status when none answers.  (Not CHKIN: it waits for ever on the
+    ; serial bus without a device.)
+    sub drive_present(ubyte device) -> bool {
+        cbm.STATUS = 0
+        cbm.LISTEN(device)
+        cbm.SECOND($6f)         ; channel 15
+        cbm.UNLSN()
+        return cbm.STATUS & $80 == 0
+    }
+
+    ; the top of the main memory a program may use after its end
+    ; (sys.progend()): the compiler's memtop (the ROM switching code and I/O)
+    sub ram_top() -> uword {
+        return $fc00
+    }
+
 
     sub init_platform() {
         ubyte i

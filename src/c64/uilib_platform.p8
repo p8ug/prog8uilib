@@ -33,6 +33,30 @@ uilib {
     sub shift_cursor(ubyte key) -> ubyte {
         return key
     }
+    ; is there a drive (any device) with this number?  LISTEN, a secondary
+    ; address and UNLISTEN: the KERNAL sets "device not present" in the
+    ; status when none answers.  (Not CHKIN: it waits for ever on the
+    ; serial bus without a device.)
+    sub drive_present(ubyte device) -> bool {
+        cbm.STATUS = 0
+        cbm.LISTEN(device)
+        cbm.SECOND($6f)         ; channel 15
+        cbm.UNLSN()
+        return cbm.STATUS & $80 == 0
+    }
+
+    ; the top of the main memory a program may use after its end
+    ; (sys.progend()): up to the virtual registers at $cfe0, or below
+    ; $a000 when the BASIC ROM is in (a program with floats), or below the
+    ; overlays' window at $c000
+    sub ram_top() -> uword {
+        if xmem.OVERLAYS
+            return $c000
+        if @($01) & %00000011 == %00000011
+            return $a000
+        return $cfe0
+    }
+
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

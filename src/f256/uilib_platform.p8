@@ -91,6 +91,17 @@ uilib {
             return ch | $20
         return ch
     }
+    ; is there a drive with this number?  Not known yet on the F256
+    sub drive_present(ubyte device) -> bool {
+        return false
+    }
+
+    ; the top of the main memory a program may use after its end
+    ; (sys.progend()): the compiler's memtop
+    sub ram_top() -> uword {
+        return $c000
+    }
+
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

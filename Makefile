@@ -76,7 +76,7 @@ EXT_f256 := pgz
 get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
 # The demos, and the library they use.
-DEMOS	:= windows menus keys
+DEMOS	:= windows menus keys edit
 # Demos for one machine only (the C64's OSCII font demo).
 EXTRA_DEMOS_c64 := oscii
 demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))

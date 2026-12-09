@@ -55,8 +55,13 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib.p8`, with the menus, input fields, lists, dialogs, status
   line, text views and file picker in `src/uilib_menu.p8`,
   `src/uilib_input.p8`, `src/uilib_list.p8`, `src/uilib_dialog.p8`,
-  `src/uilib_status.p8`, `src/uilib_text.p8` and `src/uilib_files.p8`, and the
-  switches of optional features in `src/uilib_features.p8`.  The demo
+  `src/uilib_status.p8`, `src/uilib_text.p8`, `src/uilib_files.p8` and
+  `src/uilib_edit.p8` (the editor), and the
+  switches of optional features in `src/uilib_features.p8`.  `src/store/`
+  is a copy of p8vi's text store (its gap buffer), which the editor uses:
+  change it in p8vi and copy it again (`src/store/README.md`).  `p8lib
+  check` reports its files, which are not named uilib_: that is expected
+  until the store is a library of its own.  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`
@@ -196,7 +201,9 @@ next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
 (Options, Target), an input field (Options, Name), a dialog (Options,
 Settings), message boxes (File, About; STOP on the desktop), a status
 line (F1, F3, F5, F7), the log in a text view (F7) and the file picker
-(File, Open, or F3), which shows the chosen file in a text view.  For the
+(File, Open, or F3), which shows the chosen file in a text view.  `edit` is an editor (F1 open, F3
+save, F5 save as, F7 new, STOP quit).  Typing in it with `-keybuf` works
+like the other demos.  For the
 file picker, attach a disk: `-8 disk.d64` (on `xpet` also
 `-drive8type 2031`).
 

@@ -5,13 +5,13 @@ license = "MIT"
 prog8 = "14"             # the oldest version of the language this is written for
 
 [targets]
-c128   = ["src/c128", "src/cbm"]
-c64    = ["src/c64", "src/cbm"]
-cx16   = ["src/cx16", "src/cbm"]
-f256   = ["src/f256"]
-mega65 = ["src/mega65", "src/cbm"]
-pet32  = ["src/pet32", "src/cbm"]
-plus4  = ["src/plus4", "src/cbm"]
-vic20  = ["src/vic20", "src/cbm"]
+c128 = ["src/c128", "src/cbm", "src/store/c128", "src/store"]
+c64 = ["src/c64", "src/cbm", "src/store/c64", "src/store"]
+cx16 = ["src/cx16", "src/cbm", "src/store/cx16", "src/store"]
+f256 = ["src/f256", "src/store/f256", "src/store"]
+mega65 = ["src/mega65", "src/cbm", "src/store/mega65", "src/store"]
+pet32 = ["src/pet32", "src/cbm", "src/store/pet32", "src/store"]
+plus4 = ["src/plus4", "src/cbm", "src/store/plus4", "src/store"]
+vic20 = ["src/vic20", "src/cbm", "src/store/vic20", "src/store"]
 
 [dependencies]

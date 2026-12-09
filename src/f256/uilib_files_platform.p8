@@ -17,11 +17,34 @@ uilib {
         return 0
     }
 
+    ; the drive that files are read from and written to
+    ubyte current_drive = 0
+
     ; no files yet: none is there, and none can be written
     sub file_exists(str name) -> bool {
         return false
     }
     sub write_file_text(str name, ^^TextBuffer tb) -> bool {
+        return false
+    }
+
+    ; reading and writing a piece at a time: no file opens yet
+    const ubyte READ_MORE = 0
+    const ubyte READ_END = 1
+    const ubyte READ_ERROR = 2
+    const ubyte read_file_status = READ_ERROR
+    sub read_file_open(str name) {
+    }
+    sub read_file_bytes(^^ubyte bytes, uword count) -> uword {
+        return 0
+    }
+    sub read_file_close() {
+    }
+    sub write_file_open(str name) {
+    }
+    sub write_file_bytes(^^ubyte bytes, uword count) {
+    }
+    sub write_file_close() -> bool {
         return false
     }
 

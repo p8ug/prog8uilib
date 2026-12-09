@@ -1,5 +1,6 @@
 %import textio
 %import strings
+%import conv
 %import uilib
 %import uilib_files
 
@@ -25,19 +26,21 @@ main {
     const ubyte CMD_LOG = 11
     const ubyte CMD_MENU = 12
     const ubyte CMD_POPUP = 13
+    const ubyte CMD_DRIVE = 14
     ; the targets of the pop-up
     const ubyte CMD_T_C64 = 20
     const ubyte CMD_T_C128 = 21
     const ubyte CMD_T_CX16 = 22
     const ubyte CMD_T_MEGA65 = 23
 
-    ; Save log as and its prompts, but not on the VIC-20 and the PET, whose
-    ; demos have no room for them
-    const bool SAVE_LOG = sys.target != 20 and sys.target != 32
+    ; Save log as and its prompts, and Drive, but not on the VIC-20 and the
+    ; PET, whose demos have no room for them
+    const bool DISK_EXTRAS = sys.target != 20 and sys.target != 32
 
-    uilib.MenuItem[5] file_items = [
+    uilib.MenuItem[6] file_items = [
         ["&Open...", CMD_OPEN, 0],
-        ["&Save log as...", CMD_SAVE, if SAVE_LOG 0 else uilib.MENU_DISABLED],
+        ["&Drive...", CMD_DRIVE, if DISK_EXTRAS 0 else uilib.MENU_DISABLED],
+        ["&Save log as...", CMD_SAVE, if DISK_EXTRAS 0 else uilib.MENU_DISABLED],
         [uilib.NULL, 0, 0],
         ["&About", CMD_ABOUT, 0],
         ["E&xit", CMD_QUIT, 0]
@@ -92,7 +95,7 @@ main {
     ; the log of what the demo did, and a text view to show it or a file in
     ; (less on the VIC-20, whose 24 KB the demo nearly fills)
     const uword LOG_SIZE = if sys.target == 20 512 else if sys.target == 32 768 else 1024
-    const uword FILE_SIZE = if sys.target == 20 1024 else 2048
+    const uword FILE_SIZE = if sys.target == 20 1024 else if sys.target == 32 1536 else 2048
     ; in an extended memory build they are in the REU (textbuf_open()), and
     ; larger, and take a byte each of main memory
     const uword XLOG_SIZE = 8192
@@ -193,6 +196,7 @@ main {
                 CMD_TARGET -> choose_target()
                 CMD_NAME -> edit_name()
                 CMD_SAVE -> void save_log()
+                CMD_DRIVE -> choose_drive()
                 CMD_QUIT -> {
                     if may_leave() {
                         txt.cls()
@@ -224,7 +228,7 @@ main {
     ; say in the log
     ; File, Save log as: the log to a file of the name chosen
     sub save_log() -> bool {
-        if SAVE_LOG {
+        if DISK_EXTRAS {
             if not uilib.file_save("Save log as", log_name, len(log_name) + 1, uilib.NULL, &&style) {
                 status("not saved")
                 return false
@@ -244,10 +248,21 @@ main {
         return false
     }
 
+    ; File, Drive: the drive for Open and Save log as
+    sub choose_drive() {
+        if DISK_EXTRAS {
+            if uilib.drive_choose(&&style) {
+                void strings.copy("drive ", message)
+                void strings.append(message, conv.str_ub(uilib.current_drive))
+                status(message)
+            }
+        }
+    }
+
     ; leaving: a changed log may be saved first ("save the changes?"), else
     ; "leave the make tool?"
     sub may_leave() -> bool {
-        if SAVE_LOG and log_changed {
+        if DISK_EXTRAS and log_changed {
             when uilib.ask_save_changes("the log", &&style) {
                 uilib.ANSWER_SAVE -> return save_log()
                 uilib.ANSWER_DISCARD -> return true

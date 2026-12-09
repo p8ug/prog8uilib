@@ -49,6 +49,28 @@ uilib {
     sub shift_cursor(ubyte key) -> ubyte {
         return key
     }
+    ; is there a drive (any device) with this number?  The PET's KERNAL has
+    ; no LISTEN in its jump table: the command channel is opened and taken
+    ; as input, and the IEEE-488 bus says "device not present" in the
+    ; status when none answers.
+    sub drive_present(ubyte device) -> bool {
+        cbm.STATUS = 0
+        cbm.SETNAM(0, "")
+        cbm.SETLFS(15, device, 15)
+        void cbm.OPEN()
+        void cbm.CHKIN(15)
+        bool present = cbm.STATUS & $80 == 0
+        cbm.CLRCHN()
+        cbm.CLOSE(15)
+        return present
+    }
+
+    ; the top of the main memory a program may use after its end
+    ; (sys.progend()): the compiler's memtop (the screen)
+    sub ram_top() -> uword {
+        return $8000
+    }
+
 
     ; what the machine needs before the library is used: nothing
     sub init_platform() {

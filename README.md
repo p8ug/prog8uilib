@@ -10,13 +10,16 @@ a result:
 - one-line input fields that scroll, with STOP putting the text back;
 - scrolling lists to choose a string from, with a letter jumping to the
   next string that starts with it;
-- a file picker: a list of the files on the disk;
+- a file picker: a list of the files on the disk, a "save as" dialog,
+  and a list of the drives to choose one from;
 - dialogs: a window of labels, input fields, check boxes, radio buttons,
   lists and buttons, with the focus moving between them;
 - message boxes: a few lines of text and a row of buttons;
 - a status line of the keys the program takes ("F1 Menu  F5 Make");
 - text views that scroll through a long text, such as a file or a log,
-  and text buffers that keep the last lines added to them.
+  and text buffers that keep the last lines added to them;
+- an editor: a window in which a text is edited, kept in p8vi's gap
+  buffer.
 
 The screen under a menu, list or dialog is saved and put back; on the
 C64 and the C128 it can be kept in an REU instead of main memory (see
@@ -177,6 +180,18 @@ number) before `dialog_run()`, and back to NULL after it.  The menu demo
 has File, Save log as, and asks to save a changed log when it ends (not on
 the VIC-20 and the PET, whose demos have no room for it).  The F256 cannot
 write files yet.
+
+### Drives
+
+`uilib.drive_choose(&&style)` (from `uilib_files`) lists the drives that
+are there, devices 8 to 15, and makes the one chosen
+`uilib.current_drive` (`diskio.drivenumber` on the Commodore machines),
+which the file picker, Save as and the file routines use.  False for
+STOP.  Save as has a Drive button for it, and the menu demo File, Drive.
+A drive is found with the platform's `drive_present(device)`: LISTEN on
+the serial bus, so a missing one does not hang the machine; on the PET the
+IEEE-488 bus's "device not present".  Checked on the C64 (VICE, drives 8
+and 9); the PET and the others are not checked yet.
 
 Input fields have C64 OS's edit keys: C=-A selects the whole text, C=-C
 copies the selection (or the whole text) to the clipboard
@@ -349,19 +364,65 @@ fill and scroll routines are not, and uilib does not use them.  On the C64
 `uilib.SCREEN_RAM` is a variable, which such a program sets, so that an
 REU build saves the moved screen.
 
+## The editor
+
+    %import uilib_edit
+
+    main {
+        const ubyte BUFFER_MARKS = uilib.EDIT_MARKS     ; the text store's marks
+        uilib.EditView view = ["name", 0, 0, 40, 23]   ; title, col, row, width, height
+
+        sub start() {
+            uilib.init()
+            uilib.edit_init(sys.progend(), uilib.ram_top())  ; the text's memory
+            repeat {
+                ubyte key = uilib.edit_run(&&view, &&style)
+                ...                                     ; a key it did not take
+            }
+        }
+    }
+
+`uilib_edit` edits a text in a window.  The text is in p8vi's text store,
+its gap buffer (`src/store/`, the block `buffer`), in the main memory
+given to `edit_init()`: `sys.progend()` to the platform's `ram_top()` is
+all the memory after the program.  `edit_run()` takes the cursor keys,
+Home (the start of the line), CLR (the start of the text), DEL, Return
+and characters, and returns any other key (STOP, a function key, Tab, a
+key with C= or CTRL) for the program to do: open, save, quit.  The next
+`edit_run()` draws the window again.  `edit_load(name)` reads a file into
+the text (`uilib.edit_cut` when it did not all fit), `edit_save(name)`
+writes it, `edit_new()` empties it, and `buffer.modified` says whether
+it was changed since.  A long line scrolls sideways.
+
+A program that imports `uilib_edit` gives the store its number of marks,
+`main.BUFFER_MARKS` (at least `uilib.EDIT_MARKS`), and cannot have blocks
+named `buffer`, `pos` or `fastmem`.  `src/store/` is a copy of p8vi's
+files (see its README): it may become a library of its own, which uilib
+and p8vi would both use.  Until then `p8lib check` reports its files,
+whose names are not uilib's.
+
+`demo/edit.p8` (`make emu-c64 DEMO=edit`) is an editor: F1 or C=-O opens
+a file, F3 or C=-S saves it, F5 Save as, F7 a new text, STOP or C=-Q
+quits, and it asks before a changed text is lost.  Checked in VICE on the
+C64: typing, moving, saving, opening and scrolling both ways.  It has
+about 20 KB for the text on the C64, but only about 3 KB on the PET and
+1.8 KB on the VIC-20.
+
 ## Layout
 
 - `src/uilib.p8`: the portable library, with `src/uilib_menu.p8` (menus),
   `src/uilib_input.p8` (input fields), `src/uilib_list.p8` (lists),
   `src/uilib_dialog.p8` (dialogs and message boxes), `src/uilib_status.p8`
   (the status line), `src/uilib_text.p8` (text views and buffers) and
-  `src/uilib_files.p8` (the file picker and reading files).
+  `src/uilib_files.p8` (the file picker, Save as, drives and reading
+  and writing files) and `src/uilib_edit.p8` (the editor).
+- `src/store/`: p8vi's text store, which the editor uses.
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours).
 - `src/<machine>/uilib_platform.p8`: each machine's own part.
 - `src/uilib_features.p8`: the switches of optional features (extended
   memory).
-- `demo/windows.p8`, `demo/menus.p8`: the demos; `demo/xmem/` has the
+- `demo/windows.p8`, `demo/menus.p8`, `demo/edit.p8`: the demos; `demo/xmem/` has the
   features module of their REU builds.
 
 The menu demo has been run on the C64, C128, Commander X16, MEGA65,

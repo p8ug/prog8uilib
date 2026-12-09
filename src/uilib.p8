@@ -43,7 +43,11 @@
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
-; file picker.
+; file picker.  For drive_choose() (uilib_files) each platform also gives
+;   drive_present(device) -> bool     whether a drive answers to the number
+; and for a program's buffers (such as uilib_edit's text)
+;   ram_top() -> uword                the top of the main memory after the
+;                                     program's end (sys.progend())
 ;
 ; The parts: windows (here), menus (uilib_menu.p8), input fields
 ; (uilib_input.p8), lists (uilib_list.p8), dialogs and message boxes

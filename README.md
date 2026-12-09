@@ -76,14 +76,14 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
 
       uilib.KeyCommand[2] keys = [
           ['x', uilib.MOD_CBM, CMD_CUT],      ; C64 OS: "Cut:2xx"
-          ['s', uilib.MOD_CTRL, CMD_SAVE]
+          ['s', uilib.MOD_CBM, CMD_SAVE]      ; "Save:2ss"
       ]
       ubyte command = uilib.key_command(&&keys[0], len(keys), key)
 
   `uilib.menu_set_shortcuts(&&keys[0], len(keys))` makes the menus show
   each key command beside the item with the same command: "Cut  c=x"
-  (`"alt-x"` on the X16 and F256, `"mega-x"` on the MEGA65, `"^s"` for
-  CTRL-S, `"f5"` for a function key).  A program's key commands and its
+  (`"alt-x"` on the X16 and F256, `"mega-x"` on the MEGA65, `"^w"` for
+  CTRL-W, `"f5"` for a function key).  A program's key commands and its
   menus' hotkeys both use C=, so they must not share a letter (in the demo C=-O is Open, as in C64 OS, and
   the Options menu is C=-P).
 
@@ -92,7 +92,12 @@ modifiers it saw: `make emu-c64 DEMO=keys`.  On a C64 Ultimate, C=-F,
 CTRL-S, Home and shift-F came out as described above, and the menu
 demo's C= menus and key commands worked there and in VICE.  In x16emu
 Alt-S and in xmega65 MEGA-S (the Mac's Option key) gave `'s'` with
-`MOD_CBM`.  In VICE (`-keymap 1`) C= is
+`MOD_CBM`, and CTRL with a letter gave the letter with `MOD_CTRL`.
+
+Not every CTRL letter reaches the program: the MEGA65's ROM keeps CTRL-S
+for itself (it pauses the screen output) and `getkey()` never sees it,
+and the C128's screen editor may do the same.  Use C= for a program's
+key commands, as C64 OS does (C=-S to save), and keep CTRL for extras.  In VICE (`-keymap 1`) C= is
 the host's left Control key and CTRL is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard

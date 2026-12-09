@@ -142,7 +142,8 @@ uilib {
     ; CTRL comes back as the letter ('a' .. 'z', $41-$5a), not as its
     ; graphics or control code, so that C=-X and CTRL-S can be told from
     ; a graphics character and from Home.  CTRL-I (Tab) and CTRL-X
-    ; (back-Tab) stay KEY_TAB and KEY_BACKTAB.
+    ; (back-Tab) stay KEY_TAB and KEY_BACKTAB.  The MEGA65's ROM keeps
+    ; CTRL-S (pause) for itself: getkey() never sees it there.
     ;   C64, C128, VIC-20, Plus/4   C=, CTRL, shift (the KERNAL's SHFLAG)
     ;   Commander X16               Alt counts as C=, Ctrl, shift
     ;   MEGA65                      the MEGA key counts as C=, CTRL, shift

@@ -87,6 +87,10 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
   menus' hotkeys both use C=, so they must not share a letter (in the demo C=-O is Open, as in C64 OS, and
   the Options menu is C=-P).
 
+`demo/keys.p8` shows what `getkey()` returns for each key and the
+modifiers it saw: `make emu-c64 DEMO=keys`.  In VICE (`-keymap 1`) C= is
+the host's left Control key and CTRL is Tab.
+
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
 itself for that); both are `MOD_SHIFT`, and `MOD_RSHIFT` (8) is kept for
 a keyboard scanner.  The F256's modifiers are not read yet.

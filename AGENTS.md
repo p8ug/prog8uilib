@@ -201,6 +201,9 @@ VICE can run a demo without a window, type keys and save a screenshot:
 
 (`\x85` is F1, `\x86` F3, `\x87` F5, `\x88` F7, `\x1d` cursor right, `\x11` cursor down, `\x0d` Return,
 `\x03` STOP, `\x14` DEL, `\x09` Tab; `xvic`, `xpet` and `xplus4` take the same options.)
+`keys` shows what `uilib.getkey()` returns for each key and the
+modifiers it saw (`make emu-c64 DEMO=keys`); in VICE with `-keymap 1`, C=
+is the host's left Control and CTRL is Tab.
 `-keybuf` puts characters in the keyboard buffer: it cannot hold C= or
 CTRL, so C= and a hotkey cannot be tried that way.  Open the menus with
 F1 (`\x85`) instead, and check the modifier logic with a test program

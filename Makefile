@@ -73,7 +73,7 @@ EXT_f256 := pgz
 get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
 # The demos, and the library they use.
-DEMOS	:= windows menus
+DEMOS	:= windows menus keys
 DEMO	?= menus
 LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
 

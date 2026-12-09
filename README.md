@@ -96,9 +96,10 @@ Alt-S and in xmega65 MEGA-S (the Mac's Option key) gave `'s'` with
 
 Not every CTRL letter reaches the program: the MEGA65's ROM keeps CTRL-S
 for itself (it pauses the screen output) and `getkey()` never sees it,
-and the C128's screen editor may do the same.  Use C= for a program's
-key commands, as C64 OS does (C=-S to save), and keep CTRL for extras.  In VICE (`-keymap 1`) C= is
-the host's left Control key and CTRL is Tab.
+and so does the C128's.  Use C= for a program's
+key commands, as C64 OS does (C=-S to save), and keep CTRL for extras.  In VICE (the Makefile's `-keymap 1`,
+for every Commodore machine) C= is the host's left Control key and CTRL
+is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
 itself for that); both are `MOD_SHIFT`, and `MOD_RSHIFT` (8) is kept for

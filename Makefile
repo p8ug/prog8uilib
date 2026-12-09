@@ -40,7 +40,10 @@ DISK=build/$(DISKNAME).$(DISKTYPE)
 
 # Emulator settings
 EMU_CMD=x64sc
-EMU_BASE=-default -keymap 1 -model ntsc
+# VICE's positional keymap: on every Commodore machine C= is the host's
+# left Control key and CTRL is Tab (VICE's own default for x128 swaps them)
+VICE_KEYMAP=-keymap 1
+EMU_BASE=-default $(VICE_KEYMAP) -model ntsc
 EMU_DISK08=-8 $(DISK) -drive8type 1542
 #EMU_DISK10=-fs10 build -device10 1 -iecdevice10 -virtualdev10
 EMU_DISK10=
@@ -141,7 +144,7 @@ emu-c64reu:	build/$(DEMO)-c64reu.prg
 	$(EMU) -autostartprgmode 1 $<
 
 emu-c128reu:	build/$(DEMO)-c128reu.prg
-	x128 -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<
+	x128 $(VICE_KEYMAP) -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<
 
 emu-cx16:	$(PROG_cx16)
 	x16emu -scale 2 -run -prg $<
@@ -150,13 +153,13 @@ emu-pet32:	$(PROG_pet32)
 	xpet -model 4032 -autostartprgmode 1 $<
 
 emu-c128:	$(PROG_c128)
-	x128 -autostartprgmode 1 $<
+	x128 $(VICE_KEYMAP) -autostartprgmode 1 $<
 
 emu-vic20:	$(PROG_vic20)
-	xvic -model vic20ntsc -memory 24k -autostartprgmode 1 $<
+	xvic $(VICE_KEYMAP) -model vic20ntsc -memory 24k -autostartprgmode 1 $<
 
 emu-plus4:	$(PROG_plus4)
-	xplus4 -default -model plus4ntsc -autostartprgmode 1 $<
+	xplus4 -default $(VICE_KEYMAP) -model plus4ntsc -autostartprgmode 1 $<
 
 emu-mega65:	$(PROG_mega65)
 	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -prg $<

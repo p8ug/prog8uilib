@@ -15,7 +15,8 @@
 ; the custom ones.  font.start() makes the upper half.
 ;
 ; The font goes into the RAM under the KERNAL at $f800 and the screen to
-; $c800, both in the VIC-II's bank 3, as in p8vi's src/c64/font.p8.  The
+; $c800, both in the VIC-II's bank 3, as in p8vi's src/c64/font.p8; with
+; overlays (the REU build) to $b000 and $b800 in bank 2 (see font).  The
 ; KERNAL draws on the screen HIBASE says, and textio (so uilib) through
 ; txt.setchr._screenrows, which font.start() moves.
 ;
@@ -92,7 +93,7 @@ main {
         txt.cls()
         draw_desktop()
         uilib.menubar_draw(&&bar)
-        show_glyphs()
+        pages.glyphs()
         repeat {
             ubyte key = uilib.getkey()
             ubyte command = 0
@@ -107,8 +108,8 @@ main {
             }
             when command {
                 CMD_ABOUT -> void uilib.msg_box("About", "uilib with the\noscii font:\nc64 os + petscii", "&Ok", &&style)
-                CMD_GLYPHS -> show_glyphs()
-                CMD_ASCII -> show_ascii()
+                CMD_GLYPHS -> pages.glyphs()
+                CMD_ASCII -> pages.ascii()
                 CMD_SETTINGS -> void uilib.dialog_run(&&settings, &&style)
                 CMD_MARKS -> {
                     ; C64 OS's marks, or uilib's text ones
@@ -143,13 +144,6 @@ main {
             uilib.fill(0, row, uilib.screen_width, pattern, uilib.COLOR_BLUE, false)
     }
 
-    ; draws a window, after saving the screen under it and its shadow
-    ; (uilib.restore_rect() puts it back)
-    sub open_window(^^uilib.Window w) {
-        void uilib.save_rect(w.start_col, w.start_row, w.width + 1, w.height + 1)
-        uilib.window(w)
-    }
-
     uilib.Title glyphs_title = ["C64 OS glyphs", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, uilib.COLOR_WHITE]
     uilib.Window glyphs_window = [&&theme_oscii, &&glyphs_title, 0, uilib.COLOR_LIGHT_GRAY, &&shadow, 1, 2, 37, 15]
 
@@ -161,19 +155,6 @@ main {
                          "radio on", "close", "title bar", "copyright", "checkmark", "h stripes",
                          "track", "track nub", "tab corner", "v stripes", "memory", "shift"]
 
-    sub show_glyphs() {
-        open_window(&&glyphs_window)
-        ubyte i
-        for i in 0 to len(glyph_codes) - 1 {
-            ubyte col = glyphs_window.start_col + 2 + (i / 12) * 18
-            ubyte row = glyphs_window.start_row + 1 + i % 12
-            uilib.put(col, row, glyph_codes[i], uilib.COLOR_WHITE)
-            uilib.draw_text(col + 2, row, glyph_names[i], 14, uilib.COLOR_LIGHT_GRAY, false)
-        }
-        void uilib.getkey()
-        uilib.restore_rect()
-    }
-
     uilib.Title ascii_title = ["Ascii", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, uilib.COLOR_WHITE]
     uilib.Window ascii_window = [&&theme_oscii, &&ascii_title, 0, uilib.COLOR_LIGHT_GRAY, &&shadow, 8, 6, 24, 7]
 
@@ -181,28 +162,73 @@ main {
     ; characters they replace: \ ^ _ ` { | } ~
     ubyte[] ascii_codes = [$1c, $1e, $1f, $40, $5b, $5c, $5d, $5e]
 
-    sub show_ascii() {
-        open_window(&&ascii_window)
-        ubyte col = ascii_window.start_col + 2
-        ubyte row = ascii_window.start_row + 1
+}
+
+
+; The windows of Show, Glyphs and Show, Ascii: in an overlay in the REU
+; build (build/oscii-c64reu.prg), so that the font is tried with overlays
+; (the font then goes to the VIC-II's bank 2: see font).  The plain build
+; is made with -nooverlays, as one program.  Their data stays in main: an
+; overlay's variables are in the window, which uilib does not look into.
+pages {
+    %overlay 1
+
+    ; draws a window, after saving the screen under it and its shadow
+    ; (uilib.restore_rect() puts it back)
+    sub open_window(^^uilib.Window w) {
+        void uilib.save_rect(w.start_col, w.start_row, w.width + 1, w.height + 1)
+        uilib.window(w)
+    }
+
+    sub glyphs() {
+        open_window(&&main.glyphs_window)
+        ubyte i
+        for i in 0 to len(main.glyph_codes) - 1 {
+            ubyte col = main.glyphs_window.start_col + 2 + (i / 12) * 18
+            ubyte row = main.glyphs_window.start_row + 1 + i % 12
+            uilib.put(col, row, main.glyph_codes[i], uilib.COLOR_WHITE)
+            uilib.draw_text(col + 2, row, main.glyph_names[i], 14, uilib.COLOR_LIGHT_GRAY, false)
+        }
+        void uilib.getkey()
+        uilib.restore_rect()
+    }
+
+    sub ascii() {
+        open_window(&&main.ascii_window)
+        ubyte col = main.ascii_window.start_col + 2
+        ubyte row = main.ascii_window.start_row + 1
         uilib.draw_text(col, row, "petscii lacks:", 20, uilib.COLOR_LIGHT_GRAY, false)
         ubyte i
-        for i in 0 to len(ascii_codes) - 1
-            uilib.put(col + i * 2, row + 2, ascii_codes[i], uilib.COLOR_WHITE)
+        for i in 0 to len(main.ascii_codes) - 1
+            uilib.put(col + i * 2, row + 2, main.ascii_codes[i], uilib.COLOR_WHITE)
         uilib.draw_text(col, row + 4, "and box lines: own", 20, uilib.COLOR_LIGHT_GRAY, false)
         void uilib.getkey()
         uilib.restore_rect()
     }
 }
 
-; The OSCII font in the RAM under the KERNAL, and the screen moved for it
-; (p8vi's src/c64/font.p8, with the font in the program instead of loaded)
+; The OSCII font and the screen moved for it (p8vi's src/c64/font.p8, with
+; the font in the program instead of loaded).  Without overlays both are
+; in the VIC-II's bank 3: the font in the RAM under the KERNAL at $f800
+; and the screen at $c800.  With overlays $c000-$cfdf is their window, and
+; the rest of bank 3 has no room for a screen: at $d000 the CPU reaches the
+; I/O chips, and at $e000 it reads the KERNAL (as the KERNAL's screen
+; editor and uilib's saving of the screen do).  Then both go to bank 2,
+; the font at $b000 and the screen at $b800 (BASIC's ROM is out: p8c
+; banks it out, and with overlays uilib.ram_top() is $c000 anyway).  Not
+; $9000-$9fff, where the VIC-II sees the character ROM.  A program that
+; puts other things in memory up to ram_top() stops at CHARS.
+%import p8c_build
+
 font {
-    const uword SCREEN = $c800
-    const uword CHARS = $f800
-    ; the VIC-II's memory pointers: the screen at $0800 and the characters
-    ; at $3800 in the bank
-    const ubyte VMCSB_FONT = $2e
+    const bool BANK2 = p8c_build.OVERLAYS
+    const uword SCREEN = if BANK2 $b800 else $c800
+    const uword CHARS = if BANK2 $b000 else $f800
+    ; the VIC-II's memory pointers (screen and characters, in the bank):
+    ; $3800 and $3000 in bank 2, $0800 and $3800 in bank 3
+    const ubyte VMCSB_FONT = if BANK2 $ec else $2e
+    ; CIA 2 port A bits 0 and 1, inverted: %01 is bank 2, %00 bank 3
+    const ubyte BANK_BITS = if BANK2 %01 else %00
     ; how far the screen rows move
     const ubyte MOVE = msb(SCREEN) - $04
     ; the first custom character, and its reversed one
@@ -228,8 +254,8 @@ font {
 
     ; puts the font in place and shows it on the moved screen
     sub start() {
-        ; (writes go to the RAM under the KERNAL ROM; reads would get the
-        ; ROM, so the reversed half is made from the program's copy)
+        ; (in bank 3 writes go to the RAM under the KERNAL ROM; reads would
+        ; get the ROM, so the reversed half is made from the program's copy)
         sys.memcopy(&data, CHARS, 1024)
         uword src = &data
         uword dst = CHARS + 1024
@@ -249,7 +275,7 @@ font {
             @(custom + $400 + i) = ~BOX[i]      ; $f7-$ff, reversed
         }
         old_vmcsb = c64.VMCSB
-        set_bank(%00)
+        set_bank(BANK_BITS)
         c64.VMCSB = VMCSB_FONT
         cbm.HIBASE = msb(SCREEN)
         move_rows(MOVE)
@@ -284,6 +310,13 @@ font {
             rts
         }}
     }
+
+    ; with overlays neither the screen nor the font may be in their window
+    ; ($c000-$cfdf): the build stops if they are
+    %asm {{
+        .cerror p8_overlay_count > 0 && p8c_SCREEN < $cfe0 && p8c_SCREEN + $400 > $c000, "font: the screen is in the overlay window"
+        .cerror p8_overlay_count > 0 && p8c_CHARS < $cfe0 && p8c_CHARS + $800 > $c000, "font: the characters are in the overlay window"
+    }}
 
     ; oscii.fnt (after its 2-byte load address): the C64 OS character set
     ; with PETSCII's (no licence restrictions, its author's word,

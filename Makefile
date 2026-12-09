@@ -80,13 +80,16 @@ DEMOS	:= windows menus keys edit
 # Demos for one machine only (the C64's OSCII font demo).
 EXTRA_DEMOS_c64 := oscii
 demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
+# The OSCII demo has an overlay (its font then goes to the VIC-II's bank
+# 2): only its REU build keeps it, the plain build is one program.
+PLAIN_ARGS_oscii := -nooverlays
 DEMO	?= menus
 LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
 build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/*.fnt) | build
-	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
+	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
 
@@ -143,8 +146,13 @@ disk: $(foreach d,$(call demos_for,c64),build/$(d)-c64.prg)
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<
 
+# (a demo with overlays, such as oscii, has them in build/<demo>-c64reu.non,
+# which the program loads from its disk: both go on a disk image, which
+# VICE starts)
 emu-c64reu:	build/$(DEMO)-c64reu.prg
-	$(EMU) -autostartprgmode 1 $<
+	c1541 -format $(DEMO),01 d64 build/$(DEMO)-c64reu.d64 -write $< $(DEMO)-c64reu.prg \
+	    $$(test -f build/$(DEMO)-c64reu.non && echo -write build/$(DEMO)-c64reu.non $(DEMO)-c64reu.non)
+	$(EMU_CMD) $(EMU_BASE) $(EMU_REU) -autostart build/$(DEMO)-c64reu.d64
 
 emu-c128reu:	build/$(DEMO)-c128reu.prg
 	x128 $(VICE_KEYMAP) -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<

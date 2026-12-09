@@ -356,7 +356,14 @@ reverse but for three characters, which it carries too, and the custom
 ones, so it makes that half when it starts.  With the code, the font
 costs the program about 1.4 KB.  The font goes into the RAM under the
 KERNAL at `$f800` and the screen to `$c800` (the VIC-II's bank 3), as in
-p8vi: the KERNAL follows `HIBASE`, and
+p8vi.  A program with overlays has its overlay window at `$c000`-`$cfdf`,
+where that screen is, and the rest of bank 3 has no room for one (the
+CPU reaches the I/O chips at `$d000` and reads the KERNAL at `$e000`), so
+then the font goes to `$b000` and the screen to `$b800`, in bank 2.  The
+demo's REU build (`make emu-c64reu DEMO=oscii`) has its Show windows in an
+overlay to try that; the plain build is made with `-nooverlays`.  The
+overlay is in `build/oscii-c64reu.non`, which goes on the disk with the
+program.  The KERNAL follows `HIBASE`, and
 `txt` (so uilib) its row table `txt.setchr._screenrows`, which the demo
 moves.  `txt.setcc` takes the colour's row from its own table, so it is
 right on a moved screen (p8p8's library, since 2026-12-08); the screen's

@@ -194,7 +194,11 @@ Directories with some example code written in Prog8:
 There is no automatic test.  After a change, run `make check` and `make`,
 then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `oscii` (the C64 only: `EXTRA_DEMOS_c64` in the `Makefile`) shows the
-OSCII font, with box lines of its own in the custom characters.
+OSCII font, with box lines of its own in the custom characters.  Its REU
+build has an overlay (the Show windows), so its font is in the VIC-II's
+bank 2; the plain build is `-nooverlays`, bank 3.  The overlay is in
+`build/oscii-c64reu.non`, which has to be on the disk the program is
+loaded from: `make emu-c64reu DEMO=oscii` makes that disk.
 `windows` draws pages of windows and waits for a key before each of the
 next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
 (Options, Target), an input field (Options, Name), a dialog (Options,

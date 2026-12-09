@@ -121,6 +121,14 @@ a keyboard scanner.  The F256's modifiers are not read yet.
 A list's strings are a `uword` array with `@nosplit`.  The file picker is
 empty on the F256 for now: its diskio has no directory listing.
 
+Input fields have C64 OS's edit keys: C=-C copies the field's text to the
+clipboard (`uilib.clipboard`, 128 bytes, shared by every field), C=-X cuts
+it, C=-V inserts the clipboard at the cursor, and C=-Z puts the text back
+as it was when the field was started (C=-Z again brings the changes back).
+There is no selection yet: cut and copy take the whole text.  The keys are
+the table `uilib.edit_keys`, which a program may change; the PET, without
+a C= key, has none unless the program gives it some.
+
 ## Dialogs and message boxes
 
     uilib.Control[4] controls = [

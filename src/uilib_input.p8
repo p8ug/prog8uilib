@@ -6,6 +6,13 @@
 ; the character left of the cursor, and a character is inserted at the
 ; cursor.  A text longer than the field scrolls.
 ;
+; The edit keys, as in C64 OS (edit_keys, which a program may change):
+; C=-C copies the field's text to the clipboard, C=-X cuts it (copies it
+; and empties the field), C=-V inserts the clipboard at the cursor, as much
+; of it as fits, and C=-Z puts the text back as it was when the field was
+; started; C=-Z again brings the changes back.  There is no selection yet:
+; cut and copy take the whole text.
+;
 ; A dialog edits a field one key at a time: input_start() when the field
 ; gets the focus, then input_key() and input_draw() for each key.  Only one
 ; field is edited at a time: the cursor is kept here, not in the field.
@@ -22,16 +29,117 @@ uilib {
         ubyte color
     }
 
-    ; the text as it was, for STOP
+    ; the text as it was when the field was started, for STOP and C=-Z.
+    ; After C=-Z (input_undone) it is the other way round: the field has
+    ; the text as it was, and this has the changes.
     ^^ubyte input_undo = memory("uilib_undo", 256, 1)
+    bool input_undone = false
     ; the cursor, and the number of the first character the field shows
     ubyte input_cursor = 0
     ubyte input_offset = 0
 
-    ; starts editing a field: the cursor goes after its text
+    ; ---- the clipboard, and the edit keys ----
+
+    ; the clipboard: a text, shared by every field (and later the editor)
+    const ubyte CLIPBOARD_SIZE = 128        ; with the text's 0
+    ^^ubyte clipboard = memory("uilib_clipboard", CLIPBOARD_SIZE, 1)
+
+    const ubyte EDIT_UNDO = 1
+    const ubyte EDIT_CUT = 2
+    const ubyte EDIT_COPY = 3
+    const ubyte EDIT_PASTE = 4
+    ; the keys of the edit commands: C=-Z, C=-X, C=-C, C=-V, as in C64 OS
+    ; and on the Mac.  A program may change them (a key of 0 turns one off).
+    KeyCommand[4] edit_keys = [
+        ['z', MOD_CBM, EDIT_UNDO],
+        ['x', MOD_CBM, EDIT_CUT],
+        ['c', MOD_CBM, EDIT_COPY],
+        ['v', MOD_CBM, EDIT_PASTE]
+    ]
+
+    ; puts a text on the clipboard, as much of it as fits
+    sub clipboard_set(str text) {
+        ubyte i = 0
+        while text[i] != 0 and i < CLIPBOARD_SIZE - 1 {
+            clipboard[i] = text[i]
+            i++
+        }
+        clipboard[i] = 0
+    }
+
+    ; starts editing a field: the cursor goes after its text, and its
+    ; text is kept for STOP and C=-Z
     sub input_start(^^InputField f) {
         input_cursor = strings.length(f.text)
         input_offset = 0
+        void strings.copy(f.text, input_undo)
+        input_undone = false
+    }
+
+    ; before the text is changed: after C=-Z, the text as it was becomes
+    ; the one that C=-Z and STOP go back to again
+    sub input_changing(^^InputField f) {
+        if input_undone {
+            void strings.copy(f.text, input_undo)
+            input_undone = false
+        }
+    }
+
+    ; C=-Z: the field's text and the kept one change places
+    sub input_swap_undo(^^InputField f) {
+        ^^ubyte text = f.text
+        ubyte i
+        for i in 0 to f.size - 1 {
+            ubyte ch = text[i]
+            text[i] = input_undo[i]
+            input_undo[i] = ch
+        }
+        input_undone = not input_undone
+        input_cursor = strings.length(text)
+    }
+
+    ; the text as it was when the field was started (for STOP)
+    sub input_revert(^^InputField f) {
+        if not input_undone
+            void strings.copy(input_undo, f.text)
+        input_undone = false
+    }
+
+    ; an edit command on the field: EDIT_UNDO .. EDIT_PASTE
+    sub input_command(^^InputField f, ubyte command) {
+        ^^ubyte text = f.text
+        when command {
+            EDIT_UNDO -> input_swap_undo(f)
+            EDIT_COPY -> clipboard_set(text)
+            EDIT_CUT -> {
+                clipboard_set(text)
+                input_changing(f)
+                text[0] = 0
+                input_cursor = 0
+            }
+            EDIT_PASTE -> {
+                input_changing(f)
+                ubyte i = 0
+                while clipboard[i] != 0 and input_insert(f, clipboard[i])
+                    i++
+            }
+        }
+    }
+
+    ; inserts a character at the cursor; false when the field is full
+    sub input_insert(^^InputField f, ubyte ch) -> bool {
+        ^^ubyte text = f.text
+        ubyte length = strings.length(text)
+        if length >= f.size - 1
+            return false
+        ; move the rest, with the 0, one to the right
+        ubyte i
+        for i in length downto input_cursor {
+            text[i + 1] = text[i]
+        }
+        text[input_cursor] = ch
+        input_cursor++
+        return true
     }
 
     ; draws the field.  With cursor (a character's number) the field
@@ -69,6 +177,11 @@ uilib {
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
         ubyte i
+        ubyte command = key_command(&&edit_keys[0], len(edit_keys), key)
+        if command != 0 {
+            input_command(f, command)
+            return true
+        }
         when key {
             KEY_LEFT -> {
                 if input_cursor != 0
@@ -81,6 +194,7 @@ uilib {
             KEY_HOME -> input_cursor = 0
             KEY_DELETE -> {
                 if input_cursor != 0 {
+                    input_changing(f)
                     ; move the rest, with the 0, one to the left
                     for i in input_cursor to length {
                         text[i - 1] = text[i]
@@ -91,14 +205,8 @@ uilib {
             else -> {
                 if not is_printable(key)
                     return false
-                if length < f.size - 1 {
-                    ; move the rest, with the 0, one to the right
-                    for i in length downto input_cursor {
-                        text[i + 1] = text[i]
-                    }
-                    text[input_cursor] = key
-                    input_cursor++
-                }
+                input_changing(f)
+                void input_insert(f, key)
             }
         }
         return true
@@ -106,7 +214,6 @@ uilib {
 
     ; edits the field's text.  Returns true for Return, false for STOP/ESC.
     sub input_run(^^InputField f) -> bool {
-        void strings.copy(f.text, input_undo)
         input_start(f)
         repeat {
             input_draw(f, input_cursor, false)
@@ -117,7 +224,7 @@ uilib {
                     return true
                 }
                 KEY_ESCAPE -> {
-                    void strings.copy(input_undo, f.text)
+                    input_revert(f)
                     input_draw(f, 255, false)
                     return false
                 }

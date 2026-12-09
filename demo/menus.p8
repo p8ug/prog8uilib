@@ -86,8 +86,8 @@ main {
     ]
 
     ; the log of what the demo did, and a text view to show it or a file in
-    const uword LOG_SIZE = 1024
     ; (less on the VIC-20, whose 24 KB the demo nearly fills)
+    const uword LOG_SIZE = if sys.target == 20 512 else 1024
     const uword FILE_SIZE = if sys.target == 20 1024 else 2048
     uilib.TextBuffer log = [memory("log", LOG_SIZE, 1), LOG_SIZE, 0]
     ^^ubyte file_text = memory("file_text", FILE_SIZE, 1)

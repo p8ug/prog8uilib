@@ -86,8 +86,6 @@ uilib {
         if current >= bar.count
             current = 0
         menubar_draw(bar)
-        ; (not "defer menubar_current = NULL": p8c keeps an unused sub with a
-        ; defer in a program that has another one)
         menubar_current = bar
         repeat {
             ^^Menu m = bar.menus + current

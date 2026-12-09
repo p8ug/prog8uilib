@@ -163,14 +163,61 @@ keyboard, its scan sets $028d sixty times a second.  Keys can be put
 several at a time (up to 10, $c6 the count) when they share their
 modifiers.
 
-In VICE, its monitor does the writes: start it with
-`-remotemonitor -remotemonitoraddress ip4://127.0.0.1:6510`, and send
-(each connection stops the machine until `x`)
+A test program inside the machine can hand out keys another way:
+uilib reads the KERNAL's buffer through GETIN ($ffe4), which goes
+through the vector at $032a, so a routine put there can return its own
+keys (carry clear, the key in A), with no buffer and no limit of 10;
+$028d holds their modifiers as above.  nk's control agent does that.
 
-    printf '> 028d 02\n> 0277 5a\n> c6 01\nx\n' | nc -w 2 127.0.0.1 6510
+`tools/uictl.py` does these steps for a script of keys, in VICE or on
+a C64 Ultimate (next).  The `keys` demo shows each key with the
+modifiers seen.
 
-and later `m 00c6 00c6` to see the count, and `screenshot "shot.png" 2`
-for the screen.  The `keys` demo shows each key with the modifiers seen.
+### Testing with uictl
+
+`tools/uictl.py` types keys into a uilib program on a C64 and reads its
+screen, from outside: the program needs nothing for it.  Its scripts
+are those of nk's control program (`nkctl.py` of prog8nkd), so a test
+reads the same in both projects:
+
+    # test/edit.uictl
+    wait f1 open
+    line Hello world
+    type second line
+    key del del
+    expect |second li 
+    key c=-z
+    expect |second line
+    key c=-q
+    wait Save the changes
+    key d
+    wait ready.
+    quit
+
+| Command | |
+|---|---|
+| `key f1 down c=-s shift-left` | keys by name (`return`, `stop`, `del`, `up`, `f1` ... `f8`, `tab`), a code (`$85`, `133`) or a character, with `c=-`, `ctrl-` or `shift-` held |
+| `type text`, `line text` | the text typed; `line` adds RETURN |
+| `wait text` | until the screen has the text (`--timeout`, 30 s) |
+| `expect text`, `absent text` | fails unless (if) the screen has it now |
+| `screen` | prints the screen as text |
+| `sleep 2` | seconds |
+| `quit` | the end: VICE quits, the Ultimate goes on |
+
+A key command returns when the program has read its keys and the screen
+has stopped changing.  The screen is read as the lowercase character
+set, without reverse video; uilib's box lines are `+`, `-` and `|`.
+The program must read its keys with the scanner (the C64 builds).
+
+    make test                       # every test/<demo>.uictl, C64 and C64 REU, in VICE
+    make test-c64 DEMO=edit         # one, showing the screens it prints
+    make test-c64reu DEMO=edit      # its REU build, from a disk with its .non
+    make test-c64u DEMO=edit        # on a C64 Ultimate (c64u), after loading it
+
+VICE runs with its binary monitor (`-binarymonitor`, port 6502), which
+uictl reads and writes through (`tools/uitest.sh` starts it); on the
+Ultimate it uses `c64u machine read-mem` and `write-mem`.  The exit
+status is 0 when every `wait` and `expect` held.
 
 ## Input fields, lists and files
 

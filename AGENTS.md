@@ -193,8 +193,13 @@ Directories with some example code written in Prog8:
 
 ## Testing Prog8 source code changes
 
-There is no automatic test.  After a change, run `make check` and `make`,
-then run the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
+After a change, run `make check`, `make` and `make test`: the scripts in
+`test/` (`test/<demo>.uictl`) typed into the C64 and C64 REU builds of
+their demos in VICE by `tools/uictl.py` (the README's "Testing with
+uictl"; the same script commands as nk's `nkctl.py`).  A new feature of
+a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
+the screens of a script's `screen` commands, for writing one.  Then run
+the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `oscii` (the C64 only: `EXTRA_DEMOS_c64` in the `Makefile`) shows the
 OSCII font, with box lines of its own in the custom characters.  Its REU
 build has an overlay (the Show windows), so its font is in the VIC-II's
@@ -234,8 +239,8 @@ the keyboard with the compiler's scanner (`uilib.KEYBOARD`), which VICE
 cannot press keys for; `uilib.getkey()` still takes what `-keybuf` puts
 in the KERNAL's buffer, with the modifiers in $028d (0: `uilib.init()`
 clears it), so the same `-keybuf` tests work.  For C=, CTRL and shift,
-write $028d with the key: the README's "Keys from a test" has the steps,
-and how VICE's remote monitor does them (`-remotemonitor`, then `nc`).
+write $028d with the key (the README's "Keys from a test"): `uictl`'s
+`key c=-z` does that.
 Right shift (left, up) is tried by hand (`keys`).
 
 The REU builds: run `x64sc` (or `x128` with `-exitscreenshotvicii`)

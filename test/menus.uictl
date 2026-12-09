@@ -1,0 +1,25 @@
+# make test-c64 DEMO=menus: the menu bar by F1 and by C= with a hotkey,
+# the target pop-up (C=-T), and C=-Q with its question
+wait F1 Menu
+key f1
+wait Open...
+key right
+expect Rebuild all
+key stop
+absent Rebuild all
+key c=-b
+expect Rebuild all
+key stop
+absent Rebuild all
+key c=-p
+expect Settings
+key stop
+key c=-t
+wait Target
+key stop
+absent Target
+key c=-q
+wait Leave the make tool?
+key n
+absent Leave the make tool?
+quit

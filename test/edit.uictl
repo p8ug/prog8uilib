@@ -1,0 +1,22 @@
+# make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), and C=-Q
+# with changes, which asks before it ends
+wait f1 open
+line Hello world
+type second line
+expect |Hello world
+expect |second line
+key del del
+expect |second li 
+absent second lin
+# undo brings back what the last run of deleting took, and again takes
+# it away (redo)
+key c=-z
+expect |second line
+key c=-z
+absent second lin
+# C=-Q asks about the changes; D discards them and the program ends
+key c=-q
+wait Save the changes
+key d
+wait ready.
+quit

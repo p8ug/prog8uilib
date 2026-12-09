@@ -17,6 +17,10 @@
 # emu-<t>reu:   the extended memory build of a demo (c64reu, c128reu), run
 #               with an REU of EMU_REUSIZE KB
 # disk:         a C64 disk image with the C64 demos
+# test:         every script in test/ (test/<demo>.uictl) run against its
+#               demo's C64 and C64 REU builds in VICE (tools/uictl.py)
+# test-c64:     one demo's script in VICE (DEMO=edit ...); test-c64reu
+#               its REU build; test-c64u on a C64 Ultimate (c64u)
 # clean:        removes everything in build/
 #
 
@@ -135,7 +139,7 @@ $(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(eval $(call DEF
 check-xmem:
 	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(call xmem_srcdirs,$(t)):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
 
-.PHONY: all check check-xmem clean disk $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -157,10 +161,35 @@ emu-c64:	$(PROG_c64)
 # (a demo with overlays, such as oscii, has them in build/<demo>-c64reu.non,
 # which the program loads from its disk: both go on a disk image, which
 # VICE starts)
-emu-c64reu:	build/$(DEMO)-c64reu.prg
-	c1541 -format $(DEMO),01 d64 build/$(DEMO)-c64reu.d64 -write $< $(DEMO)-c64reu.prg \
-	    $$(test -f build/$(DEMO)-c64reu.non && echo -write build/$(DEMO)-c64reu.non $(DEMO)-c64reu.non)
-	$(EMU_CMD) $(EMU_BASE) $(EMU_REU) -autostart build/$(DEMO)-c64reu.d64
+build/%-c64reu.d64:	build/%-c64reu.prg
+	c1541 -format $*,01 d64 $@ -write $< $*-c64reu.prg \
+	    $$(test -f build/$*-c64reu.non && echo -write build/$*-c64reu.non $*-c64reu.non) > /dev/null
+
+emu-c64reu:	build/$(DEMO)-c64reu.d64
+	$(EMU_CMD) $(EMU_BASE) $(EMU_REU) -autostart $<
+
+# Tests: a script of keys and of what the screen must show, typed into a
+# demo by tools/uictl.py from outside (the keyboard buffer and SHFLAG), in
+# VICE through its monitor or on a C64 Ultimate.  See the README, "Testing
+# with uictl".
+TEST_DEMOS := $(basename $(notdir $(wildcard test/*.uictl)))
+
+test:	$(foreach d,$(TEST_DEMOS),build/$(d)-c64.prg build/$(d)-c64reu.d64)
+	@for d in $(TEST_DEMOS); do \
+	    tools/uitest.sh build/$$d-c64.prg test/$$d.uictl > /dev/null && echo "ok: $$d-c64" || { echo "FAILED: $$d-c64"; exit 1; }; \
+	    tools/uitest.sh build/$$d-c64reu.d64 test/$$d.uictl -reu -reusize $(EMU_REUSIZE) > /dev/null \
+	        && echo "ok: $$d-c64reu" || { echo "FAILED: $$d-c64reu"; exit 1; }; \
+	done
+
+test-c64:	build/$(DEMO)-c64.prg
+	tools/uitest.sh $< test/$(DEMO).uictl
+
+test-c64reu:	build/$(DEMO)-c64reu.d64
+	tools/uitest.sh $< test/$(DEMO).uictl -reu -reusize $(EMU_REUSIZE)
+
+test-c64u:	build/$(DEMO)-c64.prg
+	c64u runners run-prg-upload $<
+	python3 tools/uictl.py c64u test/$(DEMO).uictl
 
 emu-c128reu:	build/$(DEMO)-c128reu.prg
 	x128 $(VICE_KEYMAP) -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<

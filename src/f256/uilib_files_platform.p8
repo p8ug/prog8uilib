@@ -47,6 +47,9 @@ uilib {
     sub write_file_close() -> bool {
         return false
     }
+    sub file_error() -> str {
+        return "no disk writing yet"
+    }
 
     ; reads a file into a text buffer: not yet, the buffer stays empty
     sub read_file_text(str name, ^^TextBuffer tb) -> bool {

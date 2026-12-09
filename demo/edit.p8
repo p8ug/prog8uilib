@@ -98,12 +98,16 @@ main {
             message(name)
     }
 
+    str save_error = "?" * 64
     sub save() -> bool {
         if name[0] == 0
             return save_as()
         message("saving...")
         if not uilib.edit_save(name) {
-            void uilib.msg_box("Save", "the text could\nnot be saved", "&Ok", &&style)
+            ; with the drive's own message, which says why
+            void strings.copy("not saved:\n", save_error)
+            void strings.append(save_error, uilib.file_error())
+            void uilib.msg_box("Save", save_error, "&Ok", &&style)
             message("not saved")
             return false
         }

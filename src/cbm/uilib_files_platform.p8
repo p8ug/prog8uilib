@@ -2,6 +2,7 @@
 ; read_file() and read_file_text() read one with the KERNAL (the PET's
 ; diskio has no f_read).
 %import diskio
+%import conv
 
 uilib {
 %option merge
@@ -136,10 +137,27 @@ uilib {
     }
 
     sub write_file_close() -> bool {
+        ubyte st = cbm.READST()
         cbm.CLRCHN()
         cbm.CLOSE(WRITE_FILE_CHANNEL)
         ; the drive says whether it went well: "00, ok"
-        return write_ok and diskio.status_code() == 0
+        ubyte code = diskio.status_code()
+        if write_ok and code == 0
+            return true
+        ; keep what went wrong for file_error(): the drive's message and the
+        ; KERNAL's status byte
+        void strings.copy(diskio.status(), file_message)
+        if not write_ok {
+            void strings.append(file_message, " st $")
+            void strings.append(file_message, conv.str_ubhex(st))
+        }
+        return false
+    }
+
+    ; what went wrong in the last write that failed
+    str file_message = "?" * 48
+    sub file_error() -> str {
+        return file_message
     }
 
     sub read_file_open(str name) {

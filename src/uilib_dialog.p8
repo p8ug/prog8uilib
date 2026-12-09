@@ -338,13 +338,23 @@ uilib {
             }
             ControlKind::check -> {
                 ubyte mark = SPACE
-                if c.value != 0
-                    mark = screen_char('x')
-                put_rev(col, row, screen_char('['), color, focused)
-                put_rev(col + 1, row, mark, color, focused)
-                put_rev(col + 2, row, screen_char(']'), color, focused)
-                put_rev(col + 3, row, SPACE, color, focused)
-                void draw_label(col + 4, row, c.label, color, hot_color, focused)
+                if marks != NULL {
+                    ; the font's check box, a space and the label
+                    mark = marks.check_off
+                    if c.value != 0
+                        mark = marks.check_on
+                    put_rev(col, row, mark, color, focused)
+                    put_rev(col + 1, row, SPACE, color, focused)
+                    void draw_label(col + 2, row, c.label, color, hot_color, focused)
+                } else {
+                    if c.value != 0
+                        mark = screen_char('x')
+                    put_rev(col, row, screen_char('['), color, focused)
+                    put_rev(col + 1, row, mark, color, focused)
+                    put_rev(col + 2, row, screen_char(']'), color, focused)
+                    put_rev(col + 3, row, SPACE, color, focused)
+                    void draw_label(col + 4, row, c.label, color, hot_color, focused)
+                }
             }
             ControlKind::radio -> {
                 ubyte option = 0
@@ -353,13 +363,23 @@ uilib {
                     bool chosen = option == c.value
                     bool rev = focused and chosen
                     ubyte dot = SPACE
-                    if chosen
-                        dot = screen_char('*')
-                    put_rev(col, row, screen_char('('), color, rev)
-                    put_rev(col + 1, row, dot, color, rev)
-                    put_rev(col + 2, row, screen_char(')'), color, rev)
-                    put_rev(col + 3, row, SPACE, color, rev)
-                    void draw_label(col + 4, row, label, color, hot_color, rev)
+                    if marks != NULL {
+                        ; the font's radio button, a space and the label
+                        dot = marks.radio_off
+                        if chosen
+                            dot = marks.radio_on
+                        put_rev(col, row, dot, color, rev)
+                        put_rev(col + 1, row, SPACE, color, rev)
+                        void draw_label(col + 2, row, label, color, hot_color, rev)
+                    } else {
+                        if chosen
+                            dot = screen_char('*')
+                        put_rev(col, row, screen_char('('), color, rev)
+                        put_rev(col + 1, row, dot, color, rev)
+                        put_rev(col + 2, row, screen_char(')'), color, rev)
+                        put_rev(col + 3, row, SPACE, color, rev)
+                        void draw_label(col + 4, row, label, color, hot_color, rev)
+                    }
                     label = label_next(label)
                     option++
                     row++

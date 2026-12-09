@@ -193,6 +193,17 @@ options and message box buttons are labels separated by `|`; a message
 box's lines are separated by `\n`, and it returns the number of the
 button, or 255 for STOP.
 
+Check boxes and radio buttons are drawn as text, `[x]` and `(*)`.  A
+program with a font that has marks for them sets `uilib.marks`, and they
+are drawn as a glyph, a space and the label; a menu item with
+`uilib.MENU_CHECKED` in its flags shows the mark `checked` (`*` without
+marks) before its label:
+
+    uilib.Marks c64os_marks = [$6a, $6b, $6c, $6d, $71]  ; check box off, on,
+    uilib.marks = &&c64os_marks                          ; radio off, on, check mark
+
+The OSCII demo (below) uses C64 OS's.
+
 ## Status line and text views
 
     uilib.StatusItem[2] items = [
@@ -290,8 +301,10 @@ PETSCII's, which has the ASCII characters PETSCII lacks (`` \ ^ _ ` { | }
 buttons, the clock, the Commodore logo ...) at `$61`-`$76`, but no lines for
 boxes.  The demo draws its own box lines into the font's custom characters
 (`$77`-`$7f`, reversed at `$f7`-`$ff`) and makes a theme of them, with C64
-OS's diagonal stripes for the desktop.  File, About and Quit, and Show,
-Glyphs and Ascii, show what it has.
+OS's diagonal stripes for the desktop, and C64 OS's check boxes, radio
+buttons and check mark as `uilib.marks`.  File, About and Quit; Show,
+Glyphs and Ascii; and Options, Settings (a dialog), C64 OS marks (them or
+uilib's text marks) and Stripes (the desktop) show what it has.
 
 The font goes into the RAM under the KERNAL at `$f800` and the screen to
 `$c800` (the VIC-II's bank 3), as in p8vi: the KERNAL follows `HIBASE`, and

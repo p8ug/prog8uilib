@@ -1,6 +1,7 @@
 %import textio
 %import uilib
 %import uilib_menu
+%import uilib_dialog
 
 ; The OSCII font demo (the C64 only): uilib with the C64 OS character set
 ; plus PETSCII (oscii.fnt, from p8vi), which has the ASCII characters
@@ -14,12 +15,22 @@
 ; KERNAL draws on the screen HIBASE says, and textio (so uilib) through
 ; txt.setchr._screenrows, which font.start() moves.
 ;
+; C64 OS's check boxes, radio buttons and check mark are uilib's marks
+; (uilib.marks): Options, Settings shows them, and Options, C64 os marks
+; turns them off and on (off: uilib's text marks, "[x]" and "(*)").
+;
 ; F1 opens the menus (or C= and a menu's hotkey); STOP or File, Quit ends.
 main {
     const ubyte CMD_ABOUT = 1
     const ubyte CMD_QUIT = 2
     const ubyte CMD_GLYPHS = 3
     const ubyte CMD_ASCII = 4
+    const ubyte CMD_SETTINGS = 5
+    const ubyte CMD_MARKS = 6
+    const ubyte CMD_STRIPES = 7
+
+    ; C64 OS's check boxes (off, on), radio buttons (off, on) and check mark
+    uilib.Marks c64os_marks = [$6a, $6b, $6c, $6d, $71]
 
     ; the box lines in the font's custom characters: see font.BOX
     uilib.Theme theme_oscii = [$77, $78, $79, $7a, $7b, $7b, $7c, $7c, $7f, $7f, $7d, $7e, $7f]
@@ -36,10 +47,29 @@ main {
         ["&Glyphs", CMD_GLYPHS, 0],
         ["&Ascii", CMD_ASCII, 0]
     ]
-    uilib.Menu[2] menus = [
-        ["&File", &&file_items[0], len(file_items), 0],
-        ["&Show", &&show_items[0], len(show_items), 0]
+    uilib.MenuItem[4] options_items = [
+        ["&Settings...", CMD_SETTINGS, 0],
+        [uilib.NULL, 0, 0],
+        ["C64 os &marks", CMD_MARKS, uilib.MENU_CHECKED],
+        ["S&tripes", CMD_STRIPES, uilib.MENU_CHECKED]
     ]
+    uilib.Menu[3] menus = [
+        ["&File", &&file_items[0], len(file_items), 0],
+        ["&Show", &&show_items[0], len(show_items), 0],
+        ["&Options", &&options_items[0], len(options_items), 0]
+    ]
+
+    ; the settings dialog: check boxes and radio buttons
+    uilib.Control[7] settings_controls = [
+        [uilib.ControlKind::check, "&Verbose", 2, 1, 0, 0, uilib.NULL, 0, 1],
+        [uilib.ControlKind::check, "&Optimize", 2, 2, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::check, "&Listing", 2, 3, 0, 0, uilib.NULL, 0, 1],
+        [uilib.ControlKind::label, "Target:", 2, 5, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::radio, "C&64|C&128|&X16", 10, 5, 0, 0, uilib.NULL, 0, 0],
+        [uilib.ControlKind::button, "&Ok", 2, 9, 0, 0, uilib.NULL, 0, 1],
+        [uilib.ControlKind::button, "&Cancel", 9, 9, 0, 0, uilib.NULL, 0, 0]
+    ]
+    uilib.Dialog settings = ["Settings", &&settings_controls[0], len(settings_controls), 10, 5, 20, 12, 0]
     uilib.MenuBar bar = [&&menus[0], len(menus), 0, &&style]
 
     sub start() {
@@ -53,6 +83,7 @@ main {
         font.start()
         defer font.stop()
         uilib.SCREEN_RAM = font.SCREEN      ; (for the copies of an REU build)
+        uilib.marks = &&c64os_marks
 
         txt.cls()
         draw_desktop()
@@ -74,6 +105,20 @@ main {
                 CMD_ABOUT -> void uilib.msg_box("About", "uilib with the\noscii font:\nc64 os + petscii", "&Ok", &&style)
                 CMD_GLYPHS -> show_glyphs()
                 CMD_ASCII -> show_ascii()
+                CMD_SETTINGS -> void uilib.dialog_run(&&settings, &&style)
+                CMD_MARKS -> {
+                    ; C64 OS's marks, or uilib's text ones
+                    options_items[2].flags ^= uilib.MENU_CHECKED
+                    if options_items[2].flags & uilib.MENU_CHECKED != 0
+                        uilib.marks = &&c64os_marks
+                    else
+                        uilib.marks = uilib.NULL
+                }
+                CMD_STRIPES -> {
+                    options_items[3].flags ^= uilib.MENU_CHECKED
+                    draw_desktop()
+                    uilib.menubar_draw(&&bar)
+                }
                 CMD_QUIT -> {
                     if uilib.msg_box("Quit", "Leave the demo?", "&Yes|&No", &&style) == 0 {
                         txt.cls()
@@ -84,11 +129,14 @@ main {
         }
     }
 
-    ; the desktop in C64 OS's diagonal stripes
+    ; the desktop in C64 OS's diagonal stripes (Options, Stripes), or plain
     sub draw_desktop() {
+        ubyte pattern = uilib.SPACE
+        if options_items[3].flags & uilib.MENU_CHECKED != 0
+            pattern = $69
         ubyte row
         for row in 1 to uilib.screen_height - 1
-            uilib.fill(0, row, uilib.screen_width, $69, uilib.COLOR_BLUE, false)
+            uilib.fill(0, row, uilib.screen_width, pattern, uilib.COLOR_BLUE, false)
     }
 
     ; draws a window, after saving the screen under it and its shadow

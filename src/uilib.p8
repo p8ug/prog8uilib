@@ -72,6 +72,19 @@ uilib {
         below
     }
 
+    ; the marks of check boxes, radio buttons and checked menu items, as
+    ; screen codes of a font that has them (C64 OS's: [$6a, $6b, $6c, $6d,
+    ; $71]).  With marks NULL (the default) they are text: "[ ]", "[x]",
+    ; "( )", "(*)" and "*".
+    struct Marks {
+        ubyte check_off
+        ubyte check_on
+        ubyte radio_off
+        ubyte radio_on
+        ubyte checked   ; before a checked menu item
+    }
+    ^^Marks marks = NULL
+
     ; Window drop shadow
     struct Shadow {
         ubyte char

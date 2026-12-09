@@ -26,12 +26,13 @@ uilib {
 %option merge
 
     const ubyte MENU_DISABLED = 1
+    const ubyte MENU_CHECKED = 2    ; a mark before the label (uilib.marks)
 
     ; an item of a menu.  An item without a label (NULL) is a separator line.
     struct MenuItem {
         str label       ; e.g. "&Build": the character after '&' is the hotkey
         ubyte command   ; what the menu returns when the item is chosen; not 0
-        ubyte flags     ; MENU_DISABLED
+        ubyte flags     ; MENU_DISABLED, MENU_CHECKED
     }
 
     ; a menu: a pull-down of the menu bar, or a pop-up
@@ -263,7 +264,15 @@ uilib {
             color = style.disabled_color
             hot_color = color
         }
-        put_rev(col + 1, row, SPACE, color, selected)
+        ; a checked item's mark, in the column before its label
+        ubyte mark = SPACE
+        if (item.flags & MENU_CHECKED) != 0 {
+            if marks != NULL
+                mark = marks.checked
+            else
+                mark = screen_char('*')
+        }
+        put_rev(col + 1, row, mark, color, selected)
         ubyte end = draw_label(col + 2, row, item.label, color, hot_color, selected)
         fill(end, row, col + width - 1 - end, SPACE, color, selected)
         ; its shortcut, at the right

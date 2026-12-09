@@ -1,7 +1,7 @@
 [package]
 name = "uilib"
-description = "Text user interface library: windows, with menus and input fields to come."
-license = ""
+description = "Text user interface library: windows, menus, input fields, and more to come."
+license = "MIT"
 prog8 = "14"             # the oldest version of the language this is written for
 
 [targets]

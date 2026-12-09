@@ -1,8 +1,13 @@
 [package]
 name = "uilib"
-description = "Text user interface library: windows, menus, input fields, and more to come."
+description = "Text user interface library: windows, menus, dialogs, input fields, lists, text views, a file picker and an editor."
 license = "MIT"
 prog8 = "14"             # the oldest version of the language this is written for
+# what a program's author reads to use uilib (p8lib docs uilib): the README
+# has every widget, the keys, the feature switches, extended memory and the
+# editor.  docs/*-REQUIREMENTS.md are notes for the compiler's library, and
+# src/store/README.md is about keeping the store's copy: not for users.
+docs = ["README.md"]
 
 [targets]
 c128 = ["src/c128", "src/cbm", "src/store/c128", "src/store"]

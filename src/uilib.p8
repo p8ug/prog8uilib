@@ -10,6 +10,7 @@
 %import uilib_features
 %import xmem
 %import xrects
+%import keyboard
 
 ; uilib: a small text user interface library.
 ;
@@ -212,6 +213,15 @@ uilib {
                 void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
             }
         }
+        if KEYBOARD
+            keyboard.on()
+    }
+
+    ; what a program calls before it ends (defer uilib.done() after init()):
+    ; gives the keyboard back to the KERNAL when the scanner read it
+    sub done() {
+        if KEYBOARD
+            keyboard.off()
     }
 
     ; puts a screen code and colour on the screen, if it is on the screen.
@@ -323,6 +333,8 @@ uilib {
     ; memory and uilib_features.USE_XMEM is on.  A constant, so code under
     ; "if uilib.XMEM" is left out of the other builds.
     const bool XMEM = xmem.AVAILABLE and uilib_features.USE_XMEM
+    ; the keyboard is read by the scanner (uilib_features.USE_KEYBOARD)
+    const bool KEYBOARD = keyboard.AVAILABLE and uilib_features.USE_KEYBOARD
 
     ; ---- saving and restoring the screen under menus and dialogs ----
     ; A stack: restore_rect() puts back the rectangle of the last

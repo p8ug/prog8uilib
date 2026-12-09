@@ -1,5 +1,10 @@
 # What uilib needs from a keyboard matrix scanner
 
+> The compiler's library now has the scanner for the C64 (`%import
+> keyboard`, its `lib/docs/keyboard.md`), and uilib uses it there
+> (`USE_KEYBOARD` in `uilib_features`; see the README, "The keyboard
+> scanner").  This note stays as the list for the other machines.
+
 uilib is the text UI library (menus, dialogs, input fields, text views,
 and later an editor).  It reads keys through the KERNAL (`GETIN`) and
 the modifier flags (SHFLAG, or the machine's own), and that is no longer

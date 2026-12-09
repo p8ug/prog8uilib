@@ -68,7 +68,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   module may not be in both a target's directory and `src/cbm/`:
   `p8lib` refuses it.
 - Optional features and buffer sizes are constants in
-  `src/uilib_features.p8` (`USE_XMEM`, which defaults to `xmem.OVERLAYS`:
+  `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
+  `USE_XMEM`, which defaults to `xmem.OVERLAYS`:
   on when the program has overlays in the REU; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes, with
   smaller defaults on the VIC-20).  A copy of the module (such as
@@ -212,7 +213,11 @@ modifiers it saw (`make emu-c64 DEMO=keys`); in VICE with `-keymap 1`
 (the Makefile's `VICE_KEYMAP`, on every VICE launch), C= is
 the host's left Control and CTRL is Tab.
 `-keybuf` puts characters in the keyboard buffer: it cannot hold C= or
-CTRL, so C= and a hotkey cannot be tried that way.  Open the menus with
+CTRL, so C= and a hotkey cannot be tried that way.  The C64 builds read
+the keyboard with the compiler's scanner (`uilib.KEYBOARD`), which VICE
+cannot press keys for; `uilib.getkey()` still takes what `-keybuf` puts
+in the KERNAL's buffer, without modifiers, so the same `-keybuf` tests
+work.  Shift and the scanner's modifiers are tried by hand (`keys`).  Open the menus with
 F1 (`\x85`) instead, and check the modifier logic with a test program
 that sets `uilib.key_mods` itself and calls `command_letter`,
 `key_command` and `menubar_find`.

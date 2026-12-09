@@ -11,6 +11,7 @@
 main {
     sub start() {
         uilib.init()
+        defer uilib.done()
         txt.lowercase()
         txt.cls()
         txt.print("keys: stop twice ends\n")
@@ -26,6 +27,8 @@ main {
             }
             if uilib.key_mods & uilib.MOD_SHIFT != 0
                 txt.print("shift ")
+            if uilib.key_mods & uilib.MOD_RSHIFT != 0
+                txt.print("rshift ")
             if uilib.key_mods & uilib.MOD_CBM != 0
                 txt.print(uilib.MOD_CBM_LABEL)
             if uilib.key_mods & uilib.MOD_CTRL != 0

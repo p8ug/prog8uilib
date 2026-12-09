@@ -42,11 +42,54 @@ uilib {
     ; platform's key_modifiers()), and gives a letter typed with C= or
     ; CTRL as the letter.
     sub getkey() -> ubyte {
+        if KEYBOARD
+            return scanned_key()
         ubyte key = txt.waitkey()
         key_mods = key_modifiers()
         if key == $1b
             key = KEY_ESCAPE
         return command_letter(key)
+    }
+
+    ; the next key from the keyboard scanner (KEYBOARD), with key_mods the
+    ; modifiers held when it went down.  On the two cursor keys right
+    ; shift gives the other direction and left shift is MOD_SHIFT (it
+    ; selects); on the other keys either shift is MOD_SHIFT, and right
+    ; shift is MOD_RSHIFT too.  A letter with C= or CTRL is the letter.
+    ; (The scanner leaves the KERNAL's buffer empty; a key put there by a
+    ; program or an emulator is read too.)
+    sub scanned_key() -> ubyte {
+        repeat {
+            ubyte typed, key, mods = keyboard.get()
+            if key == 0 {
+                ; a key put in the KERNAL's buffer (by a program, or by
+                ; VICE's -keybuf) still counts, without modifiers
+                typed = cbm.GETIN2()
+                if typed != 0 {
+                    key_mods = 0
+                    return typed
+                }
+                continue
+            }
+            key_mods = mods & (MOD_SHIFT | MOD_CBM | MOD_CTRL | MOD_RSHIFT)
+            if key == KEY_RIGHT or key == KEY_DOWN {
+                key_mods &= ~MOD_RSHIFT
+                if mods & keyboard.SHIFT_RIGHT != 0
+                    return key | $80            ; left, up
+                return key
+            }
+            if mods & keyboard.SHIFT_RIGHT != 0
+                key_mods |= MOD_SHIFT
+            if mods & MOD_COMMAND != 0 {
+                ; CTRL-I and CTRL-X stay Tab and back-Tab
+                if typed == KEY_TAB or typed == KEY_BACKTAB
+                    return typed
+                if key >= 'a' and key <= 'z'
+                    return key
+            }
+            if typed != 0
+                return typed
+        }
     }
 
     ; the C= graphics code of each letter, 'a' to 'z': the same in the

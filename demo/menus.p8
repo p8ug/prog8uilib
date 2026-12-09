@@ -133,6 +133,7 @@ main {
 
     sub start() {
         uilib.init()
+        defer uilib.done()
         void uilib.textbuf_open(&&log, "demo_log", XLOG_SIZE)
         void uilib.textbuf_open(&&file_text, "demo_file", XFILE_SIZE)
         ; an extended memory build (uilib_features.USE_XMEM) stops here

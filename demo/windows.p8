@@ -6,6 +6,7 @@
 main {
     sub start() {
         uilib.init()
+        defer uilib.done()
         ; an extended memory build (uilib_features.USE_XMEM) stops here
         ; without an REU, or with one that is too small, saying what it needs
         if uilib.XMEM and not xmem.require() {
@@ -101,12 +102,12 @@ main {
         uilib.window(help)
         uilib.window(center)
         uilib.window(status)
-        void txt.waitkey()
+        void uilib.getkey()
 
         txt.cls()
         uilib.window(shadow1)
         uilib.window(shadow2)
-        void txt.waitkey()
+        void uilib.getkey()
 
         txt.cls()
         shadow1.title.text = "shadow3"
@@ -115,7 +116,7 @@ main {
         shadow2.title.text = "shadow4"
         shadow2.shadow = drop4
         uilib.window(shadow2)
-        void txt.waitkey()
+        void uilib.getkey()
 
         txt.cls()
         shadow1.title.text = "shadow5"
@@ -124,6 +125,6 @@ main {
         shadow2.title.text = "Shadow6"
         shadow2.shadow = uilib.NULL
         uilib.window(shadow2)
-        void txt.waitkey()
+        void uilib.getkey()
     }
 }

@@ -8,6 +8,7 @@
 ; program.  A program's copy must have every one of them: copy this file
 ; and change what it wants.
 %import xmem
+%import keyboard
 
 uilib_features {
     %option ignore_unused
@@ -28,6 +29,17 @@ uilib_features {
     ; bytes of extended memory for the screen under menus and dialogs:
     ; two for each character cell, and 12 more for each window
     const long XMEM_SAVE_SIZE = 16384
+
+    ; ---- the keyboard ----
+
+    ; read the keyboard with the compiler's scanner (keyboard) instead of
+    ; the KERNAL, where the machine has one (keyboard.AVAILABLE: the C64
+    ; for now): then the two shift keys are apart, so on the two cursor
+    ; keys right shift gives the other direction and left shift selects,
+    ; the modifiers are those held when the key went down, and CTRL-S
+    ; comes through.  About 1 KB.  uilib.init() turns it on and
+    ; uilib.done() off: a program calls done() before it ends.
+    const bool USE_KEYBOARD = keyboard.AVAILABLE
 
     ; ---- parts that can be left out ----
     ; (the defaults leave out what the VIC-20, with 24 KB, can least spare)

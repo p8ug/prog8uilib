@@ -102,8 +102,35 @@ for every Commodore machine) C= is the host's left Control key and CTRL
 is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
-itself for that); both are `MOD_SHIFT`, and `MOD_RSHIFT` (8) is kept for
-a keyboard scanner.  The F256's modifiers are not read yet.
+itself for that), so with it both are `MOD_SHIFT`.  The F256's modifiers
+are not read yet.
+
+### The keyboard scanner (C64)
+
+On the C64 uilib reads the keyboard with the compiler's scanner
+(`%import keyboard`, `USE_KEYBOARD` in `uilib_features`, on where
+`keyboard.AVAILABLE`: the C64 for now; about 1.5 KB), not the KERNAL:
+
+- the modifiers are those held when the key went down, not when it was
+  read;
+- the two shift keys are apart: on the two cursor keys right shift gives
+  the other direction (left, up) and left shift is `MOD_SHIFT`, which
+  selects in an input field, as in C64 OS; on the other keys either shift
+  is `MOD_SHIFT`, and right shift adds `MOD_RSHIFT` (8);
+- every CTRL letter comes through, CTRL-S too, and a letter with C= or
+  CTRL is the letter without a table.
+
+`uilib.init()` turns it on, and the program turns it off before it ends
+with `uilib.done()` (which does nothing without the scanner):
+
+    uilib.init()
+    defer uilib.done()
+
+While it is on the KERNAL's keyboard gets no keys, so read keys with
+`uilib.getkey()`, not `txt.waitkey()`.  A key put in the KERNAL's buffer
+(by the program, or VICE's `-keybuf`) is still read, without modifiers.
+`USE_KEYBOARD = false` in a program's own `uilib_features.p8` keeps the
+KERNAL's keyboard.
 
 ## Input fields, lists and files
 
@@ -131,13 +158,14 @@ program may change; the PET, without a C= key, has none unless the program
 gives it some.  The edit keys were checked by hand in the menu demo's name
 field.
 
-Shift with left and right selects, where the cursor keys are four keys:
-the X16, the C128's top row arrows, the Plus/4 and the MEGA65 (the
-platform's `SHIFT_SELECTS`).  A character or DEL replaces the selection,
-and left or right without shift ends it at its start or end, as on the
-Mac.  The C64's, VIC-20's and PET's two cursor keys use shift for left and
-up, so there shift does not select (C=-A does): that waits for a keyboard
-scanner that tells left shift from right (`docs/KEYBOARD-REQUIREMENTS.md`).
+Shift with left and right selects where the cursor keys are four keys:
+the X16, the C128's top row arrows, the Plus/4 and the MEGA65; and on the
+C64 with the keyboard scanner, left shift (right shift turns the cursor
+key around).  That is the platform's `SHIFT_SELECTS`.  A character or DEL
+replaces the selection, and left or right without shift ends it at its
+start or end, as on the Mac.  The VIC-20's and PET's two cursor keys use
+shift for left and up, so there shift does not select (C=-A does) until
+the scanner comes to them.
 On the C128, shift with the two CRSR keys at the bottom selects the other
 way.  The Plus/4 gives shift with a cursor key as `<`, `]`, `$cc` and
 `$ce`, so in a field those select or move instead of typing `<` and `]`.
@@ -210,6 +238,7 @@ left out of the program, code and buffer.
 |---|---|---|
 | `USE_XMEM` | `xmem.OVERLAYS` | the save stack and text buffers in the REU (below) |
 | `XMEM_SAVE_SIZE` | 16384 | REU bytes for the save stack |
+| `USE_KEYBOARD` | `keyboard.AVAILABLE` (the C64) | the keyboard scanner (about 1.5 KB) |
 | `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
 | `USE_CLIPBOARD` | on | the edit keys and the clipboard (about 400 bytes) |
 | `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |

@@ -24,10 +24,11 @@ uilib {
     ; the name of the C= key in a menu's shortcut ("c=x")
     str MOD_CBM_LABEL = "c="
 
-    ; shift with a cursor key does not select here: shift turns the two
-    ; cursor keys around (left shift and right shift apart would need a
-    ; keyboard scanner)
-    const bool SHIFT_SELECTS = false
+    ; shift with a cursor key selects with the keyboard scanner (KEYBOARD),
+    ; which has the two shift keys apart: left shift selects and right
+    ; shift gives the other direction, as in C64 OS.  Without it, shift
+    ; turns the two cursor keys around and does not select.
+    const bool SHIFT_SELECTS = KEYBOARD
     sub shift_cursor(ubyte key) -> ubyte {
         return key
     }

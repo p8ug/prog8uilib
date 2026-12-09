@@ -185,13 +185,29 @@ no main memory there, give it a size that follows the build:
 
     uilib.TextBuffer log = [memory("log", if uilib.XMEM 1 else 1024, 1), 1024, 0, 0]
 
-## Extended memory
+## Features and sizes
 
-uilib's optional features are constants in `src/uilib_features.p8`.  A
-program that wants other values puts its own `uilib_features.p8`, with the
-same block and every constant, in a directory that comes before uilib's in
-`-srcdirs`: the compiler takes a module from the first directory that has
-it.  A feature that is off is left out of the program.
+uilib's optional features and the sizes of its buffers are constants in
+`src/uilib_features.p8`.  A program that wants other values puts its own
+`uilib_features.p8`, with the same block and every constant, in a
+directory that comes before uilib's in `-srcdirs`: the compiler takes a
+module from the first directory that has it.  A feature that is off is
+left out of the program, code and buffer.
+
+| Constant | Default | What it is |
+|---|---|---|
+| `USE_XMEM` | `xmem.OVERLAYS` | the save stack and text buffers in the REU (below) |
+| `XMEM_SAVE_SIZE` | 16384 | REU bytes for the save stack |
+| `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
+| `USE_CLIPBOARD` | on | the edit keys and the clipboard (about 400 bytes) |
+| `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |
+| `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names |
+| `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
+
+The defaults depend on the machine (`sys.target`) where the VIC-20's 24 KB
+need it; a program's own copy gives plain values.
+
+## Extended memory
 
 `USE_XMEM` keeps the screen under menus, dialogs, lists and text views
 in extended memory, through the compiler's `xmem` and `xrects` modules:

@@ -67,9 +67,13 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `p8lib.toml` puts behind each Commodore target's own directory.  A
   module may not be in both a target's directory and `src/cbm/`:
   `p8lib` refuses it.
-- Optional features are constants in `src/uilib_features.p8`
-  (`USE_XMEM`, which defaults to `xmem.OVERLAYS`: on when the program
-  has overlays in the REU); code for one is written `if xmem.AVAILABLE and
+- Optional features and buffer sizes are constants in
+  `src/uilib_features.p8` (`USE_XMEM`, which defaults to `xmem.OVERLAYS`:
+  on when the program has overlays in the REU; `USE_SHORTCUTS`,
+  `USE_CLIPBOARD`, the clipboard's and the file picker's sizes, with
+  smaller defaults on the VIC-20).  A copy of the module (such as
+  `demo/xmem/uilib_features.p8`) must have every constant: add a new one
+  to both.  Code for one is written `if xmem.AVAILABLE and
   uilib_features.USE_XMEM { ... }` so that it folds away.  Names used in
   such code must exist on every target even where it folds away: that is
   why every platform gives `SCREEN_RAM` and `COLOR_RAM`.

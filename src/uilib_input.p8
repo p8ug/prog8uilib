@@ -11,7 +11,8 @@
 ; and empties the field), C=-V inserts the clipboard at the cursor, as much
 ; of it as fits, and C=-Z puts the text back as it was when the field was
 ; started; C=-Z again brings the changes back.  There is no selection yet:
-; cut and copy take the whole text.
+; cut and copy take the whole text.  uilib_features.USE_CLIPBOARD off leaves
+; them out.
 ;
 ; A dialog edits a field one key at a time: input_start() when the field
 ; gets the focus, then input_key() and input_draw() for each key.  Only one
@@ -40,8 +41,9 @@ uilib {
 
     ; ---- the clipboard, and the edit keys ----
 
-    ; the clipboard: a text, shared by every field (and later the editor)
-    const ubyte CLIPBOARD_SIZE = 128        ; with the text's 0
+    ; the clipboard: a text, shared by every field (and later the editor);
+    ; uilib_features.USE_CLIPBOARD and CLIPBOARD_SIZE
+    const ubyte CLIPBOARD_SIZE = if uilib_features.USE_CLIPBOARD uilib_features.CLIPBOARD_SIZE else 1
     ^^ubyte clipboard = memory("uilib_clipboard", CLIPBOARD_SIZE, 1)
 
     const ubyte EDIT_UNDO = 1
@@ -177,10 +179,12 @@ uilib {
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
         ubyte i
-        ubyte command = key_command(&&edit_keys[0], len(edit_keys), key)
-        if command != 0 {
-            input_command(f, command)
-            return true
+        if uilib_features.USE_CLIPBOARD {
+            ubyte command = key_command(&&edit_keys[0], len(edit_keys), key)
+            if command != 0 {
+                input_command(f, command)
+                return true
+            }
         }
         when key {
             KEY_LEFT -> {

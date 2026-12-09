@@ -88,7 +88,7 @@ main {
     ; the log of what the demo did, and a text view to show it or a file in
     ; (less on the VIC-20, whose 24 KB the demo nearly fills)
     const uword LOG_SIZE = if sys.target == 20 512 else 1024
-    const uword FILE_SIZE = if sys.target == 20 512 else 2048
+    const uword FILE_SIZE = if sys.target == 20 1024 else 2048
     ; in an extended memory build they are in the REU (textbuf_open()), and
     ; larger, and take a byte each of main memory
     const uword XLOG_SIZE = 8192

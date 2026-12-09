@@ -10,8 +10,9 @@
 uilib {
 %option merge
 
-    const uword FILES_BUFFER_SIZE = 2048
-    const ubyte FILES_MAX = 128
+    ; (uilib_features: smaller on the VIC-20)
+    const uword FILES_BUFFER_SIZE = uilib_features.FILES_BUFFER_SIZE
+    const ubyte FILES_MAX = uilib_features.FILES_MAX
 
     ^^ubyte files_names = memory("uilib_files", FILES_BUFFER_SIZE, 1)
     uword[FILES_MAX] @nosplit files_index

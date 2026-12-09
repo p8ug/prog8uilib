@@ -16,7 +16,8 @@
 ; items' hotkeys work with or without modifiers, and a menu bar
 ; hotkey with C= moves to that menu.
 ;
-; menu_set_shortcuts() gives the menus the program's key commands: an
+; menu_set_shortcuts() gives the menus the program's key commands (unless
+; uilib_features.USE_SHORTCUTS is off, as on the VIC-20): an
 ; item whose command has a key command shows its key at the right, e.g.
 ; "Open...  c=o" ("alt-o" on the X16, "mega-o" on the MEGA65, "^s" for
 ; CTRL-S).  The key command itself is the program's to handle
@@ -153,7 +154,8 @@ uilib {
         repeat m.count {
             if item.label != NULL {
                 width = max(width, label_length(item.label))
-                keys = max(keys, shortcut_text(item.command))
+                if uilib_features.USE_SHORTCUTS
+                    keys = max(keys, shortcut_text(item.command))
             }
             item++
         }
@@ -265,9 +267,11 @@ uilib {
         ubyte end = draw_label(col + 2, row, item.label, color, hot_color, selected)
         fill(end, row, col + width - 1 - end, SPACE, color, selected)
         ; its shortcut, at the right
-        ubyte keys = shortcut_text(item.command)
-        if keys != 0
-            draw_text(col + width - 2 - keys, row, shortcut, keys, color, selected)
+        if uilib_features.USE_SHORTCUTS {
+            ubyte keys = shortcut_text(item.command)
+            if keys != 0
+                draw_text(col + width - 2 - keys, row, shortcut, keys, color, selected)
+        }
     }
 
     ; draws a menu at col, row and handles its keys until it closes.

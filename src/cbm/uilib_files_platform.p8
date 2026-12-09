@@ -10,6 +10,10 @@ uilib {
     alias list_files = diskio.list_filenames
 
     const ubyte READ_FILE_CHANNEL = 12
+    const ubyte WRITE_FILE_CHANNEL = 13
+
+    ; is there a file of this name on the disk?
+    alias file_exists = diskio.exists
 
     ; reads a file into buffer, at most size-1 bytes, with a 0 after them.
     ; Returns the number of bytes read; 0 if the file could not be read.
@@ -60,6 +64,42 @@ uilib {
         }
         read_file_close()
         return ok
+    }
+
+    str file_command = "?" * 24
+
+    ; writes a text buffer (in main or in extended memory) to a sequential
+    ; file of that name, which it replaces.  False if it could not be
+    ; written (no drive, a full or protected disk ...).
+    sub write_file_text(str name, ^^TextBuffer tb) -> bool {
+        ; scratch the old one: "s0:name" on the command channel
+        void strings.copy("s0:", file_command)
+        void strings.append(file_command, name)
+        cbm.SETNAM(strings.length(file_command), file_command)
+        cbm.SETLFS(15, diskio.drivenumber, 15)
+        void cbm.OPEN()
+        cbm.CLOSE(15)
+
+        void strings.copy(name, file_command)
+        void strings.append(file_command, ",s,w")
+        cbm.SETNAM(strings.length(file_command), file_command)
+        cbm.SETLFS(WRITE_FILE_CHANNEL, diskio.drivenumber, 2)
+        void cbm.OPEN()
+        void cbm.CHKOUT(WRITE_FILE_CHANNEL)
+        bool ok = cbm.READST() == 0
+        if ok {
+            text_use(tb)
+            uword pos = 0
+            while pos < tb.length {
+                cbm.CHROUT(text_byte(pos))
+                pos++
+            }
+            ok = cbm.READST() == 0
+        }
+        cbm.CLRCHN()
+        cbm.CLOSE(WRITE_FILE_CHANNEL)
+        ; the drive says whether it went well: "00, ok"
+        return ok and diskio.status_code() == 0
     }
 
     sub read_file_open(str name) {

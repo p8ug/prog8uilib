@@ -17,6 +17,14 @@ uilib {
         return 0
     }
 
+    ; no files yet: none is there, and none can be written
+    sub file_exists(str name) -> bool {
+        return false
+    }
+    sub write_file_text(str name, ^^TextBuffer tb) -> bool {
+        return false
+    }
+
     ; reads a file into a text buffer: not yet, the buffer stays empty
     sub read_file_text(str name, ^^TextBuffer tb) -> bool {
         textbuf_clear(tb)

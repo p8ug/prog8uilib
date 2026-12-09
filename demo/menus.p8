@@ -31,9 +31,13 @@ main {
     const ubyte CMD_T_CX16 = 22
     const ubyte CMD_T_MEGA65 = 23
 
+    ; Save log as and its prompts, but not on the VIC-20 and the PET, whose
+    ; demos have no room for them
+    const bool SAVE_LOG = sys.target != 20 and sys.target != 32
+
     uilib.MenuItem[5] file_items = [
         ["&Open...", CMD_OPEN, 0],
-        ["&Save", CMD_SAVE, uilib.MENU_DISABLED],
+        ["&Save log as...", CMD_SAVE, if SAVE_LOG 0 else uilib.MENU_DISABLED],
         [uilib.NULL, 0, 0],
         ["&About", CMD_ABOUT, 0],
         ["E&xit", CMD_QUIT, 0]
@@ -87,7 +91,7 @@ main {
 
     ; the log of what the demo did, and a text view to show it or a file in
     ; (less on the VIC-20, whose 24 KB the demo nearly fills)
-    const uword LOG_SIZE = if sys.target == 20 512 else 1024
+    const uword LOG_SIZE = if sys.target == 20 512 else if sys.target == 32 768 else 1024
     const uword FILE_SIZE = if sys.target == 20 1024 else 2048
     ; in an extended memory build they are in the REU (textbuf_open()), and
     ; larger, and take a byte each of main memory
@@ -106,6 +110,10 @@ main {
 
     ; the program's name, and the field to edit it in
     str name = "?" * 24
+    ; the log's file name, for Save log as, and whether make changed the
+    ; log since it was saved
+    str log_name = "?" * 16
+    bool log_changed = false
     uilib.InputField name_field = [&&name, len(name) + 1, 0, 0, 16, 0]
     uilib.Window name_window = [uilib.NULL, uilib.NULL, 0, 0, uilib.NULL, 0, 0, 20, 3]
     uilib.Title name_title = ["Name", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, 0]
@@ -147,6 +155,7 @@ main {
         txt.lowercase()
         txt.cls()
         void strings.copy("hello", name)
+        void strings.copy("log", log_name)
         uilib.textbuf_clear(&&log)
         draw_desktop()
         uilib.menubar_draw(&&bar)
@@ -183,8 +192,9 @@ main {
                 CMD_SETTINGS -> edit_settings()
                 CMD_TARGET -> choose_target()
                 CMD_NAME -> edit_name()
+                CMD_SAVE -> void save_log()
                 CMD_QUIT -> {
-                    if uilib.msg_box("Exit", "Leave the make tool?", "&Yes|&No", &&style) == 0 {
+                    if may_leave() {
                         txt.cls()
                         return
                     }
@@ -212,6 +222,41 @@ main {
 
     ; "make ... name for target" on the message line, and what make would
     ; say in the log
+    ; File, Save log as: the log to a file of the name chosen
+    sub save_log() -> bool {
+        if SAVE_LOG {
+            if not uilib.file_save("Save log as", log_name, len(log_name) + 1, uilib.NULL, &&style) {
+                status("not saved")
+                return false
+            }
+            status("saving the log...")
+            if not uilib.write_file_text(log_name, &&log) {
+                void uilib.msg_box("Save", "the log could\nnot be saved", "&Ok", &&style)
+                status("not saved")
+                return false
+            }
+            log_changed = false
+            void strings.copy("saved ", message)
+            void strings.append(message, log_name)
+            status(message)
+            return true
+        }
+        return false
+    }
+
+    ; leaving: a changed log may be saved first ("save the changes?"), else
+    ; "leave the make tool?"
+    sub may_leave() -> bool {
+        if SAVE_LOG and log_changed {
+            when uilib.ask_save_changes("the log", &&style) {
+                uilib.ANSWER_SAVE -> return save_log()
+                uilib.ANSWER_DISCARD -> return true
+            }
+            return false
+        }
+        return uilib.msg_box("Exit", "Leave the make tool?", "&Yes|&No", &&style) == 0
+    }
+
     sub make(str what) {
         void strings.copy(what, message)
         void strings.append(message, name)
@@ -223,6 +268,7 @@ main {
             void strings.append(message, " disk")
         status(message)
         if what[0] == 'm' {
+            log_changed = true
             uilib.textbuf_add(&&log, "p8c -target ")
             uilib.textbuf_add(&&log, target_names[target])
             uilib.textbuf_add(&&log, " ")

@@ -69,6 +69,13 @@ uilib {
 
     ; runs a dialog.  Returns the value of the button that was pressed, or
     ; 0 when it was cancelled.
+    ; an input field of the dialog that a list's chosen string is copied
+    ; into while the dialog runs (NULL: none), as the file name in
+    ; file_save().  Set before dialog_run(), and back to NULL after it.
+    ^^Control dialog_follow = NULL
+    ubyte dialog_follow_index       ; its number in the dialog
+    bool dialog_followed = false
+
     sub dialog_run(^^Dialog d, ^^Style style) -> ubyte {
         ubyte result = 0
         ubyte i
@@ -138,6 +145,10 @@ uilib {
             if press != 255 {
                 result = d.controls[press].value
                 break
+            }
+            if dialog_followed {
+                dialog_followed = false
+                control_draw(d, style, dialog_follow_index, false)
             }
             if next != 255 and next != focus {
                 control_draw(d, style, focus, false)
@@ -301,7 +312,14 @@ uilib {
             ControlKind::list -> {
                 control_list(d, c)
                 bool handled
+                ubyte old = c.value
                 c.value, handled = list_key(&&dialog_list, c.value, key)
+                if c.value != old and dialog_follow != NULL and c.size != 0 {
+                    ; the input field dialog_follow gets the chosen string
+                    ^^uword items = c.data as ^^uword
+                    void strings.ncopy(items[c.value], dialog_follow.data, dialog_follow.size - 1)
+                    dialog_followed = true
+                }
                 return handled
             }
         }
@@ -463,6 +481,44 @@ uilib {
     ; lines, separated by '\n'; buttons: at most MSG_BUTTONS labels,
     ; separated by '|', e.g. "&Yes|&No".  Returns the number of the button
     ; that was pressed (0 for the first), or 255 for STOP/ESC.
+    ; ---- prompts ----
+
+    str prompt_text = "?" * 48
+
+    ; "replace name?": true for Yes
+    sub ask_replace(str name, ^^Style style) -> bool {
+        void strings.copy("Replace\n", prompt_text)
+        void strings.append(prompt_text, name)
+        void strings.append(prompt_text, "?")
+        return msg_box("Replace", prompt_text, "&Yes|&No", style) == 0
+    }
+
+    const ubyte ANSWER_SAVE = 0
+    const ubyte ANSWER_DISCARD = 1
+    const ubyte ANSWER_CANCEL = 2
+
+    ; "save the changes to name?" before they would be lost (name NULL for
+    ; none): ANSWER_SAVE, ANSWER_DISCARD or ANSWER_CANCEL (also STOP).  A
+    ; screen narrower than 35 columns has Yes and No, and STOP to cancel.
+    sub ask_save_changes(str name, ^^Style style) -> ubyte {
+        void strings.copy("Save the changes", prompt_text)
+        if name != NULL {
+            void strings.append(prompt_text, "\nto ")
+            void strings.append(prompt_text, name)
+        }
+        void strings.append(prompt_text, "?")
+        ubyte answer
+        if screen_width >= 35
+            answer = msg_box("Save", prompt_text, "&Save|&Discard|&Cancel", style)
+        else {
+            void strings.append(prompt_text, "\n(stop: cancel)")
+            answer = msg_box("Save", prompt_text, "&Yes|&No", style)
+        }
+        if answer > ANSWER_CANCEL
+            return ANSWER_CANCEL
+        return answer
+    }
+
     sub msg_box(str title, str text, str buttons, ^^Style style) -> ubyte {
         ^^Control c = &&msg_controls[0]
         ubyte count = 0

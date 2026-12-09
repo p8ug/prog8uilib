@@ -148,6 +148,36 @@ KERNAL's keyboard.
 A list's strings are a `uword` array with `@nosplit`.  The file picker is
 empty on the F256 for now: its diskio has no directory listing.
 
+### Saving
+
+    str name = "?" * 16                         ; with the name to start with
+    if uilib.file_save("Save as", name, len(name) + 1, uilib.NULL, &&style) {
+        if not uilib.write_file_text(name, &&text)
+            void uilib.msg_box("Save", "could not save", "&Ok", &&style)
+    }
+
+    when uilib.ask_save_changes("the log", &&style) {   ; before changes are lost
+        uilib.ANSWER_SAVE -> ...
+        uilib.ANSWER_DISCARD -> ...
+        uilib.ANSWER_CANCEL -> ...                      ; also STOP
+    }
+
+`file_save()` (from `uilib_files`) is "save as": a dialog with the file's
+name and the files on the disk that match a pattern (NULL for all);
+moving in the list puts a file's name in the field.  A name that is on the
+disk already is replaced only after `ask_replace()` ("Replace name?").  It
+returns true with the name to save to.  `write_file_text()` writes a text
+buffer (in main or extended memory) to a sequential file, replacing one of
+that name, and says whether the drive took it; `file_exists()` asks
+whether a file is there.  `ask_save_changes()` has Save, Discard and
+Cancel, or on a screen under 35 columns Yes and No, with STOP to cancel.
+A dialog's list can fill an input field the same way: set
+`uilib.dialog_follow` to the field (and `dialog_follow_index` to its
+number) before `dialog_run()`, and back to NULL after it.  The menu demo
+has File, Save log as, and asks to save a changed log when it ends (not on
+the VIC-20 and the PET, whose demos have no room for it).  The F256 cannot
+write files yet.
+
 Input fields have C64 OS's edit keys: C=-A selects the whole text, C=-C
 copies the selection (or the whole text) to the clipboard
 (`uilib.clipboard`, 128 bytes, shared by every field), C=-X cuts it, C=-V

@@ -1,0 +1,228 @@
+%import textio
+%import uilib
+%import uilib_menu
+
+; The OSCII font demo (the C64 only): uilib with the C64 OS character set
+; plus PETSCII (oscii.fnt, from p8vi), which has the ASCII characters
+; PETSCII lacks and C64 OS's glyphs for user interfaces (arrows, check
+; boxes, radio buttons, ...), but no lines for boxes.  The demo draws its
+; own box lines into the font's custom characters ($77-$7f, and reversed
+; at $f7-$ff) and uses them as a theme.
+;
+; The font goes into the RAM under the KERNAL at $f800 and the screen to
+; $c800, both in the VIC-II's bank 3, as in p8vi's src/c64/font.p8.  The
+; KERNAL draws on the screen HIBASE says, and textio (so uilib) through
+; txt.setchr._screenrows, which font.start() moves.
+;
+; F1 opens the menus (or C= and a menu's hotkey); STOP or File, Quit ends.
+main {
+    const ubyte CMD_ABOUT = 1
+    const ubyte CMD_QUIT = 2
+    const ubyte CMD_GLYPHS = 3
+    const ubyte CMD_ASCII = 4
+
+    ; the box lines in the font's custom characters: see font.BOX
+    uilib.Theme theme_oscii = [$77, $78, $79, $7a, $7b, $7b, $7c, $7c, $7f, $7f, $7d, $7e, $7f]
+
+    uilib.Shadow shadow = [uilib.GLYPH_BLOCK, uilib.COLOR_DARK_GRAY]
+    uilib.Style style = [&&theme_oscii, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, &&shadow]
+
+    uilib.MenuItem[3] file_items = [
+        ["&About", CMD_ABOUT, 0],
+        [uilib.NULL, 0, 0],
+        ["&Quit", CMD_QUIT, 0]
+    ]
+    uilib.MenuItem[2] show_items = [
+        ["&Glyphs", CMD_GLYPHS, 0],
+        ["&Ascii", CMD_ASCII, 0]
+    ]
+    uilib.Menu[2] menus = [
+        ["&File", &&file_items[0], len(file_items), 0],
+        ["&Show", &&show_items[0], len(show_items), 0]
+    ]
+    uilib.MenuBar bar = [&&menus[0], len(menus), 0, &&style]
+
+    sub start() {
+        uilib.init()
+        defer uilib.done()
+        if uilib.XMEM and not xmem.require() {
+            txt.print("press a key")
+            void uilib.getkey()
+            return
+        }
+        font.start()
+        defer font.stop()
+        uilib.SCREEN_RAM = font.SCREEN      ; (for the copies of an REU build)
+
+        txt.cls()
+        draw_desktop()
+        uilib.menubar_draw(&&bar)
+        show_glyphs()
+        repeat {
+            ubyte key = uilib.getkey()
+            ubyte command = 0
+            if key == uilib.KEY_ESCAPE
+                command = CMD_QUIT
+            else if key == uilib.KEY_F1
+                command = uilib.menubar_run(&&bar, 0)
+            else {
+                ubyte index = uilib.menubar_find(&&bar, key)
+                if index != 255
+                    command = uilib.menubar_run(&&bar, index)
+            }
+            when command {
+                CMD_ABOUT -> void uilib.msg_box("About", "uilib with the\noscii font:\nc64 os + petscii", "&Ok", &&style)
+                CMD_GLYPHS -> show_glyphs()
+                CMD_ASCII -> show_ascii()
+                CMD_QUIT -> {
+                    if uilib.msg_box("Quit", "Leave the demo?", "&Yes|&No", &&style) == 0 {
+                        txt.cls()
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    ; the desktop in C64 OS's diagonal stripes
+    sub draw_desktop() {
+        ubyte row
+        for row in 1 to uilib.screen_height - 1
+            uilib.fill(0, row, uilib.screen_width, $69, uilib.COLOR_BLUE, false)
+    }
+
+    ; draws a window, after saving the screen under it and its shadow
+    ; (uilib.restore_rect() puts it back)
+    sub open_window(^^uilib.Window w) {
+        void uilib.save_rect(w.start_col, w.start_row, w.width + 1, w.height + 1)
+        uilib.window(w)
+    }
+
+    uilib.Title glyphs_title = ["C64 OS glyphs", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, uilib.COLOR_WHITE]
+    uilib.Window glyphs_window = [&&theme_oscii, &&glyphs_title, 0, uilib.COLOR_LIGHT_GRAY, &&shadow, 1, 2, 37, 15]
+
+    ; C64 OS's glyphs ($61-$76, $ee, $ef) and their names
+    ubyte[] glyph_codes = [$61, $62, $63, $64, $65, $66, $67, $68, $69, $6a, $6b, $6c,
+                           $6d, $6e, $6f, $70, $71, $72, $73, $74, $75, $76, $ee, $ef]
+    str[] glyph_names = ["commodore", "up", "down", "left", "right", "clock",
+                         "cycle", "ellipsis", "stripes", "check off", "check on", "radio off",
+                         "radio on", "close", "title bar", "copyright", "checkmark", "h stripes",
+                         "track", "track nub", "tab corner", "v stripes", "memory", "shift"]
+
+    sub show_glyphs() {
+        open_window(&&glyphs_window)
+        ubyte i
+        for i in 0 to len(glyph_codes) - 1 {
+            ubyte col = glyphs_window.start_col + 2 + (i / 12) * 18
+            ubyte row = glyphs_window.start_row + 1 + i % 12
+            uilib.put(col, row, glyph_codes[i], uilib.COLOR_WHITE)
+            uilib.draw_text(col + 2, row, glyph_names[i], 14, uilib.COLOR_LIGHT_GRAY, false)
+        }
+        void uilib.getkey()
+        uilib.restore_rect()
+    }
+
+    uilib.Title ascii_title = ["Ascii", uilib.SPACE, uilib.Justify::center, uilib.Alignment::topline, uilib.COLOR_WHITE]
+    uilib.Window ascii_window = [&&theme_oscii, &&ascii_title, 0, uilib.COLOR_LIGHT_GRAY, &&shadow, 8, 6, 24, 7]
+
+    ; the ASCII characters PETSCII lacks, at the screen codes of the
+    ; characters they replace: \ ^ _ ` { | } ~
+    ubyte[] ascii_codes = [$1c, $1e, $1f, $40, $5b, $5c, $5d, $5e]
+
+    sub show_ascii() {
+        open_window(&&ascii_window)
+        ubyte col = ascii_window.start_col + 2
+        ubyte row = ascii_window.start_row + 1
+        uilib.draw_text(col, row, "petscii lacks:", 20, uilib.COLOR_LIGHT_GRAY, false)
+        ubyte i
+        for i in 0 to len(ascii_codes) - 1
+            uilib.put(col + i * 2, row + 2, ascii_codes[i], uilib.COLOR_WHITE)
+        uilib.draw_text(col, row + 4, "and box lines: own", 20, uilib.COLOR_LIGHT_GRAY, false)
+        void uilib.getkey()
+        uilib.restore_rect()
+    }
+}
+
+; The OSCII font in the RAM under the KERNAL, and the screen moved for it
+; (p8vi's src/c64/font.p8, with the font in the program instead of loaded)
+font {
+    const uword SCREEN = $c800
+    const uword CHARS = $f800
+    ; the VIC-II's memory pointers: the screen at $0800 and the characters
+    ; at $3800 in the bank
+    const ubyte VMCSB_FONT = $2e
+    ; how far the screen rows move
+    const ubyte MOVE = msb(SCREEN) - $04
+    ; the first custom character, and its reversed one
+    const ubyte CUSTOM = $77
+
+    ; the box lines, in the custom characters $77-$7f:
+    ; corners (upper left, upper right, lower left, lower right), the
+    ; horizontal line, the vertical line, the tees facing right and left,
+    ; and a cross
+    ubyte[9 * 8] BOX = [
+        $00, $00, $00, $1f, $1f, $18, $18, $18,
+        $00, $00, $00, $f8, $f8, $18, $18, $18,
+        $18, $18, $18, $1f, $1f, $00, $00, $00,
+        $18, $18, $18, $f8, $f8, $00, $00, $00,
+        $00, $00, $00, $ff, $ff, $00, $00, $00,
+        $18, $18, $18, $18, $18, $18, $18, $18,
+        $18, $18, $18, $1f, $1f, $18, $18, $18,
+        $18, $18, $18, $f8, $f8, $18, $18, $18,
+        $18, $18, $18, $ff, $ff, $18, $18, $18
+    ]
+
+    ubyte old_vmcsb
+
+    ; puts the font in place and shows it on the moved screen
+    sub start() {
+        ; (writes go to the RAM under the KERNAL ROM)
+        sys.memcopy(&data, CHARS, 2048)
+        uword custom = CHARS + (CUSTOM as uword) * 8
+        ubyte i
+        for i in 0 to len(BOX) - 1 {
+            @(custom + i) = BOX[i]
+            @(custom + $400 + i) = ~BOX[i]      ; $f7-$ff, reversed
+        }
+        old_vmcsb = c64.VMCSB
+        set_bank(%00)
+        c64.VMCSB = VMCSB_FONT
+        cbm.HIBASE = msb(SCREEN)
+        move_rows(MOVE)
+    }
+
+    ; back to the screen at $0400 and the C64's font
+    sub stop() {
+        set_bank(%11)
+        c64.VMCSB = old_vmcsb
+        cbm.HIBASE = $04
+        move_rows(256 - MOVE)       ; (back, modulo 256)
+    }
+
+    ; the VIC-II bank is CIA 2 port A bits 0 and 1, inverted: %11 is bank 0
+    sub set_bank(ubyte bits) {
+        c64.CIA2DDRA |= %00000011
+        c64.CIA2PRA = (c64.CIA2PRA & %11111100) | bits
+    }
+
+    ; adds delta to the high byte of each of the 25 screen row addresses
+    asmsub move_rows(ubyte delta @A) clobbers(A, X) {
+        %asm {{
+            sta  P8ZP_SCRATCH_B1
+            ldx  #2*24+1
+-           lda  txt.setchr._screenrows,x
+            clc
+            adc  P8ZP_SCRATCH_B1
+            sta  txt.setchr._screenrows,x
+            dex
+            dex
+            bpl  -
+            rts
+        }}
+    }
+
+    ; oscii.fnt without its load address: the C64 OS character set with
+    ; PETSCII's (no licence restrictions, its author's word, 2026-10-30)
+data:
+    %asmbinary "oscii.fnt", 2, 2048
+}

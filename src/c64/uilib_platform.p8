@@ -9,8 +9,9 @@ uilib {
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 2048
     ; the screen and its colours in main memory, for the copies of an
-    ; extended memory build (uilib_features.USE_XMEM)
-    const uword SCREEN_RAM = cbm.Screen
+    ; extended memory build (uilib_features.USE_XMEM).  A program that
+    ; moves the screen (as demo/oscii.p8 does, for a font) sets SCREEN_RAM.
+    uword SCREEN_RAM = cbm.Screen
     const uword COLOR_RAM = cbm.Colors
 
     ; the modifier keys held now, as MOD_ bits: the KERNAL's SHFLAG has

@@ -77,12 +77,15 @@ get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
 # The demos, and the library they use.
 DEMOS	:= windows menus keys
+# Demos for one machine only (the C64's OSCII font demo).
+EXTRA_DEMOS_c64 := oscii
+demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 DEMO	?= menus
 LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
-build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) | build
+build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/*.fnt) | build
 	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
@@ -95,10 +98,10 @@ ifeq ($$(strip $$($(1)_SRCDIRS)),)
 $$(error Failed to resolve $(1) source directories using $$(P8LIB))
 endif
 PROG_$(1) := build/$$(DEMO)-$(1).$(call get_ext,$(1))
-$$(foreach d,$$(DEMOS),$$(eval $$(call DEFINE_DEMO,$(1),$$(d))))
+$$(foreach d,$$(call demos_for,$(1)),$$(eval $$(call DEFINE_DEMO,$(1),$$(d))))
 
 check-$(1):
-	$$(foreach d,$$(DEMOS),$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) demo/$$(d).p8 &&) true
+	$$(foreach d,$$(call demos_for,$(1)),$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) demo/$$(d).p8 &&) true
 endef
 
 PROGS :=
@@ -111,15 +114,15 @@ XMEM_TARGETS := c64 c128
 XMEM_SRCDIR := $(CURDIR)/demo/xmem
 
 define DEFINE_XMEM_DEMO
-build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8) | build
+build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8) $$(wildcard demo/*.fnt) | build
 	$$(PCC) -srcdirs $$(XMEM_SRCDIR):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1)reu.prg
 endef
 
-$(foreach t,$(XMEM_TARGETS),$(foreach d,$(DEMOS),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
+$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
 
 check-xmem:
-	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(XMEM_SRCDIR):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
+	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(XMEM_SRCDIR):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
 
 .PHONY: all check check-xmem clean disk $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
@@ -133,9 +136,9 @@ build:
 clean:
 	$(RM) build$(SEP)*
 
-disk: $(foreach d,$(DEMOS),build/$(d)-c64.prg)
+disk: $(foreach d,$(call demos_for,c64),build/$(d)-c64.prg)
 	c1541 -format $(DISKNAME),52 $(DISKTYPE) $(DISK)
-	$(foreach d,$(DEMOS),c1541 -attach $(DISK) -write build/$(d)-c64.prg $(d) &&) true
+	$(foreach d,$(call demos_for,c64),c1541 -attach $(DISK) -write build/$(d)-c64.prg $(d) &&) true
 
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<

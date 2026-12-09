@@ -26,7 +26,9 @@
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;   SCREEN_RAM, COLOR_RAM             the screen and its colours in main
 ;                                     memory, for an extended memory build
-;                                     (0 where there is no xmem)
+;                                     (0 where there is no xmem; on the C64
+;                                     SCREEN_RAM is a variable, for a
+;                                     program that moves the screen)
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters;
 ;                                     sets key_mods, and gives a letter typed
 ;                                     with C= or CTRL as the letter (below)

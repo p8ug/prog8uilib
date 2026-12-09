@@ -281,6 +281,27 @@ is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
 it on for the demos' REU builds without overlays,
 `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
 
+## A font of its own: OSCII (C64)
+
+`demo/oscii.p8` (`make emu-c64 DEMO=oscii`, the C64 only) runs uilib with
+OSCII, p8vi's font (`demo/oscii.fnt`): the C64 OS character set with
+PETSCII's, which has the ASCII characters PETSCII lacks (`` \ ^ _ ` { | }
+~ ``) and C64 OS's glyphs for user interfaces (arrows, check boxes, radio
+buttons, the clock, the Commodore logo ...) at `$61`-`$76`, but no lines for
+boxes.  The demo draws its own box lines into the font's custom characters
+(`$77`-`$7f`, reversed at `$f7`-`$ff`) and makes a theme of them, with C64
+OS's diagonal stripes for the desktop.  File, About and Quit, and Show,
+Glyphs and Ascii, show what it has.
+
+The font goes into the RAM under the KERNAL at `$f800` and the screen to
+`$c800` (the VIC-II's bank 3), as in p8vi: the KERNAL follows `HIBASE`, and
+`txt` (so uilib) its row table `txt.setchr._screenrows`, which the demo
+moves.  `txt.setcc` takes the colour's row from its own table, so it is
+right on a moved screen (p8p8's library, since 2026-12-08); the screen's
+fill and scroll routines are not, and uilib does not use them.  On the C64
+`uilib.SCREEN_RAM` is a variable, which such a program sets, so that an
+REU build saves the moved screen.
+
 ## Layout
 
 - `src/uilib.p8`: the portable library, with `src/uilib_menu.p8` (menus),

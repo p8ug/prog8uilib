@@ -63,5 +63,9 @@ uilib {
         ; shift and C= must not switch the character set: C= is held for
         ; key commands (the KERNAL's MODE flag)
         @($0291) = $80
+        ; the scanner leaves SHFLAG to programs: no modifier held, for the
+        ; keys put in the KERNAL's buffer (see scanned_key)
+        if KEYBOARD
+            cbm.SHFLAG = 0
     }
 }

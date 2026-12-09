@@ -57,17 +57,20 @@ uilib {
     ; selects); on the other keys either shift is MOD_SHIFT, and right
     ; shift is MOD_RSHIFT too.  A letter with C= or CTRL is the letter.
     ; (The scanner leaves the KERNAL's buffer empty; a key put there by a
-    ; program or an emulator is read too.)
+    ; program or an emulator is read too, with the modifiers in the
+    ; KERNAL's SHFLAG ($028d), which only a program writes while the
+    ; scanner runs: a test can put a key there with C= "held".)
     sub scanned_key() -> ubyte {
         repeat {
             ubyte typed, key, mods = keyboard.get()
             if key == 0 {
                 ; a key put in the KERNAL's buffer (by a program, or by
-                ; VICE's -keybuf) still counts, without modifiers
+                ; VICE's -keybuf) still counts, with the modifiers in
+                ; SHFLAG (0 unless a program put some there)
                 typed = cbm.GETIN2()
                 if typed != 0 {
-                    key_mods = 0
-                    return typed
+                    key_mods = key_modifiers()
+                    return command_letter(typed)
                 }
                 continue
             }

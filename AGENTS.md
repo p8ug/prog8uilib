@@ -229,14 +229,14 @@ modifiers it saw (`make emu-c64 DEMO=keys`); in VICE with `-keymap 1`
 (the Makefile's `VICE_KEYMAP`, on every VICE launch), C= is
 the host's left Control and CTRL is Tab.
 `-keybuf` puts characters in the keyboard buffer: it cannot hold C= or
-CTRL, so C= and a hotkey cannot be tried that way.  The C64 builds read
+CTRL.  The C64 and VIC-20 builds read
 the keyboard with the compiler's scanner (`uilib.KEYBOARD`), which VICE
 cannot press keys for; `uilib.getkey()` still takes what `-keybuf` puts
-in the KERNAL's buffer, without modifiers, so the same `-keybuf` tests
-work.  Shift and the scanner's modifiers are tried by hand (`keys`).  Open the menus with
-F1 (`\x85`) instead, and check the modifier logic with a test program
-that sets `uilib.key_mods` itself and calls `command_letter`,
-`key_command` and `menubar_find`.
+in the KERNAL's buffer, with the modifiers in $028d (0: `uilib.init()`
+clears it), so the same `-keybuf` tests work.  For C=, CTRL and shift,
+write $028d with the key: the README's "Keys from a test" has the steps,
+and how VICE's remote monitor does them (`-remotemonitor`, then `nc`).
+Right shift (left, up) is tried by hand (`keys`).
 
 The REU builds: run `x64sc` (or `x128` with `-exitscreenshotvicii`)
 with `-reu -reusize 512` to use the REU, and without `-reu` for the

@@ -112,7 +112,8 @@ are not read yet.
 
 On the C64 uilib reads the keyboard with the compiler's scanner
 (`%import keyboard`, `USE_KEYBOARD` in `uilib_features`, on where
-`keyboard.AVAILABLE`: the C64 for now; about 1.5 KB), not the KERNAL:
+`keyboard.AVAILABLE`: the C64 and the VIC-20 for now; about 1.5 KB),
+not the KERNAL:
 
 - the modifiers are those held when the key went down, not when it was
   read;
@@ -131,9 +132,45 @@ with `uilib.done()` (which does nothing without the scanner):
 
 While it is on the KERNAL's keyboard gets no keys, so read keys with
 `uilib.getkey()`, not `txt.waitkey()`.  A key put in the KERNAL's buffer
-(by the program, or VICE's `-keybuf`) is still read, without modifiers.
+(by the program, or VICE's `-keybuf`) is still read, with the modifiers
+in the KERNAL's `SHFLAG` ($028d): `uilib.init()` sets it to 0, and the
+scanner leaves it alone (the KERNAL's own scan, which rewrites it, does
+not run).
 `USE_KEYBOARD = false` in a program's own `uilib_features.p8` keeps the
 KERNAL's keyboard.
+
+### Keys from a test (C64, VIC-20)
+
+So a test from outside the machine (a monitor, the C64 Ultimate's
+memory writes, a program in the same machine) can type any key, a
+modifier too: C=-Z, CTRL-S, shift with a cursor key.  For each key:
+
+1. write the modifiers to $028d: 1 shift, 2 C=, 4 CTRL, added up
+   (0 for none);
+2. put the key's code at $0277 and 1 at $c6 (the buffer's count);
+3. wait until $c6 is 0 again: the key was read, with $028d;
+4. write 0 to $028d (or the next key's modifiers).
+
+The key is the character the KERNAL would type: `z` ($5a) with C= is
+C=-Z, and the C= graphics character ($ad) works too; a letter with CTRL
+is its letter (`s`, $53) or its control code ($13).  F1 is $85, cursor
+right $1d, cursor down $11, Return $0d, STOP $03, DEL $14.  Right shift
+(`MOD_RSHIFT`) cannot be given this way: put cursor left ($9d) and up
+($91) themselves.
+
+It works while the scanner runs (`uilib.KEYBOARD`): with the KERNAL's
+keyboard, its scan sets $028d sixty times a second.  Keys can be put
+several at a time (up to 10, $c6 the count) when they share their
+modifiers.
+
+In VICE, its monitor does the writes: start it with
+`-remotemonitor -remotemonitoraddress ip4://127.0.0.1:6510`, and send
+(each connection stops the machine until `x`)
+
+    printf '> 028d 02\n> 0277 5a\n> c6 01\nx\n' | nc -w 2 127.0.0.1 6510
+
+and later `m 00c6 00c6` to see the count, and `screenshot "shot.png" 2`
+for the screen.  The `keys` demo shows each key with the modifiers seen.
 
 ## Input fields, lists and files
 

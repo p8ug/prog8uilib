@@ -80,11 +80,13 @@ DEMOS	:= windows menus keys edit
 # Demos for one machine only (the C64's OSCII font demo).
 EXTRA_DEMOS_c64 := oscii
 demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
-# The OSCII demo has an overlay (its font then goes to the VIC-II's bank
-# 2): only its REU build keeps it, the plain build is one program.
+# The OSCII and editor demos have an overlay (the OSCII font then goes to
+# the VIC-II's bank 2): only their REU builds keep it, the plain builds
+# are one program.
 PLAIN_ARGS_oscii := -nooverlays
+PLAIN_ARGS_edit := -nooverlays
 DEMO	?= menus
-LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8)
+LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8 src/store/*.p8 src/store/*/*.p8)
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
@@ -114,18 +116,24 @@ $(foreach t,$(TARGETS),$(eval $(call DEFINE_TARGET,$(t))))
 # build/<demo>-<t>reu.prg: demo/xmem comes first in -srcdirs, so that its
 # uilib_features.p8 (USE_XMEM) is used instead of the library's.
 XMEM_TARGETS := c64 c128
+# demo/xmem/<t>, where there is one, comes before demo/xmem: the C128's
+# keeps the gap buffer for the editor (its uilib_editstore.p8), and its REU
+# builds are made with -nooverlays (the overlay window at $b000 would leave
+# little room below it).
 XMEM_SRCDIR := $(CURDIR)/demo/xmem
+xmem_srcdirs = $(if $(wildcard demo/xmem/$(1)),$(CURDIR)/demo/xmem/$(1):)$(XMEM_SRCDIR)
+XMEM_ARGS_c128 := -nooverlays
 
 define DEFINE_XMEM_DEMO
-build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8) $$(wildcard demo/*.fnt) | build
-	$$(PCC) -srcdirs $$(XMEM_SRCDIR):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) -o $$@ $$<
+build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8 demo/xmem/$(1)/*.p8) $$(wildcard demo/*.fnt) | build
+	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) -o $$@ $$<
 PROGS += build/$(2)-$(1)reu.prg
 endef
 
 $(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
 
 check-xmem:
-	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(XMEM_SRCDIR):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
+	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(call xmem_srcdirs,$(t)):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
 
 .PHONY: all check check-xmem clean disk $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 

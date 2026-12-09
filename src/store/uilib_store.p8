@@ -40,6 +40,11 @@ uilib_store {
     ; line ending character used by the line routines
     ubyte eol = $0d
 
+    ; (uilib) false when init() found no memory for the text: the page
+    ; store without extended memory, or without room in it.  Then nothing
+    ; else may be called.
+    bool usable = true
+
     ; set by every change to the text, cleared by loaded() / clear().
     ; the editor clears it after saving.
     bool modified

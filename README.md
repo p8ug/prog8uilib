@@ -380,7 +380,8 @@ REU build saves the moved screen.
 
         sub start() {
             uilib.init()
-            uilib.edit_init(sys.progend(), uilib.ram_top())  ; the text's memory
+            if not uilib.edit_init(sys.progend(), uilib.ram_top())  ; the text's memory
+                return                                  ; (the page store: no REU)
             repeat {
                 ubyte key = uilib.edit_run(&&view, &&style)
                 ...                                     ; a key it did not take
@@ -388,29 +389,71 @@ REU build saves the moved screen.
         }
     }
 
-`uilib_edit` edits a text in a window.  The text is in p8vi's text store,
-its gap buffer (`src/store/`, the block `uilib_store`), in the main memory
-given to `edit_init()`: `sys.progend()` to the platform's `ram_top()` is
-all the memory after the program.  `edit_run()` takes the cursor keys,
+`uilib_edit` edits a text in a window.  The text is in p8vi's text store
+(`src/store/`, the block `uilib_store`), in the main memory given to
+`edit_init()`: `sys.progend()` to the platform's `ram_top()` is all the
+memory after the program.  `edit_run()` takes the cursor keys,
 Home (the start of the line), CLR (the start of the text), DEL, Return
 and characters, and returns any other key (STOP, a function key, Tab, a
 key with C= or CTRL) for the program to do: open, save, quit.  The next
 `edit_run()` draws the window again.  `edit_load(name)` reads a file into
 the text (`uilib.edit_cut` when it did not all fit), `edit_save(name)`
 writes it, `edit_new()` empties it, and `uilib_store.modified` says whether
-it was changed since.  A long line scrolls sideways.
+it was changed since.  A long line scrolls sideways.  `edit_undo()` undoes
+the last run of typing or of deleting, and redoes it when called again
+(C=-Z in the demo).
 
-The store's blocks are `uilib_store`, `uilib_pos` and `uilib_fastmem`.
+### The text in the REU: the page store
+
+The store is one of two, which `uilib_editstore.p8` chooses:
+
+- **The gap buffer** (the default, `src/store/uilib_editstore.p8`): the
+  text in one block of the main memory given to `edit_init()`.  Small
+  (about 3.5 KB of code) and on every machine.  It takes its undo log,
+  `uilib.edit_undo_size` bytes (1 KB), from the top of that memory when
+  there is four times as much; 0 turns undo off.
+- **The page store**: the text in 1 KB pages in a kept region of
+  extended memory (the REU on the C64 and the C128, through p8c's `xmem`
+  and `xpages`), up to 64 KB of it, with the undo log and the yank buffer
+  in pages too.  Of the memory given to `edit_init()` it uses up to four
+  pages as a cache (`uilib_pagemem.SLOTS`): the rest is free for the
+  program.  The region is shared with overlays, uilib's saved screens and
+  the program's own `xmem` regions.  Its name is
+  `uilib_pagemem.region_name` ("uilib_text"; a program sets its own
+  before `edit_init()`), and `uilib_pagemem.pages_wanted` its pages (80
+  at most, the default).  `edit_init()` is false when there is no REU or
+  no room in it: `xmem.require()` then says what is missing.  It costs
+  about 6.5 KB more code than the gap buffer, and 768 bytes of buffers.
+
+A program chooses the page store with a `uilib_editstore.p8` of its own,
+before uilib's in `-srcdirs`, that says `%import uilib_pagestore`, as the
+demos' REU builds do (`demo/xmem/uilib_editstore.p8`).  It is a file, not
+a switch in `uilib_features`, because only one store can be imported:
+both are the block `uilib_store`.  `uilib_store.PAGED` says which it is.
+
+The store's blocks are `uilib_store`, `uilib_pos`, `uilib_fastmem` and,
+for the page store, `uilib_pagemem`.
 `src/store/` is a copy of p8vi's files, renamed for uilib (see its
 README): it may become a library of its own, which uilib and p8vi would
 both use.
 
 `demo/edit.p8` (`make emu-c64 DEMO=edit`) is an editor: F1 or C=-O opens
-a file, F3 or C=-S saves it, F5 Save as, F7 a new text, STOP or C=-Q
-quits, and it asks before a changed text is lost.  Checked in VICE on the
-C64: typing, moving, saving, opening and scrolling both ways.  It has
-about 20 KB for the text on the C64, but only about 3 KB on the PET and
-1.8 KB on the VIC-20.
+a file, F3 or C=-S saves it, F5 Save as, F7 a new text, C=-Z undoes (not
+on the VIC-20, which has no room for it), STOP or C=-Q quits, and it asks
+before a changed text is lost.  Checked in VICE on the C64: typing,
+moving, saving, opening and scrolling both ways, and undo.  It has about
+20 KB for the text on the C64, but only about 3 KB on the PET and 1.8 KB
+on the VIC-20 (too little there for the undo log).
+
+Its C64 REU build (`make emu-c64reu DEMO=edit`) keeps the text in the
+page store and has its file commands in an overlay, as a program with
+both would; its overlay file, `build/edit-c64reu.non`, goes on the disk
+with it.  Checked in VICE with a 512 KB REU: an 11 KB file read into the
+pages, changed, saved and compared on the host, undo and redo, and the
+message without an REU.  The program ends at about $b400, so three
+pages of cache fit below $c000.  The C128's REU build keeps the gap
+buffer, without overlays: with the page store it does not fit below the
+C128's overlay window at $b000 (`demo/xmem/c128/`).
 
 ## Layout
 

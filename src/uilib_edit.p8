@@ -1,6 +1,8 @@
 ; uilib editor: a window in which a text is edited.  The text is kept by
-; p8vi's text store (src/store: the gap buffer, the block uilib_store), in
-; main memory that the program gives to edit_init().
+; p8vi's text store (src/store, the block uilib_store): the gap buffer, in
+; main memory that the program gives to edit_init(), or the page store,
+; with the text in extended memory (the REU) and a few pages of that main
+; memory as their cache.  uilib_editstore.p8 chooses which.
 ;
 ; edit_run() edits until a key that it does not take, and returns that key:
 ; STOP/ESC, a function key, Tab, a key with C= or CTRL.  The program does
@@ -12,10 +14,13 @@
 ; left of the cursor, Return starts a new line and other characters are
 ; inserted at the cursor.  A line longer than the window scrolls sideways.
 ;
+; edit_undo() undoes the last run of typing or of deleting, and redoes it
+; when it is called again (the program gives it a key: C=-Z in the demo).
+;
 ; Lines end with '\n' (uilib_store.eol), and the text is in the program's
 ; encoding, as it is on the disk.
 %import uilib_files
-%import uilib_gapbuffer
+%import uilib_editstore
 
 uilib {
 %option merge
@@ -44,12 +49,35 @@ uilib {
     bool edit_cut
     ; a line's characters, to draw them
     ^^ubyte edit_line = memory("uilib_edit_line", 256, 0)
+    ; what the last key did, for undo: EDIT_MOVED, EDIT_TYPED, EDIT_DELETED
+    ubyte edit_doing
+    const ubyte EDIT_MOVED = 0
+    const ubyte EDIT_TYPED = 1
+    const ubyte EDIT_DELETED = 2
+    ; the undo log's size in the gap buffer, which takes it from the top of
+    ; its memory (if there is four times as much); 0: no undo.  Set it
+    ; before edit_init().  The page store keeps the log in its pages.
+    uword edit_undo_size = 1024
 
-    ; the text goes in main memory from start up to top, empty at first
-    sub edit_init(^^ubyte start, ^^ubyte top) {
+    ; the text goes in the memory from start up to top, empty at first.
+    ; The page store needs only a few pages of it (uilib_pagemem.SLOTS, of
+    ; 1 KB), and finds the rest in extended memory: it is false there when
+    ; there is none, or no room in it (xmem.require() then says why).
+    sub edit_init(^^ubyte start, ^^ubyte top) -> bool {
+        if uilib_store.PAGED {
+            ; as big as its pages allow
+            uilib_store.yank_size = $ffff
+            uilib_store.undo_size = if edit_undo_size != 0 $ffff else 0
+        } else if edit_undo_size != 0 and top - start > 4 * edit_undo_size {
+            top -= edit_undo_size
+            uilib_store.undo_init(top, edit_undo_size)
+        }
         uilib_store.init(start, top)
+        if not uilib_store.usable
+            return false
         uilib_store.eol = '\n'
         edit_new()
+        return true
     }
 
     ; an empty text
@@ -57,6 +85,29 @@ uilib {
         uilib_store.clear()
         edit_left = 0
         edit_goal = 0
+        edit_doing = EDIT_MOVED
+    }
+
+    ; undoes the last run of typing or of deleting, or redoes it if it was
+    ; just undone; the cursor goes where it was.  False if there is nothing
+    ; to undo (or it did not fit in the log).
+    sub edit_undo() -> bool {
+        uword at = uilib_store.undo()
+        edit_doing = EDIT_MOVED
+        if at == uilib_store.NONE
+            return false
+        uilib_store.set_mark(EDIT_CURSOR, at)
+        edit_goal = at - uilib_store.line_start(at)
+        edit_full = true
+        return true
+    }
+
+    ; the next change starts a new undo log when it is another kind of
+    ; change than the last
+    sub edit_doing_now(ubyte doing) {
+        if doing != edit_doing
+            uilib_store.undo_mark()
+        edit_doing = doing
     }
 
     ; reads a file into the text, which it replaces.  False if the file
@@ -65,6 +116,8 @@ uilib {
     sub edit_load(str name) -> bool {
         edit_new()
         edit_cut = false
+        ; (not logged for undo: loaded() makes it a new text)
+        uilib_store.undo_off = true
         read_file_open(name)
         repeat {
             ^^ubyte room
@@ -79,6 +132,7 @@ uilib {
                 break
         }
         read_file_close()
+        uilib_store.undo_off = false
         if read_file_status == READ_ERROR {
             edit_new()
             return false
@@ -154,6 +208,14 @@ uilib {
             return false        ; a command: the program's
         uword cursor = uilib_store.get_mark(EDIT_CURSOR)
         uword line = uilib_store.line_start(cursor)
+        when key {
+            KEY_DELETE -> edit_doing_now(EDIT_DELETED)
+            KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR -> edit_doing_now(EDIT_MOVED)
+            else -> {
+                if key == KEY_ENTER or is_printable(key)
+                    edit_doing_now(EDIT_TYPED)
+            }
+        }
         when key {
             KEY_LEFT -> {
                 if cursor != 0

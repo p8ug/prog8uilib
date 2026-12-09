@@ -8,7 +8,7 @@
 %import textio
 %import conv
 
-pos {
+uilib_pos {
     ; bytes in a position (the undo log's records hold them)
     const ubyte SIZE = 2
     ; no position: the largest value, so min() and < NONE work

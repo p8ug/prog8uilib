@@ -6,7 +6,7 @@
 ; Each loop is "lda (ptr),y" over 256 bytes at a time: about 15 cycles a
 ; byte, against about 75 for the Prog8 loops they replace.
 
-fastmem {
+uilib_fastmem {
 
     ; the offset of the first value in the n bytes at p, or n if none
     asmsub find(uword p @R0, uword n @R1, ubyte value @A) clobbers(X) -> uword @AY {

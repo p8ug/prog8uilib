@@ -1,6 +1,7 @@
 ; The text store's interface and the parts of it that don't depend on how
-; the text is kept.  A text store is the block "buffer"; gapbuffer.p8 (one
-; block of memory with a gap) and pagestore.p8 (pages) each add the rest
+; the text is kept.  A text store is the block "uilib_store";
+; uilib_gapbuffer.p8 (one block of memory with a gap) and p8vi's
+; pagestore.p8 (pages) each add the rest
 ; of it, and a program imports one of them.
 ;
 ; Positions are zero relative offsets in the text (0 to length()); all
@@ -20,17 +21,17 @@
 ; log_change() below for every change.
 
 %import strings
-%import postype
+%import uilib_postype
 
-buffer {
+uilib_store {
 %option merge
 
     ; returned by searches and line routines when there is no result
-    const uword NONE = pos.NONE
+    const uword NONE = uilib_pos.NONE
     ; marks are positions that move along with inserts and deletes.  the
-    ; program says how many it uses (main.BUFFER_MARKS): each one costs time
+    ; program says how many it uses (uilib.EDIT_MARKS): each one costs time
     ; on every insert and delete
-    const ubyte NUM_MARKS = main.BUFFER_MARKS
+    const ubyte NUM_MARKS = uilib.EDIT_MARKS
 
     private uword bufend    ; length of the text (1 past the last character)
 
@@ -176,8 +177,8 @@ buffer {
     ; one editor command (e.g. a whole insert session).  undo() reverts it,
     ; and undo() again re-does it.  loaded() and clear() empty the log.
     ;
-    ; each log record is: count (pos.SIZE bytes, 2 here), count data
-    ; bytes, position and count (pos.SIZE bytes each) and the kind: 'i' inserted, 'd' deleted,
+    ; each log record is: count (uilib_pos.SIZE bytes, 2 here), count data
+    ; bytes, position and count (uilib_pos.SIZE bytes each) and the kind: 'i' inserted, 'd' deleted,
     ; 's' set (the data is the byte it replaced).  the count at both ends
     ; lets the log be walked in both directions.  each store keeps the log
     ; its own way (log_change(), undo()).

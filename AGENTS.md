@@ -59,9 +59,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib_edit.p8` (the editor), and the
   switches of optional features in `src/uilib_features.p8`.  `src/store/`
   is a copy of p8vi's text store (its gap buffer), which the editor uses:
-  change it in p8vi and copy it again (`src/store/README.md`).  `p8lib
-  check` reports its files, which are not named uilib_: that is expected
-  until the store is a library of its own.  The demo
+  change it in p8vi and copy it again, renamed as its README says (blocks
+  `uilib_store`, `uilib_pos`, `uilib_fastmem`, for `p8lib check`).  The demo
   programs are in `demo/`, and `DEMOS` in the `Makefile` lists them.
 - Target specific (non-portable) code goes in the target's directory,
   e.g. `src/c64/`, in a file named after the module with `_platform.p8`

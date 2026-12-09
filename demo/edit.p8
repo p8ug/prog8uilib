@@ -9,9 +9,6 @@
 ; as, F7 a new text, STOP or C=-Q quits.  Before a changed text is lost it
 ; asks whether to save it.
 main {
-    ; the text store's marks: the editor's
-    const ubyte BUFFER_MARKS = uilib.EDIT_MARKS
-
 
     const ubyte CMD_OPEN = 1
     const ubyte CMD_SAVE = 2
@@ -126,7 +123,7 @@ main {
     ; true if the text may be replaced: it was not changed, or it was saved,
     ; or the changes are not wanted
     sub may_lose() -> bool {
-        if not buffer.modified
+        if not uilib_store.modified
             return true
         when uilib.ask_save_changes(if name[0] != 0 name else "the text", &&style) {
             uilib.ANSWER_SAVE -> return save()

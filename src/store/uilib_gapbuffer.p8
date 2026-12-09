@@ -1,4 +1,4 @@
-; The gap buffer: a text store in one block of memory (see buffer.p8 for
+; The gap buffer: a text store in one block of memory (see uilib_store.p8 for
 ; what a text store is and does).  Most of p8vi's builds use it (the ones
 ; with extended memory use the page store); docs/TEXT-STORE.md says how to
 ; use it in another program.
@@ -21,10 +21,10 @@
 ; The gap position is internal: editors keep their cursor (and the top of
 ; the screen etc.) in marks, which are adjusted by inserts and deletes.
 
-%import buffer
-%import fastmem_platform
+%import uilib_store
+%import uilib_fastmem_platform
 
-buffer {
+uilib_store {
     ; not a page store: read_room() gives all the room there is at once,
     ; so a file is read in one piece, and a delete is logged in one piece.
     ; (code only a page store needs can be left out with it)
@@ -277,14 +277,14 @@ buffer {
     }
 
     ;
-    ; the undo log (see buffer.p8), in main RAM at undo_buf
+    ; the undo log (see uilib_store.p8), in main RAM at undo_buf
     ;
 
     ; a record's bytes besides its data, and from its end back to its
-    ; count and its position (each pos.SIZE bytes; the kind is last)
-    const ubyte REC_EXTRA = 3 * pos.SIZE + 1
-    const ubyte REC_COUNT = pos.SIZE + 1
-    const ubyte REC_POS = 2 * pos.SIZE + 1
+    ; count and its position (each uilib_pos.SIZE bytes; the kind is last)
+    const ubyte REC_EXTRA = 3 * uilib_pos.SIZE + 1
+    const ubyte REC_COUNT = uilib_pos.SIZE + 1
+    const ubyte REC_POS = 2 * uilib_pos.SIZE + 1
 
     private sub log_change(ubyte kind, uword position, pointer data, uword count) {
         uword start
@@ -323,7 +323,7 @@ buffer {
             undo_lost = true
             return
         }
-        sys.memcopy(data, undo_buf + undo_len + pos.SIZE, count)
+        sys.memcopy(data, undo_buf + undo_len + uilib_pos.SIZE, count)
         put_record(undo_len, count, position, kind)
     }
 
@@ -333,10 +333,10 @@ buffer {
     private sub put_record(uword start, uword count, uword position, ubyte kind) {
         pointer p = undo_buf + start
         pokew(p, count)
-        p += count + pos.SIZE
+        p += count + uilib_pos.SIZE
         pokew(p, position)
-        pokew(p + pos.SIZE, count)
-        p[2 * pos.SIZE] = kind
+        pokew(p + uilib_pos.SIZE, count)
+        p[2 * uilib_pos.SIZE] = kind
         undo_len = start + count + REC_EXTRA
     }
 
@@ -355,7 +355,7 @@ buffer {
             at = 0
             while at < undo_len {
                 count = peekw(undo_buf + at)
-                position = peekw(undo_buf + at + count + pos.SIZE)
+                position = peekw(undo_buf + at + count + uilib_pos.SIZE)
                 undo_record(at + count + REC_EXTRA, count, position)
                 lowest = min(lowest, position)
                 at += count + REC_EXTRA
@@ -450,7 +450,7 @@ buffer {
     ; before limit (limit is clamped to the end of the text).
     ; returns limit if it is not found.
     sub find_next(ubyte value, uword position, uword limit) -> uword {
-        if fastmem.FAST
+        if uilib_fastmem.FAST
             return fast_find_next(value, position, limit)
         else {
             pointer p
@@ -490,12 +490,12 @@ buffer {
         ; checked after)
         if position < gappos {
             n = gappos - position
-            position += fastmem.find(ramstart as uword + position, n, value)
+            position += uilib_fastmem.find(ramstart as uword + position, n, value)
             if position != gappos
                 goto done
         }
         if position < bufend
-            position += fastmem.find(buffer2ram(position) as uword, bufend - position, value)
+            position += uilib_fastmem.find(buffer2ram(position) as uword, bufend - position, value)
 done:
         if position > limit
             position = limit
@@ -504,7 +504,7 @@ done:
 
     ; returns the offset of the last value before position, or NONE.
     sub find_prev(ubyte value, uword position) -> uword {
-        if fastmem.FAST
+        if uilib_fastmem.FAST
             return fast_find_prev(value, position)
         else {
             pointer p
@@ -540,13 +540,13 @@ done:
             position = bufend
         ; part after the gap
         if position > gappos {
-            found = fastmem.find_back(gapend as uword + 1, position - gappos, value)
+            found = uilib_fastmem.find_back(gapend as uword + 1, position - gappos, value)
             if found != NONE
                 return gappos + found
             position = gappos
         }
         ; part before the gap
-        found = fastmem.find_back(ramstart as uword, position, value)
+        found = uilib_fastmem.find_back(ramstart as uword, position, value)
         if found != NONE
             return found
         return NONE
@@ -567,7 +567,7 @@ done:
 
     ; returns the line number of position
     sub line_number(uword position) -> uword {
-        if fastmem.FAST
+        if uilib_fastmem.FAST
             return fast_line_number(position)
         else {
             uword line = 0
@@ -589,8 +589,8 @@ done:
             position = bufend
         ; the line endings before position: before the gap, and after it
         if position <= gappos
-            return fastmem.count(ramstart as uword, position, eol)
-        return fastmem.count(ramstart as uword, gappos, eol) + fastmem.count(gapend as uword + 1, position - gappos, eol)
+            return uilib_fastmem.count(ramstart as uword, position, eol)
+        return uilib_fastmem.count(ramstart as uword, gappos, eol) + uilib_fastmem.count(gapend as uword + 1, position - gappos, eol)
     }
 
     ;

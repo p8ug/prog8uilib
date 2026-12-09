@@ -369,7 +369,6 @@ REU build saves the moved screen.
     %import uilib_edit
 
     main {
-        const ubyte BUFFER_MARKS = uilib.EDIT_MARKS     ; the text store's marks
         uilib.EditView view = ["name", 0, 0, 40, 23]   ; title, col, row, width, height
 
         sub start() {
@@ -383,7 +382,7 @@ REU build saves the moved screen.
     }
 
 `uilib_edit` edits a text in a window.  The text is in p8vi's text store,
-its gap buffer (`src/store/`, the block `buffer`), in the main memory
+its gap buffer (`src/store/`, the block `uilib_store`), in the main memory
 given to `edit_init()`: `sys.progend()` to the platform's `ram_top()` is
 all the memory after the program.  `edit_run()` takes the cursor keys,
 Home (the start of the line), CLR (the start of the text), DEL, Return
@@ -391,15 +390,13 @@ and characters, and returns any other key (STOP, a function key, Tab, a
 key with C= or CTRL) for the program to do: open, save, quit.  The next
 `edit_run()` draws the window again.  `edit_load(name)` reads a file into
 the text (`uilib.edit_cut` when it did not all fit), `edit_save(name)`
-writes it, `edit_new()` empties it, and `buffer.modified` says whether
+writes it, `edit_new()` empties it, and `uilib_store.modified` says whether
 it was changed since.  A long line scrolls sideways.
 
-A program that imports `uilib_edit` gives the store its number of marks,
-`main.BUFFER_MARKS` (at least `uilib.EDIT_MARKS`), and cannot have blocks
-named `buffer`, `pos` or `fastmem`.  `src/store/` is a copy of p8vi's
-files (see its README): it may become a library of its own, which uilib
-and p8vi would both use.  Until then `p8lib check` reports its files,
-whose names are not uilib's.
+The store's blocks are `uilib_store`, `uilib_pos` and `uilib_fastmem`.
+`src/store/` is a copy of p8vi's files, renamed for uilib (see its
+README): it may become a library of its own, which uilib and p8vi would
+both use.
 
 `demo/edit.p8` (`make emu-c64 DEMO=edit`) is an editor: F1 or C=-O opens
 a file, F3 or C=-S saves it, F5 Save as, F7 a new text, STOP or C=-Q

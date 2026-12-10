@@ -36,8 +36,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   - Run `make` to build every demo for every machine into
     `build/<demo>-<target>.prg` (`.pgz` for the f256), and the REU builds
     `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg` (with
-    `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`).
-    `make check` checks those too (`make check-xmem`).
+    `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`), and
+    the Commander X16's ISO builds `build/<demo>-cx16iso.prg` (`-encoding
+    iso`: `uilib.ISO`, the README's "ISO on the Commander X16").
+    `make check` checks those too (`make check-xmem`, `make check-iso`).
   - `make emu-<target>` builds one machine's demo and runs it in its
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
@@ -254,4 +256,9 @@ The F256 build is only compile tested (`make check-f256`): its program
 does not come up yet.
 
 The `x16` tools, when there are
-any, can load `build/menus-cx16.prg` and take a screenshot.
+any, can load `build/menus-cx16.prg` (or `menus-cx16iso.prg`) and take a
+screenshot.  They type keys by writing the KERNAL's keyboard queue in
+RAM bank 0 (ROM R49): the keys at $a800 (up to 10), their number at
+$a80a, and the modifiers at $a80c (1 shift, 2 Alt, 4 CTRL, as uilib's
+MOD_ bits): `b` ($42 in PETSCII, $62 in ISO) with 2 there is Alt-B.
+Clear $a80c again after the keys were read.

@@ -45,6 +45,7 @@ uilib {
     alias theme_default = theme_ascii
 
     ; the strings are ISO, as the screen is
+    const bool ISO = true
     sub screen_char(ubyte ch) -> ubyte {
         return ch
     }
@@ -56,6 +57,10 @@ uilib {
     sub reverse_color(ubyte color) -> ubyte {
         return (color << 4) | (color >> 4)
     }
+
+    ; puts a character and its colour (both nibbles) on the screen
+    alias set_cell = txt.setcc
+    alias restore_cell = txt.setcc
 
     ; the screen under menus and dialogs
     const uword SAVE_SIZE = 4096

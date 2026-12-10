@@ -1,37 +1,65 @@
 ; uilib for the Commodore machines: they share the PETSCII screen codes.
 ; Imported by the uilib_platform.p8 of each Commodore target.
+;
+; The Commander X16 can be ISO instead (ISO-8859-15): a program built with
+; p8c's -encoding iso, whose strings, uilib's too, are ISO then.  uilib.ISO
+; is true there, and init() switches the screen to the ISO character set
+; (txt.iso()).  The ISO font has no box lines, no reversed characters for
+; every character, and no shade: the boxes are of +, - and |, and reverse
+; video swaps the colours (the platform's set_cell()).
 uilib {
 %option merge
 
+    ; the program is ISO: built with -encoding iso, on the X16
+    const bool ISO = sys.target == 16 and 'a' == $61
+
     ; shade and block characters, e.g. for a window's shadow
-    const ubyte GLYPH_SHADE = $66       ; checkerboard
-    const ubyte GLYPH_BLOCK = $a0       ; reverse space
+    const ubyte GLYPH_SHADE = if ISO $b7 else $66       ; middle dot; checkerboard
+    const ubyte GLYPH_BLOCK = if ISO $23 else $a0       ; #; reverse space
 
-    ; box drawing themes, in screen codes.
+    ; box drawing themes, in screen codes
     ; middle of character cells
-    ^^Theme theme1 = [$70, $6e, $6d, $7d, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
+    ^^Theme petscii_theme1 = [$70, $6e, $6d, $7d, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
     ; lines closer to inside, no sub-windows?
-    ^^Theme theme2 = [$6c, $7b, $7c, $7e, $62, $e2, $e1, $61, $72, $71, $6b, $73, $5b]
+    ^^Theme petscii_theme2 = [$6c, $7b, $7c, $7e, $62, $e2, $e1, $61, $72, $71, $6b, $73, $5b]
     ; full 8x8 bitmap (inverse space)
-    ^^Theme theme3 = [$a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0]
+    ^^Theme petscii_theme3 = [$a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0, $a0]
     ; skinny lines no corners
-    ^^Theme theme4 = [$20, $20, $20, $20, $64, $63, $67, $65, $20, $20, $20, $20, $20]
+    ^^Theme petscii_theme4 = [$20, $20, $20, $20, $64, $63, $67, $65, $20, $20, $20, $20, $20]
     ; rounded corners, upper/graphics only
-    ^^Theme theme5 = [$55, $49, $4a, $4b, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
+    ^^Theme petscii_theme5 = [$55, $49, $4a, $4b, $40, $40, $5d, $5d, $72, $71, $6b, $73, $5b]
     ; only the top and bottom lines
-    ^^Theme theme_nosides = [$20, $20, $20, $20, $40, $40, $20, $20, $20, $20, $20, $20, $20]
+    ^^Theme petscii_theme_nosides = [$20, $20, $20, $20, $40, $40, $20, $20, $20, $20, $20, $20, $20]
     ; plain characters that every character set has
-    ^^Theme theme_ascii = [$2b, $2b, $2b, $2b, $2d, $2d, $5d, $5d, $2b, $2b, $2b, $2b, $2b]
+    ^^Theme petscii_theme_ascii = [$2b, $2b, $2b, $2b, $2d, $2d, $5d, $5d, $2b, $2b, $2b, $2b, $2b]
 
+    ; (the X16's init_platform() points them at its ISO themes)
+    ^^Theme theme1 = petscii_theme1
+    ^^Theme theme2 = petscii_theme2
+    ^^Theme theme3 = petscii_theme3
+    ^^Theme theme4 = petscii_theme4
+    ^^Theme theme5 = petscii_theme5
+    ^^Theme theme_nosides = petscii_theme_nosides
+    ^^Theme theme_ascii = petscii_theme_ascii
     alias theme_default = theme1
 
-    ; converts a character of a string (PETSCII) to a screen code
-    alias screen_char = txt.petscii2scr
+    ; converts a character of a string to a screen code: PETSCII's are
+    ; converted, ISO's are the screen codes themselves
+    inline sub screen_char(ubyte ch) -> ubyte {
+        if ISO
+            return ch
+        return txt.petscii2scr(ch)
+    }
 
-    ; reverse video: the screen code's high bit, the colour stays
-    const ubyte REVERSE_BIT = $80
+    ; reverse video: the screen code's high bit, the colour stays.  In ISO
+    ; the colour gets REVERSED instead, and the platform's set_cell()
+    ; swaps the foreground and the background.
+    const ubyte REVERSE_BIT = if ISO 0 else $80
+    const ubyte REVERSED = $80
 
     inline sub reverse_color(ubyte color) -> ubyte {
+        if ISO
+            return color | REVERSED
         return color
     }
 
@@ -102,7 +130,8 @@ uilib {
 
     ; a key typed with C= or CTRL held as its letter, else the key
     sub command_letter(ubyte key) -> ubyte {
-        if key_mods & MOD_CBM != 0 {
+        ; (in ISO, Alt gives the letter itself)
+        if not ISO and key_mods & MOD_CBM != 0 {
             ubyte i
             for i in 0 to len(cbm_letters) - 1 {
                 if cbm_letters[i] == key
@@ -110,10 +139,11 @@ uilib {
             }
         }
         if key_mods & MOD_CTRL != 0 {
-            ; CTRL with a letter gives the letter's code - $40; Tab and
-            ; back-Tab are CTRL-I and CTRL-X on the machines without them
+            ; CTRL with a letter gives the letter's place in the alphabet
+            ; (1 to 26); Tab and back-Tab are CTRL-I and CTRL-X on the
+            ; machines without them
             if key >= 1 and key <= 26 and key != KEY_TAB and key != KEY_BACKTAB
-                return key + $40
+                return key + ('a' - 1)
         }
         ; (a machine whose KERNAL gives the letter itself with C= held)
         if key_mods & MOD_COMMAND != 0
@@ -122,8 +152,14 @@ uilib {
     }
 
     ; a letter in the case that a hotkey is compared in: PETSCII
-    ; shifted letters ($c1-$da) become unshifted ($41-$5a).
+    ; shifted letters ($c1-$da) become unshifted ($41-$5a); in ISO
+    ; uppercase becomes lowercase.
     sub fold_case(ubyte ch) -> ubyte {
+        if ISO {
+            if ch >= 'A' and ch <= 'Z'
+                return ch | $20
+            return ch
+        }
         if ch >= $c1 and ch <= $da
             return ch & $7f
         return ch

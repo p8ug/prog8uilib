@@ -1,5 +1,6 @@
 ; uilib for the mega65.
 %import uilib_cbm
+%import uilib_cbm_cells
 %import uilib_colors_c64
 
 uilib {

@@ -139,11 +139,28 @@ $(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(eval $(call DEF
 check-xmem:
 	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(call xmem_srcdirs,$(t)):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
 
-.PHONY: all check check-xmem clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+# The Commander X16's ISO builds, build/<demo>-cx16iso.prg: the demos
+# built with -encoding iso, so that their strings and uilib's are ISO and
+# uilib.ISO is true (the screen in the ISO character set).
+define DEFINE_ISO_DEMO
+build/$(1)-cx16iso.prg: demo/$(1).p8 $$(LIBSRCS) $$(wildcard src/cx16/*.p8) | build
+	$$(PCC) -srcdirs $$(cx16_SRCDIRS) -target cx16 -encoding iso $$(PCCARGS) $$(PLAIN_ARGS_$(1)) -o $$@ $$<
+PROGS += build/$(1)-cx16iso.prg
+endef
+
+$(foreach d,$(DEMOS),$(eval $(call DEFINE_ISO_DEMO,$(d))))
+
+check-iso:
+	$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(cx16_SRCDIRS) -target cx16 -encoding iso demo/$(d).p8 &&) true
+
+emu-cx16iso:	build/$(DEMO)-cx16iso.prg
+	x16emu -scale 2 -run -prg $<
+
+.PHONY: all check check-xmem check-iso emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
-check: $(addprefix check-,$(TARGETS)) check-xmem
+check: $(addprefix check-,$(TARGETS)) check-xmem check-iso
 
 build:
 	$(MD) build

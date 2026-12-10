@@ -1,5 +1,6 @@
 ; uilib for the VIC-20.
 %import uilib_cbm
+%import uilib_cbm_cells
 
 uilib {
 %option merge

@@ -39,6 +39,7 @@ machine's source directories.
     make emu-c64      # build and run the menu demo in an emulator
     make emu-c64 DEMO=windows   # the window demo (emu-cx16, emu-pet32, ...)
     make emu-c64reu   # the REU build of the menu demo, with a 512 KB REU
+    make emu-cx16iso  # the X16's ISO build of the menu demo (see below)
 
 ## Menus
 
@@ -428,6 +429,37 @@ restored: the program draws over it again.  On the machines without
 `xmem` (`xmem.AVAILABLE` is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
 it on for the demos' REU builds without overlays,
 `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
+
+## ISO on the Commander X16
+
+The X16 can show ISO-8859-15 (Latin-1 with the euro) instead of PETSCII.
+uilib does that when the program is built with p8c's `-encoding iso`:
+then every string and character, uilib's too, is ISO, and `uilib.ISO`
+is true (a constant: `sys.target == 16 and 'a' == $61`).  Nothing else
+is set; `uilib.init()` switches the screen to the ISO character set
+(`txt.iso()`).
+
+    p8c -target cx16 -encoding iso -srcdirs ... program.p8
+
+(`%encoding iso` in the program's own module is not enough: uilib's
+strings would stay PETSCII.)  What changes:
+
+- characters go to the screen as they are (no PETSCII conversion), and
+  the input fields and the editor take the Latin-1 letters;
+- the ISO font has no box lines and no shade: the themes are of `+`, `-`
+  and `|` (`theme3` of `#`), `GLYPH_SHADE` is a middle dot and
+  `GLYPH_BLOCK` is `#`;
+- reverse video swaps the colours of a cell, as on the F256, instead of
+  using the reversed half of the font, which ISO does not have.  Such a
+  cell needs the screen's background colour: `uilib.init()` reads it from
+  the top left corner into `uilib.background`, and a program that
+  changes the background after `init()` sets it too;
+- Alt with a letter gives the letter itself, and CTRL with a letter its
+  code (1-26); hotkeys and key commands are compared in lowercase.
+
+`make` builds the demos so too, `build/<demo>-cx16iso.prg`, and
+`make check` checks them (`make check-iso`).  The other machines are
+PETSCII (the F256 is always ISO: `uilib.ISO` is true there).
 
 ## A font of its own: OSCII (C64)
 

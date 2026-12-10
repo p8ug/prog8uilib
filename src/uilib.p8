@@ -23,6 +23,13 @@
 ;   text_color                        the colour text is printed in
 ;   screen_char(ch) -> ubyte          a string's character as a screen code
 ;   REVERSE_BIT, reverse_color(c)     how a character is shown in reverse
+;   set_cell(col, row, char, color)   puts a character and a colour (as
+;                                     put() has them) on the screen
+;   restore_cell(col, row, char, c)   puts back a character and the colour
+;                                     that txt.getclr() gave for it
+;   ISO                               true when the strings and the screen
+;                                     are ISO (the F256; the X16 built with
+;                                     -encoding iso), false for PETSCII
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;   SCREEN_IN_MEMORY                  true when the screen and its colours
 ;                                     are in the CPU's memory, so that an
@@ -256,7 +263,7 @@ uilib {
     ; left out too.
     sub put(ubyte col, ubyte row, ubyte char, ubyte color) {
         if col < screen_width and row < screen_height
-            txt.setcc(col, row, char, color)
+            set_cell(col, row, char, color)
     }
 
     ; puts a screen code on the screen in reverse video when rev is true
@@ -455,7 +462,7 @@ uilib {
         if width != 0 {
             for r in row to row + height - 1 {
                 for c in col to col + width - 1 {
-                    txt.setcc(c, r, p[0], p[1])
+                    restore_cell(c, r, p[0], p[1])
                     p += 2
                 }
             }
@@ -487,7 +494,7 @@ uilib {
 
         for i in r1 to r2 {
             for j in c1 to c2 {
-                txt.setcc(j, i, SPACE, tcolor)
+                set_cell(j, i, SPACE, tcolor)
             }
         }
     }

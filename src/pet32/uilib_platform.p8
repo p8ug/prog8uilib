@@ -1,5 +1,6 @@
 ; uilib for the PET.  It has no colours: textio ignores them.
 %import uilib_cbm
+%import uilib_cbm_cells
 
 uilib {
 %option merge

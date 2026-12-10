@@ -17,6 +17,30 @@ uilib {
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 
+    ; the screen's background colour, for the ISO screen: read by init()
+    ; from the top left corner.  A program that changes the background
+    ; after init() sets it too.
+    ubyte background = COLOR_BLUE
+
+    ; puts a screen code and colour on the screen.  PETSCII: the colour is
+    ; the foreground, and the background stays.  ISO: the font has no
+    ; reversed characters, so a cell gets both colours, the background's
+    ; and the foreground's, swapped when the colour is REVERSED
+    ; (reverse_color()).
+    sub set_cell(ubyte col, ubyte row, ubyte char, ubyte color) {
+        if ISO {
+            ubyte both = (background << 4) | color
+            if color & REVERSED != 0
+                both = (color << 4) | background
+            txt.setcc2(col, row, char, both)
+        } else
+            txt.setcc(col, row, char, color)
+    }
+
+    ; puts back a screen code and the colour byte that txt.getclr() gave,
+    ; the background too
+    alias restore_cell = txt.setcc2
+
     ; the modifier keys held now, as MOD_ bits: the KERNAL gives shift, Alt
     ; (in C='s bit) and Ctrl in the same bits
     sub key_modifiers() -> ubyte {
@@ -52,7 +76,28 @@ uilib {
     }
 
 
-    ; what the machine needs before the library is used: nothing
+    ; the box drawing themes of the ISO screen: + - | and # for the solid
+    ; one (its font has no box lines)
+    ^^Theme iso_theme_ascii = [$2b, $2b, $2b, $2b, $2d, $2d, $7c, $7c, $2b, $2b, $2b, $2b, $2b]
+    ^^Theme iso_theme_solid = [$23, $23, $23, $23, $23, $23, $23, $23, $23, $23, $23, $23, $23]
+    ^^Theme iso_theme_lines = [$20, $20, $20, $20, $2d, $2d, $7c, $7c, $20, $20, $20, $20, $20]
+    ^^Theme iso_theme_nosides = [$20, $20, $20, $20, $2d, $2d, $20, $20, $20, $20, $20, $20, $20]
+
+    ; what the machine needs before the library is used: in ISO, the
+    ; screen's ISO character set, its background, and the ISO themes in
+    ; place of the PETSCII ones.  (Chosen here and not where the themes
+    ; are: p8c 0.11.2 crashes on a pointer initialised by an if expression.)
     sub init_platform() {
+        if ISO {
+            txt.iso()
+            background = txt.getclr(0, 0) >> 4
+            theme1 = iso_theme_ascii
+            theme2 = iso_theme_ascii
+            theme3 = iso_theme_solid
+            theme4 = iso_theme_lines
+            theme5 = iso_theme_ascii
+            theme_nosides = iso_theme_nosides
+            theme_ascii = iso_theme_ascii
+        }
     }
 }

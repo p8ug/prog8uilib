@@ -456,6 +456,8 @@ strings would stay PETSCII.)  What changes:
   changes the background after `init()` sets it too;
 - Alt with a letter gives the letter itself, and CTRL with a letter its
   code (1-26); hotkeys and key commands are compared in lowercase.
+- the drive's commands stay PETSCII (`petscii:"s0:"`, `petscii:",s,w"`
+  in uilib, as in `diskio`); a file's name goes to the drive as it is.
 
 `make` builds the demos so too, `build/<demo>-cx16iso.prg`, and
 `make check` checks them (`make check-iso`).  The other machines are

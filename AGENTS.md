@@ -80,10 +80,12 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes, with
   smaller defaults on the VIC-20).  A copy of the module (such as
   `demo/xmem/uilib_features.p8`) must have every constant: add a new one
-  to both.  Code for one is written `if xmem.AVAILABLE and
-  uilib_features.USE_XMEM { ... }` so that it folds away.  Names used in
+  to both.  Code for one is written `if uilib.XMEM { ... }` (or
+  `if uilib.SAVE_XMEM`, for the screen under windows, which only the C64
+  and C128 keep in extended memory: `SCREEN_IN_MEMORY`) so that it folds
+  away.  Names used in
   such code must exist on every target even where it folds away: that is
-  why every platform gives `SCREEN_RAM` and `COLOR_RAM`.
+  why every platform gives `SCREEN_IN_MEMORY`, `SCREEN_RAM` and `COLOR_RAM`.
 - The comment at the top of `src/uilib.p8` lists what every platform
   file has to give (colours, glyphs, themes, keys, reverse video, the
   save buffer's size).  Each target has to give all of it, with the same

@@ -10,8 +10,10 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 4096
-    ; the screen and its colours in main memory, for the copies of an
-    ; extended memory build: none, there is no xmem here yet
+    ; the screen and its colours are in the video chip's memory, which
+    ; xrects cannot copy: the screen under menus is kept in the save buffer,
+    ; in an extended memory build too
+    const bool SCREEN_IN_MEMORY = false
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 

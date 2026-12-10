@@ -8,6 +8,7 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 2048
+    const bool SCREEN_IN_MEMORY = true
     ; the screen and its colours in main memory, for the copies of an
     ; extended memory build (uilib_features.USE_XMEM)
     const uword SCREEN_RAM = cbm.Screen

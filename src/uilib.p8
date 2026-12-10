@@ -24,9 +24,14 @@
 ;   screen_char(ch) -> ubyte          a string's character as a screen code
 ;   REVERSE_BIT, reverse_color(c)     how a character is shown in reverse
 ;   SAVE_SIZE                         bytes for the screen under menus
-;   SCREEN_RAM, COLOR_RAM             the screen and its colours in main
-;                                     memory, for an extended memory build
-;                                     (0 where there is no xmem; on the C64
+;   SCREEN_IN_MEMORY                  true when the screen and its colours
+;                                     are in the CPU's memory, so that an
+;                                     extended memory build keeps the screen
+;                                     under menus there (xrects); false
+;                                     where they are in the video chip's
+;                                     own memory (X16, MEGA65 ...)
+;   SCREEN_RAM, COLOR_RAM             where they are (0 without
+;                                     SCREEN_IN_MEMORY; on the C64
 ;                                     SCREEN_RAM is a variable, for a
 ;                                     program that moves the screen)
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters;
@@ -219,17 +224,20 @@ uilib {
     ; call it first, and after changing screen mode: it reads the size of
     ; the screen.  On the Plus/4 it also makes the function keys give
     ; KEY_F1 .. KEY_F8.  In an extended memory build (USE_XMEM) the first
-    ; call finds the REU and reserves "uilib_save" in it; the program then
-    ; calls xmem.require() and stops when it says no.
+    ; call finds the extended memory (xmem.init()), and reserves
+    ; "uilib_save" in it for the screen under menus (SAVE_XMEM: the C64 and
+    ; C128); the program then calls xmem.require() and stops when it says
+    ; no.
     sub init() {
         init_platform()
         screen_width = txt.width()
         screen_height = txt.height()
-        if xmem.AVAILABLE and uilib_features.USE_XMEM {
+        if XMEM {
             if not save_open {
                 save_open = true
                 void xmem.init()
-                void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
+                if SAVE_XMEM
+                    void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
             }
         }
         if KEYBOARD
@@ -352,6 +360,11 @@ uilib {
     ; memory and uilib_features.USE_XMEM is on.  A constant, so code under
     ; "if uilib.XMEM" is left out of the other builds.
     const bool XMEM = xmem.AVAILABLE and uilib_features.USE_XMEM
+    ; the screen under menus is kept in extended memory: an extended memory
+    ; build where the screen is in the CPU's memory (SCREEN_IN_MEMORY).
+    ; Elsewhere (the X16's and MEGA65's screens are in their video chips)
+    ; it is in the save buffer of SAVE_SIZE, as without extended memory.
+    const bool SAVE_XMEM = XMEM and SCREEN_IN_MEMORY
     ; the keyboard is read by the scanner (uilib_features.USE_KEYBOARD)
     const bool KEYBOARD = keyboard.AVAILABLE and uilib_features.USE_KEYBOARD
 
@@ -359,11 +372,12 @@ uilib {
     ; A stack: restore_rect() puts back the rectangle of the last
     ; save_rect() that is not yet restored.  Each one takes two bytes for
     ; each character cell, and four more.  The size is the platform's
-    ; SAVE_SIZE; in an extended memory build (uilib_features.USE_XMEM) the
-    ; stack is in the REU instead (xrects), and SAVE_SIZE is not used.
+    ; SAVE_SIZE; with SAVE_XMEM (an extended memory build on the C64 and
+    ; C128) the stack is in the REU instead (xrects), and SAVE_SIZE is not
+    ; used.
 
-    ; (one byte in an extended memory build, where it is not used)
-    const uword SAVE_BYTES = if xmem.AVAILABLE and uilib_features.USE_XMEM 1 else SAVE_SIZE
+    ; (one byte with SAVE_XMEM, where it is not used)
+    const uword SAVE_BYTES = if SAVE_XMEM 1 else SAVE_SIZE
     ^^ubyte save_buffer = memory("uilib_save", SAVE_BYTES, 1)
     uword save_top = 0
     ubyte[xrects.STATE] save_xrects     ; the stack in extended memory
@@ -381,7 +395,7 @@ uilib {
         }
         if width == 0
             height = 0
-        if xmem.AVAILABLE and uilib_features.USE_XMEM
+        if SAVE_XMEM
             return save_rect_xmem(col, row, width, height)
         uword need = (width as uword) * height * 2 + 4
         if save_top + need > SAVE_SIZE
@@ -423,7 +437,7 @@ uilib {
 
     ; puts back the last saved rectangle
     sub restore_rect() {
-        if xmem.AVAILABLE and uilib_features.USE_XMEM {
+        if SAVE_XMEM {
             void xrects.restore(&save_xrects)     ; the colours
             void xrects.restore(&save_xrects)     ; the characters
             return

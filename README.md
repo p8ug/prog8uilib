@@ -416,8 +416,16 @@ program then stops when there is no REU, or too small a one:
         return              ; it said "needs an reu of at least 128 kb"
 
 (With overlays, this check comes before the first call into one, which
-would also stop without an REU.)  On the other machines (`xmem.AVAILABLE`
-is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
+would also stop without an REU.)
+
+On the Commander X16 and the MEGA65 `xmem` is their own extended memory
+(the X16's banked RAM), and the screen is in the video chip, which
+`xrects` cannot copy: there `USE_XMEM` keeps text buffers in extended
+memory, but the screen under windows stays in the save buffer of main
+memory (`SAVE_SIZE`, 4 KB; `uilib.SAVE_XMEM` is false, from the
+platform's `SCREEN_IN_MEMORY`).  A window too large for it is not
+restored: the program draws over it again.  On the machines without
+`xmem` (`xmem.AVAILABLE` is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
 it on for the demos' REU builds without overlays,
 `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
 

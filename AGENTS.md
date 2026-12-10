@@ -83,8 +83,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   smaller defaults on the VIC-20).  A copy of the module (such as
   `demo/xmem/uilib_features.p8`) must have every constant: add a new one
   to both.  Code for one is written `if uilib.XMEM { ... }` (or
-  `if uilib.SAVE_XMEM`, for the screen under windows, which only the C64
-  and C128 keep in extended memory: `SCREEN_IN_MEMORY`) so that it folds
+  `if uilib.SAVE_XMEM`, for the screen under windows, which the C64
+  and C128 copy with xrects: `SCREEN_IN_MEMORY`; `uilib.SAVE_COPY` on the
+  X16 and MEGA65, a row at a time through xmem) so that it folds
   away.  Names used in
   such code must exist on every target even where it folds away: that is
   why every platform gives `SCREEN_IN_MEMORY`, `SCREEN_RAM` and `COLOR_RAM`.

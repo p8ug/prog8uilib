@@ -11,7 +11,9 @@
 ; done it (uilib.init() does in an extended memory build: setting it up
 ; again would drop its regions), a failure returns 0 pages instead of
 ; ending the program, and texts are not recovered after a reset
-; (persistent is false; the headers' room is kept for when they are).
+; (persistent is false; the headers' room is kept for when they are), and
+; page 0 is at xpages.aligned() (a bank's start on the X16, where pages
+; are used in place: the region is a page larger for it).
 ;
 ; The region is shared with whatever else uses xmem: overlays, uilib's
 ; saved screens, the program's own regions.  xpages copies a page into one
@@ -75,25 +77,28 @@ uilib_pagemem {
             return 0
         if not xmem.present()
             void xmem.init()
+        ; where pages are used in place, page 0 may be up to a page further
+        ; on than the headers' end (xpages.aligned)
+        ubyte spare = if xmem.MAPPED 1 else 0
         if xmem.present() {
             ; as many pages as there is room for, less the headers
             long room = xmem.free() / page_size
-            if room < n + HEADER_PAGES and room > HEADER_PAGES
-                n = lsw(room) - HEADER_PAGES
+            if room < n + HEADER_PAGES + spare and room > HEADER_PAGES + spare
+                n = lsw(room) - HEADER_PAGES - spare
         }
-        region = xmem.keep(region_name, (n + HEADER_PAGES) as long * page_size)
+        region = xmem.keep(region_name, (n + HEADER_PAGES + spare) as long * page_size)
         if region == 0
             return 0
         if xmem.found {
             ; (an earlier run's: its size, which may differ)
-            n = lsw(xmem.region_size / page_size) - HEADER_PAGES
+            n = lsw(xmem.region_size / page_size) - HEADER_PAGES - spare
         } else {
             ; new: old bytes there must not look like a header
             xmem.fill(region, 2 * HEADER_SIZE, 0)
         }
         if n > max_pages
             n = max_pages
-        xpages.make(&pages, region + 2 * HEADER_SIZE, n, page_size, start, slots)
+        xpages.make(&pages, xpages.aligned(region + 2 * HEADER_SIZE, page_size), n, page_size, start, slots)
         in_reu = true
         return n
     }

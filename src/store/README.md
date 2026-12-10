@@ -27,6 +27,9 @@ The code is otherwise p8vi's, except:
   when the program has not (`uilib.init()` does in an extended memory
   build: again would drop its regions), it returns 0 pages instead of
   ending the program, and it recovers no texts (`persistent` false).
+  Page 0 is at `xpages.aligned()` behind the headers, so that on the X16
+  (`xmem.MAPPED`) no page lies across two banks wherever the region
+  starts; the region is one page larger there for it.
 
 Only `f256/uilib_fastmem_platform.p8` and `uilib_editstore.p8` (which store
 `uilib_edit` imports: the gap buffer here) are uilib's own.  p8vi's

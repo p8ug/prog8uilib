@@ -16,8 +16,8 @@ uilib_features {
     ; ---- extended memory ----
 
     ; Keep the screen under menus, dialogs and lists in extended memory
-    ; (the REU on the C64 and the C128, through the compiler's xmem and
-    ; xrects) instead of the SAVE_SIZE buffer in main memory, and the text
+    ; (the REU on the C64 and the C128, the banked RAM of the X16, the
+    ; MEGA65's, through the compiler's xmem) instead of the SAVE_SIZE buffer in main memory, and the text
     ; buffers opened with textbuf_open().  The default is on when the
     ; program has overlays in extended memory (xmem.OVERLAYS): it needs the
     ; REU then anyway, and has xmem's code already.  Set it to true to use

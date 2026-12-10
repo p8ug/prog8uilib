@@ -232,9 +232,8 @@ uilib {
     ; the screen.  On the Plus/4 it also makes the function keys give
     ; KEY_F1 .. KEY_F8.  In an extended memory build (USE_XMEM) the first
     ; call finds the extended memory (xmem.init()), and reserves
-    ; "uilib_save" in it for the screen under menus (SAVE_XMEM: the C64 and
-    ; C128); the program then calls xmem.require() and stops when it says
-    ; no.
+    ; "uilib_save" in it for the screen under menus; the program then calls
+    ; xmem.require() and stops when it says no.
     sub init() {
         init_platform()
         screen_width = txt.width()
@@ -245,6 +244,11 @@ uilib {
                 void xmem.init()
                 if SAVE_XMEM
                     void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
+                else {
+                    save_region = xmem.reserve("uilib_save", uilib_features.XMEM_SAVE_SIZE)
+                    if save_region != 0
+                        save_size = uilib_features.XMEM_SAVE_SIZE
+                }
             }
         }
         if KEYBOARD
@@ -367,11 +371,14 @@ uilib {
     ; memory and uilib_features.USE_XMEM is on.  A constant, so code under
     ; "if uilib.XMEM" is left out of the other builds.
     const bool XMEM = xmem.AVAILABLE and uilib_features.USE_XMEM
-    ; the screen under menus is kept in extended memory: an extended memory
-    ; build where the screen is in the CPU's memory (SCREEN_IN_MEMORY).
-    ; Elsewhere (the X16's and MEGA65's screens are in their video chips)
-    ; it is in the save buffer of SAVE_SIZE, as without extended memory.
+    ; the screen under menus is kept in extended memory, in an extended
+    ; memory build.  Where the screen is in the CPU's memory
+    ; (SCREEN_IN_MEMORY: the C64 and C128) xrects copies its rectangles
+    ; there (SAVE_XMEM).  Where it is in the video chip (the X16, the
+    ; MEGA65) the cells are read as without extended memory, a row at a
+    ; time, and copied there through a row buffer (SAVE_COPY).
     const bool SAVE_XMEM = XMEM and SCREEN_IN_MEMORY
+    const bool SAVE_COPY = XMEM and not SCREEN_IN_MEMORY
     ; the keyboard is read by the scanner (uilib_features.USE_KEYBOARD)
     const bool KEYBOARD = keyboard.AVAILABLE and uilib_features.USE_KEYBOARD
 
@@ -379,16 +386,23 @@ uilib {
     ; A stack: restore_rect() puts back the rectangle of the last
     ; save_rect() that is not yet restored.  Each one takes two bytes for
     ; each character cell, and four more.  The size is the platform's
-    ; SAVE_SIZE; with SAVE_XMEM (an extended memory build on the C64 and
-    ; C128) the stack is in the REU instead (xrects), and SAVE_SIZE is not
-    ; used.
+    ; SAVE_SIZE; in an extended memory build the stack is in extended
+    ; memory instead (uilib_features.XMEM_SAVE_SIZE: xrects with
+    ; SAVE_XMEM, the region save_region with SAVE_COPY), and SAVE_SIZE is
+    ; not used.
 
-    ; (one byte with SAVE_XMEM, where it is not used)
-    const uword SAVE_BYTES = if SAVE_XMEM 1 else SAVE_SIZE
+    ; (one byte in an extended memory build, where it is not used)
+    const uword SAVE_BYTES = if XMEM 1 else SAVE_SIZE
     ^^ubyte save_buffer = memory("uilib_save", SAVE_BYTES, 1)
     uword save_top = 0
     ubyte[xrects.STATE] save_xrects     ; the stack in extended memory
     bool save_open = false
+    ; SAVE_COPY: the stack's region in extended memory (0 without one),
+    ; its size, and a row of cells on its way there
+    long save_region = 0
+    uword save_size = 0
+    const ubyte ROW_CELLS = 40
+    ^^ubyte save_row = memory("uilib_saverow", if SAVE_COPY ROW_CELLS * 2 else 1, 1)
 
     ; saves the characters and colours of a rectangle (the part that is on
     ; the screen).  Returns false if the buffer has no room for it: then
@@ -404,6 +418,8 @@ uilib {
             height = 0
         if SAVE_XMEM
             return save_rect_xmem(col, row, width, height)
+        if SAVE_COPY
+            return save_rect_copy(col, row, width, height)
         uword need = (width as uword) * height * 2 + 4
         if save_top + need > SAVE_SIZE
             return false
@@ -442,11 +458,84 @@ uilib {
         return true
     }
 
+    ; the same through extended memory, where the screen is not in the
+    ; CPU's memory: each row's cells in pieces of up to ROW_CELLS, read
+    ; into save_row and copied to the region, then the four bytes
+    sub save_rect_copy(ubyte col, ubyte row, ubyte width, ubyte height) -> bool {
+        long need = (width as long) * height * 2 + 4
+        if save_top + need > save_size
+            return false
+        long at = save_region + save_top
+        ubyte r, c
+        if width != 0 {
+            for r in row to row + height - 1 {
+                c = col
+                ubyte left = width
+                while left != 0 {
+                    ubyte piece = min(left, ROW_CELLS)
+                    ^^ubyte p = save_row
+                    repeat piece {
+                        p^^ = txt.getchr(c, r)
+                        p++
+                        p^^ = txt.getclr(c, r)
+                        p++
+                        c++
+                    }
+                    xmem.stash(save_row, at, piece as uword * 2)
+                    at += piece as uword * 2
+                    left -= piece
+                }
+            }
+        }
+        save_row[0] = col
+        save_row[1] = row
+        save_row[2] = width
+        save_row[3] = height
+        xmem.stash(save_row, at, 4)
+        save_top += lsw(need)
+        return true
+    }
+
+    sub restore_rect_copy() {
+        if save_top == 0
+            return
+        xmem.fetch(save_row, save_region + save_top - 4, 4)
+        ubyte col = save_row[0]
+        ubyte row = save_row[1]
+        ubyte width = save_row[2]
+        ubyte height = save_row[3]
+        save_top -= (width as uword) * height * 2 + 4
+        long at = save_region + save_top
+        ubyte r, c
+        if width != 0 {
+            for r in row to row + height - 1 {
+                c = col
+                ubyte left = width
+                while left != 0 {
+                    ubyte piece = min(left, ROW_CELLS)
+                    xmem.fetch(save_row, at, piece as uword * 2)
+                    at += piece as uword * 2
+                    ^^ubyte p = save_row
+                    repeat piece {
+                        restore_cell(c, r, p[0], p[1])
+                        p += 2
+                        c++
+                    }
+                    left -= piece
+                }
+            }
+        }
+    }
+
     ; puts back the last saved rectangle
     sub restore_rect() {
         if SAVE_XMEM {
             void xrects.restore(&save_xrects)     ; the colours
             void xrects.restore(&save_xrects)     ; the characters
+            return
+        }
+        if SAVE_COPY {
+            restore_rect_copy()
             return
         }
         if save_top == 0

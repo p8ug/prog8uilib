@@ -378,7 +378,7 @@ left out of the program, code and buffer.
 | Constant | Default | What it is |
 |---|---|---|
 | `USE_XMEM` | `xmem.OVERLAYS` | the save stack and text buffers in the REU (below) |
-| `XMEM_SAVE_SIZE` | 16384 | REU bytes for the save stack |
+| `XMEM_SAVE_SIZE` | 16384 | extended memory bytes for the save stack |
 | `USE_KEYBOARD` | `keyboard.AVAILABLE` (the C64) | the keyboard scanner (about 1.5 KB) |
 | `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
 | `USE_CLIPBOARD` | on | the edit keys and the clipboard (about 400 bytes) |
@@ -421,11 +421,14 @@ would also stop without an REU.)
 
 On the Commander X16 and the MEGA65 `xmem` is their own extended memory
 (the X16's banked RAM), and the screen is in the video chip, which
-`xrects` cannot copy: there `USE_XMEM` keeps text buffers in extended
-memory, but the screen under windows stays in the save buffer of main
-memory (`SAVE_SIZE`, 4 KB; `uilib.SAVE_XMEM` is false, from the
-platform's `SCREEN_IN_MEMORY`).  A window too large for it is not
-restored: the program draws over it again.  On the machines without
+`xrects` cannot copy: there `USE_XMEM` reserves `uilib_save` in it too,
+and the cells under a window are read as without extended memory and
+copied there a row at a time, through an 80-byte buffer of main memory
+(`uilib.SAVE_COPY`; `uilib.SAVE_XMEM`, the `xrects` way, is false, from
+the platform's `SCREEN_IN_MEMORY`).  The 4 KB save buffer goes, and 16
+KB hold a full screen of 80 by 60.  (Without `USE_XMEM` a window too
+large for the 4 KB is not restored: the program draws over it again.)
+On the machines without
 `xmem` (`xmem.AVAILABLE` is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
 it on for the demos' REU builds without overlays,
 `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.

@@ -108,9 +108,11 @@ uilib {
     ; else may be printed in between: the output goes to the file.
     bool write_ok
     sub write_file_open(str name) {
-        ; scratch the old one: "s0:name" on the command channel.  The DOS's
-        ; commands are PETSCII, in an ISO program too (the name is as given)
-        void strings.copy(petscii:"s0:", file_command)
+        ; scratch the old one: "s:name" on the command channel, as diskio's
+        ; delete() has it (nk found "s0:" losing another file on an X16).
+        ; The DOS's commands are PETSCII, in an ISO program too (the name
+        ; is as given)
+        void strings.copy(petscii:"s:", file_command)
         void strings.append(file_command, name)
         cbm.SETNAM(strings.length(file_command), file_command)
         cbm.SETLFS(15, diskio.drivenumber, 15)

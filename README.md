@@ -532,6 +532,140 @@ it was changed since.  A long line scrolls sideways.  `edit_undo()` undoes
 the last run of typing or of deleting, and redoes it when called again
 (C=-Z in the demo).
 
+### The cursor's position, go to, find
+
+- `edit_line()` and `edit_col()` are the cursor's line and column,
+  counted from 1, for a status line.  `edit_line()` counts from the line
+  it knew at its last call, so after a key it looks at a line or two.
+  It counts from the start only when the text changed before that line
+  (two lines joined above it, undo), which it learns from the store's
+  change tracking (`uilib_store.change_start`; it calls
+  `change_reset()`).  The page store counts from its pages' line counts,
+  the gap buffer through the text.
+- Before `edit_run()` waits for a key, it looks whether the cursor
+  moved or the text changed since it last looked (and it does when it
+  starts).  If so, it sets `uilib.edit_moved`, which the program clears,
+  and calls the subroutine at `uilib.edit_on_move` (0: none).  The
+  demo draws "12:5" there:
+
+      uilib.edit_on_move = &show_position
+      sub show_position() {
+          uilib.edit_moved = false
+          ...  uilib.edit_line()  ...  uilib.edit_col()  ...
+      }
+
+- `edit_goto(line, col)` puts the cursor there.  A line past the end
+  means the last line, and a column past a line's end means its end.
+  When the line is not in the window, the next `edit_run()` shows it
+  with a third of the window's lines above it; when it is, the window
+  stays.  It is false when the text is empty.  For a compiler's
+  "file:line:col", and for a Go to line command (C=-L in the demo).
+- `edit_find(pattern, forward, ignore_case)` looks for 1 to
+  `uilib.EDIT_FIND_MAX` (32) characters within a line, from the cursor.
+  Forward, it finds the first match that starts after the cursor;
+  backward, the last that starts before it.  At the end of the text it
+  goes on from the other end, once.  It puts the cursor at the start of
+  the match and shows it as `edit_goto()` does.  It is false when there
+  is no match, and then the cursor stays.  With `ignore_case`, A-Z and
+  a-z are the same; in PETSCII the capitals are $c1-$da and $61-$7a,
+  and in ISO the Latin-1 capitals ($c0-$de, except $d7) count too.  The
+  editor keeps only the last pattern, which `edit_find()` gives it; the
+  program has the dialog and the keys (C=-F, and C=-G and C=-H to find
+  the next one and the one before, in the demo).  It reads the text
+  through the store, 256 bytes at a time, into the editor's line buffer
+  in main memory.  So it works the same with both stores, and on the
+  X16, where the page store's pages are used in place at $a000, it
+  keeps no page's address.
+
+### Several texts, one at a time
+
+The store holds one text.  To switch files, a program saves the changes
+if it wants them, keeps the position, and loads the other file:
+
+    uword line = uilib.edit_line()
+    uword col = uilib.edit_col()
+    void uilib.edit_load("b.p8")
+    ...
+    void uilib.edit_load("a.p8")
+    void uilib.edit_goto(line, col)       ; where the user was
+
+Each of `edit_load()` and `edit_new()` starts from scratch.  It empties
+the undo log, puts the marks (the cursor and the window's top) at the
+start, scrolls back to the left, forgets the column that up and down
+keep to and the line that `edit_line()` counted from, and clears
+`edit_cut`.  The store's yank buffer (`uilib_store.yank()`, `put()`)
+stays, so a program that copies with it can paste into another file.
+The editor itself has no copy or paste; with the gap buffer, the
+program gives the yank buffer its memory (`yank_buf`, `yank_size`).
+
+`uilib_store.modified` after each of them:
+
+| After | `modified` |
+|---|---|
+| `edit_load()` | false |
+| `edit_save()` (when it was written) | false |
+| `edit_new()` | false |
+| typing, deleting, `edit_undo()` | true |
+| `edit_undo()` back to the text as it was saved | true: the store does not know where the save was |
+
+### Keys that come back to the program
+
+`edit_run()` takes these keys, and only these:
+- the cursor keys, Home, CLR, DEL and Return;
+- the characters: $20-$7e and $a0-$ff, in PETSCII and in ISO.
+
+It does not take them when C=/Alt or CTRL is held.  `edit_run()` returns
+every other key, with `uilib.key_mods` still set as `getkey()` set it:
+- every key with C= (Alt on the X16, MEGA on the MEGA65) or CTRL,
+  cursor keys and DEL too; a letter comes back as the letter;
+- STOP (and ESC, both `KEY_ESCAPE`);
+- F1-F8;
+- Tab (CTRL-I on the C64) and back-Tab;
+- Insert (shift-DEL);
+- shift-Return ($8d), shift-STOP ($83);
+- the X16's other keys: F9-F12, End, Page up and down, and so on.
+  These are the codes below $20 and $80-$9f that are not listed above.
+
+The same holds on the C64 with the keyboard scanner and on the X16 in
+PETSCII and in ISO.  Two exceptions: the C128's and the MEGA65's ROMs
+keep CTRL-S for themselves (see "Keys and modifiers"), and shift with a
+letter types the capital.  So a program's commands are C= with a letter
+(C=-F, C=-G, C=-L ... as in C64 OS), a function key, or CTRL with a
+letter as an extra.
+
+### Sizes and overlays
+
+Uncalled subroutines are left out of the program by p8c, so a program
+pays only for the parts it calls; there is no switch in
+`uilib_features`.  The bytes, from the C64's and the X16's builds:
+
+| Part | Subroutines | C64 | X16 |
+|---|---|---|---|
+| always | `edit_note_move` (in `edit_run`) | 111 | 111 |
+| position | `edit_line`, `edit_col`, `edit_count_lines` | 350 | 345 |
+| go to | `edit_goto`, `edit_place`, and the store's `line_offset`, `prev_line` | 590 | 585 |
+| find | `edit_find`, `edit_find_forward`, `edit_find_backward`, `edit_match`, `edit_fold` (and `edit_place`) | 1070 | 1045 |
+
+With the page store, the position also brings in the store's
+`line_number` and a larger `line_offset`: about 430 bytes more.
+
+They can all be in an overlay (`%overlay 2, uilib.edit_find, ...`, as
+the demo's REU build does), on the C64 and on the X16, with one
+exception: `edit_note_move` stays in the main program.  They reach the
+text only through the store's routines, they keep no address of a page,
+and their buffer (`uilib.edit_chars`, 256 bytes) is in main memory.  On
+the X16, p8c chooses the overlay's bank again after each call out of an
+overlay, so a call into the store, which maps a page at $a000, comes
+back to the overlay.  `edit_note_move` calls `edit_on_move` through an
+address (`call()`), which p8c does not wrap that way: keep it in the
+main program.  The subroutine at `edit_on_move` may be in the main
+program or in an overlay (its address is then p8c's thunk), as the
+demo's `search.show_position` is.  The store's own routines
+(`uilib_store.line_offset`, `line_number`, `prev_line`, which go to line
+and the position bring in) may be in an overlay on the C64, as in the
+demo's REU build, but not on the X16: there the page store maps its
+pages at $a000, where the overlay's own code is.
+
 ### The text in the REU: the page store
 
 The store is one of two, which `uilib_editstore.p8` chooses:
@@ -569,7 +703,12 @@ both use.
 `demo/edit.p8` (`make emu-c64 DEMO=edit`) is an editor: F1 or C=-O opens
 a file, F3 or C=-S saves it, F5 Save as, F7 a new text, C=-Z undoes (not
 on the VIC-20, which has no room for it), STOP or C=-Q quits, and it asks
-before a changed text is lost.  Checked in VICE on the C64: typing,
+before a changed text is lost.  C=-F finds (it asks what), C=-G finds the
+next and C=-H the one before, C=-L goes to a line, and the cursor's line
+and column are on the right of the message row (not on the VIC-20 and
+the PET, which have no room for them).  `test/edit.uictl` checks them
+(`make test`), and they were tried on the X16 in ISO, with a Latin-1
+capital and a text longer than the window.  Checked in VICE on the C64: typing,
 moving, saving, opening and scrolling both ways, and undo.  It has about
 20 KB for the text on the C64, but only about 3 KB on the PET and 1.8 KB
 on the VIC-20 (too little there for the undo log).
@@ -579,8 +718,10 @@ page store and has its file commands in an overlay, as a program with
 both would; its overlay file, `build/edit-c64reu.non`, goes on the disk
 with it.  Checked in VICE with a 512 KB REU: an 11 KB file read into the
 pages, changed, saved and compared on the host, undo and redo, and the
-message without an REU.  The program ends at about $b400, so three
-pages of cache fit below $c000.  The C128's REU build keeps the gap
+message without an REU.  The program ends at about $b800, so two
+pages of cache fit below $c000: Find and Go to line are in a second
+overlay, with the editor's and the store's subroutines that only they
+use (the `%overlay 2` line in `demo/edit.p8`).  The C128's REU build keeps the gap
 buffer, without overlays: with the page store it does not fit below the
 C128's overlay window at $b000 (`demo/xmem/c128/`).
 

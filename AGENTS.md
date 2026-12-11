@@ -217,8 +217,11 @@ next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
 Settings), message boxes (File, About; STOP on the desktop), a status
 line (F1, F3, F5, F7), the log in a text view (F7) and the file picker
 (File, Open, or F3), which shows the chosen file in a text view.  `edit` is an editor (F1 open, F3
-save, F5 save as, F7 new, C=-Z undo, STOP quit); its C64 REU build has the
-page store and an overlay, so it starts from a disk with its `.non` file
+save, F5 save as, F7 new, C=-Z undo, C=-F find, C=-G and C=-H the next and
+the one before, C=-L go to line, STOP quit; the line:column on the right
+of the message row); its C64 REU build has the page store and overlays
+(the file commands, and Find and Go to with the editor's subroutines for
+them), so it starts from a disk with its `.non` file
 (`make emu-c64reu DEMO=edit`).  Typing in it with `-keybuf` works
 like the other demos.  For the
 file picker, attach a disk: `-8 disk.d64` (on `xpet` also

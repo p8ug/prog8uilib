@@ -1,5 +1,7 @@
-# make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), and C=-Q
-# with changes, which asks before it ends
+# make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), the
+# position, find (C=-F, C=-G, C=-H), go to line (C=-L), a new text
+# (F7), and C=-Q with
+# changes, which asks before it ends
 wait f1 open
 line Hello world
 type second line
@@ -14,6 +16,60 @@ key c=-z
 expect |second line
 key c=-z
 absent second lin
+# the cursor's line and column, on the right of the message row
+# (uilib.edit_on_move, edit_line(), edit_col())
+key clr
+expect 1:1 
+key down right right
+expect 2:3 
+# C=-F asks what to find (edit_find(): capitals and small letters the
+# same); C=-G finds the next, after going round the end of the text
+key c=-f
+wait find:
+line WORLD
+expect 1:7 
+key c=-g
+expect 1:7 
+key c=-f
+wait find:
+key del del del del del
+line l
+expect 1:10
+key c=-g
+expect 2:8 
+key c=-g
+expect 1:3 
+# C=-H finds the one before, round the start of the text
+key c=-h
+expect 2:8 
+key c=-h
+expect 1:10
+key c=-f
+wait find:
+key del
+line xyz
+wait not found
+expect 1:10
+# C=-L goes to a line (edit_goto()): past the end is the last line
+key c=-l
+wait line:
+line 9
+expect 2:1 
+key c=-l
+wait line:
+line 1
+expect 1:1 
+# F7, a new text (edit_new(), which edit_load() starts with), leaves
+# nothing of the old one: it is not changed, the cursor is at 1:1, and
+# there is nothing to undo
+key f7
+wait Save the changes
+key d
+wait new text
+expect 1:1 
+key c=-z
+wait nothing to undo
+type x
 # C=-Q asks about the changes; D discards them and the program ends
 key c=-q
 wait Save the changes

@@ -47,8 +47,8 @@ uilib {
     bool edit_full                  ; every row has to be drawn again
     ; set by edit_load() when the file did not all fit
     bool edit_cut
-    ; a line's characters, to draw them
-    ^^ubyte edit_line = memory("uilib_edit_line", 256, 0)
+    ; a line's characters, to draw them (and edit_find()'s piece of text)
+    ^^ubyte edit_chars = memory("uilib_edit_line", 256, 0)
     ; what the last key did, for undo: EDIT_MOVED, EDIT_TYPED, EDIT_DELETED
     ubyte edit_doing
     const ubyte EDIT_MOVED = 0
@@ -58,6 +58,24 @@ uilib {
     ; its memory (if there is four times as much); 0: no undo.  Set it
     ; before edit_init().  The page store keeps the log in its pages.
     uword edit_undo_size = 1024
+
+    ; ---- the cursor's position, for a status line ----
+    ; edit_run() sets edit_moved, before it waits for a key, when the
+    ; cursor moved or the text changed since it last looked (and when it
+    ; starts); the program clears it.  If edit_on_move is not 0, edit_run()
+    ; then also calls the subroutine at that address (&main.show_position):
+    ; it can draw the position (edit_line(), edit_col()) while the editor
+    ; waits.
+    bool edit_moved
+    uword edit_on_move = 0
+    uword edit_seen_cursor          ; what edit_run() saw last
+    uword edit_seen_changes
+    ; a line start whose line number (from 0) is known, NONE when there is
+    ; none: edit_line() counts from there
+    uword edit_known_at = uilib_store.NONE
+    uword edit_known_line
+    ; the rows of text in the window, from the last edit_run()
+    ubyte edit_rows
 
     ; the text goes in the memory from start up to top, empty at first.
     ; The page store needs only a few pages of it (uilib_pagemem.SLOTS, of
@@ -86,6 +104,9 @@ uilib {
         edit_left = 0
         edit_goal = 0
         edit_doing = EDIT_MOVED
+        edit_known_at = uilib_store.NONE
+        edit_moved = true
+        edit_cut = false
     }
 
     ; undoes the last run of typing or of deleting, or redoes it if it was
@@ -115,7 +136,6 @@ uilib {
     ; fit is cut off, and edit_cut says so.
     sub edit_load(str name) -> bool {
         edit_new()
-        edit_cut = false
         ; (not logged for undo: loaded() makes it a new text)
         uilib_store.undo_off = true
         read_file_open(name)
@@ -178,6 +198,8 @@ uilib {
         window(&&edit_window)
 
         edit_full = true
+        edit_rows = ev.height - 2
+        edit_seen_cursor = uilib_store.NONE
         ubyte old_row
         uword old_line
         repeat {
@@ -195,6 +217,7 @@ uilib {
             }
             old_row = edit_row
             old_line = line
+            edit_note_move()
             ubyte key = getkey()
             if not edit_key(key)
                 return key
@@ -340,10 +363,10 @@ uilib {
             if count > edit_left {
                 count = min(count - edit_left, inner as uword)
                 drawn = lsb(count)
-                void uilib_store.copy_out(line + edit_left, count, edit_line)
+                void uilib_store.copy_out(line + edit_left, count, edit_chars)
                 ubyte i = 0
                 while i < drawn {
-                    put(col + i, row, screen_char(edit_line[i]), style.color)
+                    put(col + i, row, screen_char(edit_chars[i]), style.color)
                     i++
                 }
             }
@@ -353,8 +376,243 @@ uilib {
             ubyte c = lsb(cursor_col - edit_left)
             ubyte ch = SPACE
             if c < drawn
-                ch = screen_char(edit_line[c])
+                ch = screen_char(edit_chars[c])
             put_rev(col + c, row, ch, style.color, true)
         }
+    }
+
+    ; (edit_run()) sets edit_moved and calls edit_on_move when the cursor
+    ; or the text changed
+    sub edit_note_move() {
+        uword cursor = uilib_store.get_mark(EDIT_CURSOR)
+        if cursor == edit_seen_cursor and uilib_store.changes == edit_seen_changes
+            return
+        edit_seen_cursor = cursor
+        edit_seen_changes = uilib_store.changes
+        edit_moved = true
+        if edit_on_move != 0
+            void call(edit_on_move)
+    }
+
+    ; the cursor's line, from 1.  Counted from the line whose number it
+    ; knew from the last call, so that it is cheap after a key.  When the
+    ; text changed before that line (a line joined above it, undo), it
+    ; counts from the start: the page store from its pages' counts, the
+    ; gap buffer through the text.
+    sub edit_line() -> uword {
+        uword at = uilib_store.line_start(uilib_store.get_mark(EDIT_CURSOR))
+        if edit_known_at == uilib_store.NONE or uilib_store.change_start < edit_known_at {
+            if uilib_store.PAGED
+                edit_known_line = uilib_store.line_number(at)
+            else
+                edit_known_line = edit_count_lines(0, at)
+        } else if at >= edit_known_at
+            edit_known_line += edit_count_lines(edit_known_at, at)
+        else
+            edit_known_line -= edit_count_lines(at, edit_known_at)
+        edit_known_at = at
+        ; (changes from here on are measured against this line)
+        uilib_store.change_reset()
+        return edit_known_line + 1
+    }
+
+    ; the line ends from start up to end
+    sub edit_count_lines(uword start, uword end) -> uword {
+        uword count = 0
+        repeat {
+            start = uilib_store.find_next(uilib_store.eol, start, end)
+            if start >= end
+                return count
+            count++
+            start++
+        }
+    }
+
+    ; the cursor's column, from 1 (the characters before it in its line,
+    ; and one)
+    sub edit_col() -> uword {
+        uword cursor = uilib_store.get_mark(EDIT_CURSOR)
+        return cursor - uilib_store.line_start(cursor) + 1
+    }
+
+    ; puts the cursor in line `line` at column `col` (both from 1): a line
+    ; past the end is the last line, a column past the line's end is its
+    ; end.  The window shows it with a few lines before it (when it was
+    ; not in the window) at the next edit_run().  False when the text is
+    ; empty.
+    sub edit_goto(uword line, uword col) -> bool {
+        if uilib_store.length() == 0
+            return false
+        if line != 0
+            line--
+        if col != 0
+            col--
+        uword at = uilib_store.line_offset(line)
+        edit_known_at = at          ; (the line's number is known now)
+        if at == uilib_store.NONE
+            at = uilib_store.line_start(uilib_store.length())
+        edit_known_line = line
+        uilib_store.change_reset()
+        edit_place(at + min(col, uilib_store.line_end(at) - at))
+        return true
+    }
+
+    ; (edit_goto(), edit_find()) the cursor to position, the window over it
+    ; if it is not in it already: with a third of the window's lines
+    ; before it
+    sub edit_place(uword position) {
+        edit_doing_now(EDIT_MOVED)
+        uilib_store.set_mark(EDIT_CURSOR, position)
+        uword at = uilib_store.line_start(position)
+        edit_goal = position - at
+        edit_full = true
+        edit_moved = true
+        uword top = uilib_store.line_start(uilib_store.get_mark(EDIT_TOP))
+        uword pos
+        if at >= top {
+            pos = top
+            repeat edit_rows {
+                if pos == at
+                    return          ; in the window
+                pos = uilib_store.next_line(pos)
+                if pos == uilib_store.NONE
+                    break
+            }
+        }
+        top = at
+        repeat edit_rows / 3 {
+            pos = uilib_store.prev_line(top)
+            if pos == uilib_store.NONE
+                break
+            top = pos
+        }
+        uilib_store.set_mark(EDIT_TOP, top)
+    }
+
+    ; ---- find ----
+    const ubyte EDIT_FIND_MAX = 32
+    ubyte[EDIT_FIND_MAX] edit_pattern   ; what edit_find() looks for
+    ubyte edit_pattern_len
+    bool edit_ignore_case
+
+    ; looks for pattern (1 to EDIT_FIND_MAX characters, within a line) from
+    ; the cursor: forward, the first that starts after it; backward, the
+    ; last that starts before it.  At the end of the text it goes on from
+    ; the other end, once.  Puts the cursor at the start of what it found,
+    ; and the window over it at the next edit_run().  False when there is
+    ; none: the cursor stays.  ignore_case: a-z and A-Z are the same (and
+    ; in ISO the Latin-1 letters).  The text is read through the store a
+    ; piece at a time into edit_chars, never where its pages are.
+    sub edit_find(str pattern, bool forward, bool ignore_case) -> bool {
+        ubyte n = strings.length(pattern)
+        if n == 0 or n > EDIT_FIND_MAX
+            return false
+        edit_ignore_case = ignore_case
+        ubyte i
+        for i in 0 to n - 1 {
+            ubyte ch = pattern[i]
+            if ch == uilib_store.eol
+                return false
+            if ignore_case
+                ch = edit_fold(ch)
+            edit_pattern[i] = ch
+        }
+        edit_pattern_len = n
+        uword cursor = uilib_store.get_mark(EDIT_CURSOR)
+        uword length = uilib_store.length()
+        ; the end of the matches that start at or before (forward) or
+        ; before (backward) the cursor
+        if not forward
+            cursor--
+        uword end = length
+        if length - cursor > n
+            end = cursor + n
+        uword found = uilib_store.NONE
+        if forward {
+            if cursor < length
+                found = edit_find_forward(cursor + 1, length)
+            if found == uilib_store.NONE
+                found = edit_find_forward(0, end)
+        } else {
+            cursor++
+            if cursor != 0
+                found = edit_find_backward(0, end)
+            if found == uilib_store.NONE
+                found = edit_find_backward(cursor, length)
+        }
+        if found == uilib_store.NONE
+            return false
+        edit_place(found)
+        return true
+    }
+
+    ; the first match that starts at or after start and ends at or before
+    ; end, or NONE: the text in pieces of up to 256 bytes, each piece
+    ; starting where a match could start that the last one did not hold
+    sub edit_find_forward(uword start, uword end) -> uword {
+        ubyte n = edit_pattern_len
+        while end > start and end - start >= n {
+            uword count = min(end - start, 256)
+            void uilib_store.copy_out(start, count, edit_chars)
+            ubyte last = lsb(count - n)
+            ubyte i = 0
+            repeat {
+                if edit_match(i)
+                    return start + i
+                if i == last
+                    break
+                i++
+            }
+            start += count - n + 1
+        }
+        return uilib_store.NONE
+    }
+
+    ; the last match that starts at or after start and ends at or before
+    ; end, or NONE
+    sub edit_find_backward(uword start, uword end) -> uword {
+        ubyte n = edit_pattern_len
+        while end > start and end - start >= n {
+            uword count = min(end - start, 256)
+            uword from = end - count
+            void uilib_store.copy_out(from, count, edit_chars)
+            ubyte i = lsb(count - n)
+            repeat {
+                if edit_match(i)
+                    return from + i
+                if i == 0
+                    break
+                i--
+            }
+            end = from + n - 1
+        }
+        return uilib_store.NONE
+    }
+
+    ; the pattern is in edit_chars at offset
+    sub edit_match(ubyte offset) -> bool {
+        ubyte i
+        for i in 0 to edit_pattern_len - 1 {
+            ubyte ch = edit_chars[offset + i]
+            if edit_ignore_case
+                ch = edit_fold(ch)
+            if ch != edit_pattern[i]
+                return false
+        }
+        return true
+    }
+
+    ; a letter in one case, for edit_find()'s ignore_case.  ISO: A-Z and
+    ; the Latin-1 capitals ($c0-$de, not $d7) become small letters.
+    ; PETSCII: the capitals ($c1-$da, and $61-$7a) become $41-$5a.
+    sub edit_fold(ubyte ch) -> ubyte {
+        if ISO {
+            if (ch >= 'A' and ch <= 'Z') or (ch >= $c0 and ch <= $de and ch != $d7)
+                return ch | $20
+            return ch
+        }
+        if (ch >= $c1 and ch <= $da) or (ch >= $61 and ch <= $7a)
+            return ch & $5f
+        return ch
     }
 }

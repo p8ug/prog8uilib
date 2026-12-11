@@ -142,7 +142,7 @@ uilib {
 
     ; the REU's text is read a page at a time
     const uword TEXT_CACHE_SIZE = 256
-    ^^ubyte text_cache = memory("uilib_text_cache", if XMEM TEXT_CACHE_SIZE else 1, 256)
+    ^^ubyte text_cache = memory("uilib_text_cache", if XMEM TEXT_CACHE_SIZE else 1, if XMEM 256 else 1)
     ^^TextBuffer text_cache_buffer = NULL   ; whose page it has
     uword text_cache_page                   ; its first position
 

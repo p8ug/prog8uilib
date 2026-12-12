@@ -674,6 +674,65 @@ and the position bring in) may be in an overlay on the C64, as in the
 demo's REU build, but not on the X16: there the page store maps its
 pages at $a000, where the overlay's own code is.
 
+### Syntax highlighting
+
+The editor colours the text with a highlighter that the program brings,
+with p8vi's interface (p8vi's `docs/HIGHLIGHT.md`).  uilib's own
+`src/uilib_highlight.p8` does nothing (`ENABLED` false), and then no
+code for it is in the program.  A program puts its own
+`uilib_highlight.p8` in a directory before uilib's in `-srcdirs`
+(`p8lib srcdirs -own` takes it: `p8lib.toml` lets a program replace
+the module), with the block `uilib_highlight`:
+
+    uilib_highlight {
+        const bool ENABLED = true
+        sub row(ubyte state, pointer text, ubyte n, bool line_end, pointer colours) -> ubyte
+        sub sync(uword position) -> ubyte
+    }
+
+- `row()` gives the `n` characters at `text` (as they are in the text,
+  PETSCII or ISO, without the line's end) their colours, 0-15, one per
+  character at `colours`, starting in `state` (one byte that the
+  highlighter gives a meaning to, 0 for nothing: inside a comment, a
+  string), and returns the state they end in.  `line_end` is true for
+  the piece that ends the line.
+- `sync(position)` gives the state that the line at `position` starts
+  in, from the text before it (`uilib_store.get()`,
+  `uilib_store.copy_out()`).  It must agree with `row()`.
+- `uilib.edit_plain` is the window's colour, for plain text.
+
+What differs from p8vi: uilib's editor does not wrap lines, it scrolls
+a long one sideways, so a "row" of p8vi's is a piece of a line here.
+`row()` is given each line whole, in pieces of up to 255 characters:
+the part left of the window, the part in it, which it colours, and the
+part right of it, so that a comment that starts right of the window
+still colours the lines below.  An empty line, or one whose end is all
+left of the window, comes as a piece of 0 characters with `line_end`.
+So the same rule holds as in p8vi: colour from the characters and the
+state only, however a line is cut.  The highlighter's names are
+`uilib_highlight`, `uilib_store` and `uilib.edit_plain` instead of
+p8vi's `highlight`, `buffer` and `hlscreen.plain`; the rest of a
+highlighter for p8vi works as it is.
+
+The editor keeps the state that each row of the window starts in.  A
+key that changes a line draws again the rows below it that now start
+in another state (typing `/*` colours the rest as a comment, deleting
+it colours it back).  `sync()` is called when the window is drawn whole
+and its top line is not the one it was, or one line down, or the text
+was changed other than by `edit_run()`'s keys (`edit_undo()`,
+`edit_load()`, the program).  A long text wants a `sync()` that keeps
+the state at a few places.  The colour put on the screen is the
+highlighter's with the window's background (the X16).
+
+It costs about 1050 bytes of code on the C64 and the X16, and 320 bytes
+of buffers (`uilib_edit_colours`, `uilib_edit_hl`); p8vi's test
+highlighter about 500 more.  The highlighter is called for every line
+drawn: keep it in the main program.  `make` builds the edit demo with
+p8vi's test highlighter (`test/highlight/uilib_highlight.p8`: `[ ]`
+comments that nest, `"` strings and `;` comments to the end of the
+line, digits): `build/edit-c64hl.prg` and `build/edit-cx16hl.prg` (ISO),
+tried in VICE and x16emu.
+
 ### The text in the REU: the page store
 
 The store is one of two, which `uilib_editstore.p8` chooses:

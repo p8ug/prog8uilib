@@ -19,8 +19,12 @@
 ;
 ; Lines end with '\n' (uilib_store.eol), and the text is in the program's
 ; encoding, as it is on the disk.
+;
+; A program's highlighter (its own uilib_highlight.p8, with ENABLED true)
+; colours the text: see uilib_highlight.p8 and the README.
 %import uilib_files
 %import uilib_editstore
+%import uilib_highlight
 
 uilib {
 %option merge
@@ -77,6 +81,17 @@ uilib {
     ; the rows of text in the window, from the last edit_run()
     ubyte edit_rows
 
+    ; ---- syntax highlighting (uilib_highlight.ENABLED) ----
+    const bool EDIT_HL = uilib_highlight.ENABLED
+    ubyte edit_plain                ; the window's text colour (0-15)
+    ; the colours of a piece of a line, and the state that each row of the
+    ; window starts in (and the one after the last row ends in)
+    ^^ubyte edit_colours = memory("uilib_edit_colours", if EDIT_HL 256 else 1, 1)
+    ^^ubyte edit_hl_starts = memory("uilib_edit_hl", if EDIT_HL 64 else 1, 1)
+    uword edit_hl_top = uilib_store.NONE    ; the top line they were drawn for
+    uword edit_hl_next                      ; and the line after it
+    uword edit_hl_changes                   ; uilib_store.changes for them
+
     ; the text goes in the memory from start up to top, empty at first.
     ; The page store needs only a few pages of it (uilib_pagemem.SLOTS, of
     ; 1 KB), and finds the rest in extended memory: it is false there when
@@ -107,6 +122,7 @@ uilib {
         edit_known_at = uilib_store.NONE
         edit_moved = true
         edit_cut = false
+        edit_hl_top = uilib_store.NONE
     }
 
     ; undoes the last run of typing or of deleting, or redoes it if it was
@@ -199,6 +215,7 @@ uilib {
 
         edit_full = true
         edit_rows = ev.height - 2
+        edit_plain = style.color & 15
         edit_seen_cursor = uilib_store.NONE
         ubyte old_row
         uword old_line
@@ -212,8 +229,10 @@ uilib {
             } else {
                 ; only the row the cursor left and the row it is on
                 if old_row != edit_row
-                    edit_draw_row(ev, style, old_row, old_line, cursor)
-                edit_draw_row(ev, style, edit_row, line, cursor)
+                    void edit_draw_row(ev, style, old_row, old_line, cursor, if EDIT_HL edit_hl_starts[old_row] else 0)
+                ubyte state = edit_draw_row(ev, style, edit_row, line, cursor, if EDIT_HL edit_hl_starts[edit_row] else 0)
+                if EDIT_HL
+                    edit_hl_follow(ev, style, line, cursor, state)
             }
             old_row = edit_row
             old_line = line
@@ -221,6 +240,9 @@ uilib {
             ubyte key = getkey()
             if not edit_key(key)
                 return key
+            ; (a change at the cursor, in the window: the state at its top stays)
+            if EDIT_HL
+                edit_hl_changes = uilib_store.changes
         }
     }
 
@@ -338,35 +360,57 @@ uilib {
     sub edit_draw(^^EditView ev, ^^Style style) {
         uword line = uilib_store.get_mark(EDIT_TOP)
         uword cursor = uilib_store.get_mark(EDIT_CURSOR)
+        ubyte state = 0
+        if EDIT_HL
+            state = edit_hl_top_state(line)
         ubyte row = 0
         repeat ev.height - 2 {
-            edit_draw_row(ev, style, row, line, cursor)
+            if EDIT_HL
+                edit_hl_starts[row] = state
+            state = edit_draw_row(ev, style, row, line, cursor, state)
             if line != uilib_store.NONE
                 line = uilib_store.next_line(line)
             row++
         }
+        if EDIT_HL {
+            edit_hl_starts[row] = state
+            edit_hl_changes = uilib_store.changes
+        }
     }
 
     ; draws a row of the window: the line that starts at line (uilib_store.NONE:
-    ; below the end of the text), from column edit_left, with the cursor
-    sub edit_draw_row(^^EditView ev, ^^Style style, ubyte row, uword line, uword cursor) {
+    ; below the end of the text), from column edit_left, with the cursor.
+    ; With a highlighter, coloured from state, the state the line starts
+    ; in; returns the state it ends in.
+    sub edit_draw_row(^^EditView ev, ^^Style style, ubyte row, uword line, uword cursor, ubyte state) -> ubyte {
         ubyte inner = ev.width - 2
         ubyte col = ev.col + 1
         row += ev.row + 1
         ubyte drawn = 0
+        ubyte color = style.color
         uword cursor_col = uilib_store.NONE
+        uword after = 0
+        uword end = 0
         if line != uilib_store.NONE {
-            uword end = uilib_store.line_end(line)
+            end = uilib_store.line_end(line)
             if cursor >= line and cursor <= end
                 cursor_col = cursor - line
             uword count = end - line
+            ; (the highlighter sees the whole line: the part left of the window too)
+            if EDIT_HL
+                state = edit_hl_skip(line, line + min(edit_left, count), state, count <= edit_left)
             if count > edit_left {
                 count = min(count - edit_left, inner as uword)
                 drawn = lsb(count)
                 void uilib_store.copy_out(line + edit_left, count, edit_chars)
+                after = line + edit_left + count
+                if EDIT_HL
+                    state = uilib_highlight.row(state, edit_chars, drawn, after == end, edit_colours)
                 ubyte i = 0
                 while i < drawn {
-                    put(col + i, row, screen_char(edit_chars[i]), style.color)
+                    if EDIT_HL
+                        color = (style.color & $f0) | edit_colours[i]
+                    put(col + i, row, screen_char(edit_chars[i]), color)
                     i++
                 }
             }
@@ -378,6 +422,62 @@ uilib {
             if c < drawn
                 ch = screen_char(edit_chars[c])
             put_rev(col + c, row, ch, style.color, true)
+        }
+        ; (and the part right of the window)
+        if EDIT_HL and drawn != 0 and after != end
+            state = edit_hl_skip(after, end, state, true)
+        return state
+    }
+
+    ; (highlighting) the state that the window's top line starts in: known
+    ; from the last drawing when the text did not change since but at the
+    ; cursor, and the top is the same or one line down; else from sync()
+    sub edit_hl_top_state(uword line) -> ubyte {
+        ubyte state
+        if edit_hl_top != uilib_store.NONE and uilib_store.changes == edit_hl_changes and line == edit_hl_top
+            state = edit_hl_starts[0]
+        else if edit_hl_top != uilib_store.NONE and uilib_store.changes == edit_hl_changes and line == edit_hl_next
+            state = edit_hl_starts[1]
+        else
+            state = uilib_highlight.sync(line)
+        edit_hl_top = line
+        edit_hl_next = uilib_store.next_line(line)
+        return state
+    }
+
+    ; (highlighting) gives the highlighter the text from start up to end, a
+    ; piece at a time, without drawing it; returns the state it ends in.
+    ; line_end: end is the end of the line.
+    sub edit_hl_skip(uword start, uword end, ubyte state, bool line_end) -> ubyte {
+        ; (an empty line still ends: a piece of 0 characters)
+        if start == end {
+            if line_end
+                state = uilib_highlight.row(state, edit_chars, 0, true, edit_colours)
+            return state
+        }
+        while start != end {
+            ubyte n = lsb(min(end - start, 255))
+            void uilib_store.copy_out(start, n, edit_chars)
+            start += n
+            state = uilib_highlight.row(state, edit_chars, n, line_end and start == end, edit_colours)
+        }
+        return state
+    }
+
+    ; (highlighting) after the cursor's row was drawn, ending in state: the
+    ; rows below it that now start in another state are drawn again
+    sub edit_hl_follow(^^EditView ev, ^^Style style, uword line, uword cursor, ubyte state) {
+        ubyte row = edit_row + 1
+        repeat {
+            if state == edit_hl_starts[row]
+                return
+            edit_hl_starts[row] = state
+            if row == edit_rows
+                return
+            if line != uilib_store.NONE
+                line = uilib_store.next_line(line)
+            state = edit_draw_row(ev, style, row, line, cursor, state)
+            row++
         }
     }
 

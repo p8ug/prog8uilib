@@ -9,9 +9,9 @@ prog8 = "14"             # the oldest version of the language this is written fo
 # src/store/README.md is about keeping the store's copy: not for users.
 docs = ["README.md"]
 # modules a program may have its own of, in a directory of its own (p8lib
-# srcdirs -own): which store the editor keeps its text in, and the feature
-# switches
-replaceable = ["uilib_editstore", "uilib_features"]
+# srcdirs -own): which store the editor keeps its text in, the feature
+# switches, and the editor's highlighter
+replaceable = ["uilib_editstore", "uilib_features", "uilib_highlight"]
 
 [targets]
 c128 = ["src/c128", "src/cbm", "src/store/c128", "src/store"]

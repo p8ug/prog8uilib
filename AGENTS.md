@@ -39,7 +39,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
     `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`), and
     the Commander X16's ISO builds `build/<demo>-cx16iso.prg` (`-encoding
     iso`: `uilib.ISO`, the README's "ISO on the Commander X16").
-    `make check` checks those too (`make check-xmem`, `make check-iso`).
+    `make check` checks those too (`make check-xmem`, `make check-iso`),
+    and the edit demo with `test/highlight`'s highlighter in front of the
+    library's (`build/edit-c64hl.prg`, `build/edit-cx16hl.prg` in ISO;
+    `make check-hl`; the README's "Syntax highlighting").
   - `make emu-<target>` builds one machine's demo and runs it in its
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
@@ -58,7 +61,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   line, text views and file picker in `src/uilib_menu.p8`,
   `src/uilib_input.p8`, `src/uilib_list.p8`, `src/uilib_dialog.p8`,
   `src/uilib_status.p8`, `src/uilib_text.p8`, `src/uilib_files.p8` and
-  `src/uilib_edit.p8` (the editor), and the
+  `src/uilib_edit.p8` (the editor, with `src/uilib_highlight.p8`, the
+  highlighter that does nothing, which a program replaces), and the
   switches of optional features in `src/uilib_features.p8`.  `src/store/`
   is a copy of p8vi's text store (its gap buffer and page store), which
   the editor uses (`uilib_editstore.p8` chooses which; the REU builds take

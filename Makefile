@@ -14,6 +14,8 @@
 # emu-<t>:      builds a demo for one machine and runs it in an emulator;
 #               DEMO=windows (or menus, the default) chooses the demo
 # check-xmem:   a syntax check of the extended memory builds
+# check-hl:     a syntax check of the editor demo with test/highlight's
+#               highlighter (build/edit-c64hl.prg, build/edit-cx16hl.prg)
 # emu-<t>reu:   the extended memory build of a demo (c64reu, c128reu), run
 #               with an REU of EMU_REUSIZE KB
 # disk:         a C64 disk image with the C64 demos
@@ -153,14 +155,28 @@ $(foreach d,$(DEMOS),$(eval $(call DEFINE_ISO_DEMO,$(d))))
 check-iso:
 	$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(cx16_SRCDIRS) -target cx16 -encoding iso demo/$(d).p8 &&) true
 
+# The editor demo with a highlighter: test/highlight's uilib_highlight.p8
+# in front of the library's (which does nothing), build/edit-c64hl.prg and
+# build/edit-cx16hl.prg (ISO, as nk's X16 build).
+HL_SRCDIR := $(CURDIR)/test/highlight
+build/edit-c64hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/c64/*.p8 test/highlight/*.p8) | build
+	$(PCC) -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
+build/edit-cx16hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/cx16/*.p8 test/highlight/*.p8) | build
+	$(PCC) -srcdirs $(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
+PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
+
+check-hl:
+	$(PCC) -check -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 demo/edit.p8 && \
+	$(PCC) -check -srcdirs $(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
+
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
-check: $(addprefix check-,$(TARGETS)) check-xmem check-iso
+check: $(addprefix check-,$(TARGETS)) check-xmem check-iso check-hl
 
 build:
 	$(MD) build

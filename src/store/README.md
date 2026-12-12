@@ -1,8 +1,10 @@
 # The text store
 
 These files are p8vi's text store, its gap buffer and its page store,
-copied from p8vi (`src/`, commit `0b2f311`) and renamed for p8lib, whose
-rules say that a library's files and blocks are named after it:
+copied from p8vi (`src/`, commit `0b2f311`; the same up to `fc17bf0`,
+which added the highlighting hook to p8vi's editor, not to the store) and
+renamed for p8lib, whose rules say that a library's files and blocks are
+named after it:
 
 | p8vi                   | uilib                        | block           |
 |------------------------|------------------------------|-----------------|

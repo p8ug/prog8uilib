@@ -80,10 +80,11 @@ uilib {
     }
 
     ; the next key from the keyboard scanner (KEYBOARD), with key_mods the
-    ; modifiers held when it went down.  On the two cursor keys right
-    ; shift gives the other direction and left shift is MOD_SHIFT (it
-    ; selects); on the other keys either shift is MOD_SHIFT, and right
-    ; shift is MOD_RSHIFT too.  A letter with C= or CTRL is the letter.
+    ; modifiers held when it went down.  On the two cursor keys of the
+    ; C64, VIC-20 and C128 right shift gives the other direction and left
+    ; shift is MOD_SHIFT (it selects); on the other keys either shift is
+    ; MOD_SHIFT, and right shift is MOD_RSHIFT too.  A letter with C= or
+    ; CTRL is the letter, and ESC (the X16) is STOP.
     ; (The scanner leaves the KERNAL's buffer empty; a key put there by a
     ; program or an emulator is read too, with the modifiers in the
     ; KERNAL's SHFLAG ($028d), which only a program writes while the
@@ -98,12 +99,17 @@ uilib {
                 typed = cbm.GETIN2()
                 if typed != 0 {
                     key_mods = key_modifiers()
+                    if typed == $1b
+                        return KEY_ESCAPE
                     return command_letter(typed)
                 }
                 continue
             }
+            if typed == $1b
+                typed = KEY_ESCAPE
             key_mods = mods & (MOD_SHIFT | MOD_CBM | MOD_CTRL | MOD_RSHIFT)
-            if key == KEY_RIGHT or key == KEY_DOWN {
+            ; (the X16 has four cursor keys of its own)
+            if sys.target != 16 and (key == KEY_RIGHT or key == KEY_DOWN) {
                 key_mods &= ~MOD_RSHIFT
                 if mods & keyboard.SHIFT_RIGHT != 0
                     return key | $80            ; left, up

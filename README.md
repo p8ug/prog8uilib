@@ -109,12 +109,12 @@ The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
 itself for that), so with it both are `MOD_SHIFT`.  The F256's modifiers
 are not read yet.
 
-### The keyboard scanner (C64)
+### The keyboard scanner (C64, VIC-20, X16)
 
-On the C64 uilib reads the keyboard with the compiler's scanner
-(`%import keyboard`, `USE_KEYBOARD` in `uilib_features`, on where
-`keyboard.AVAILABLE`: the C64 and the VIC-20 for now; about 1.5 KB),
-not the KERNAL:
+On the C64, the VIC-20 and the Commander X16 uilib reads the keyboard
+with the compiler's scanner (`%import keyboard`, `USE_KEYBOARD` in
+`uilib_features`, on where `keyboard.AVAILABLE`; about 1.5 KB), not the
+KERNAL:
 
 - the modifiers are those held when the key went down, not when it was
   read;
@@ -124,6 +124,11 @@ not the KERNAL:
   is `MOD_SHIFT`, and right shift adds `MOD_RSHIFT` (8);
 - every CTRL letter comes through, CTRL-S too, and a letter with C= or
   CTRL is the letter without a table.
+
+On the X16 the cursor keys are four keys, so right shift with one is
+`MOD_SHIFT` and `MOD_RSHIFT`, as on the other keys; ESC is STOP, as with the KERNAL; an
+ISO program takes its keys from the KERNAL's ISO tables (`uilib.init()`
+sets `kdev.table_set`).  STOP is the Pause key there.
 
 `uilib.init()` turns it on, and the program turns it off before it ends
 with `uilib.done()` (which does nothing without the scanner):
@@ -379,7 +384,7 @@ left out of the program, code and buffer.
 |---|---|---|
 | `USE_XMEM` | `xmem.OVERLAYS` | the save stack and text buffers in the REU (below) |
 | `XMEM_SAVE_SIZE` | 16384 | extended memory bytes for the save stack |
-| `USE_KEYBOARD` | `keyboard.AVAILABLE` (the C64) | the keyboard scanner (about 1.5 KB) |
+| `USE_KEYBOARD` | `keyboard.AVAILABLE` (the C64, VIC-20, X16) | the keyboard scanner (about 1.5 KB) |
 | `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
 | `USE_CLIPBOARD` | on | the edit keys and the clipboard (about 400 bytes) |
 | `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |

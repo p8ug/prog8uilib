@@ -90,6 +90,9 @@ uilib {
     sub init_platform() {
         if ISO {
             txt.iso()
+            ; the keyboard scanner's keys from the KERNAL's ISO tables
+            if KEYBOARD
+                kdev.table_set = kdev.TABLES_ISO
             background = txt.getclr(0, 0) >> 4
             theme1 = iso_theme_ascii
             theme2 = iso_theme_ascii

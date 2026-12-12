@@ -17,14 +17,18 @@
 ; edit_undo() undoes the last run of typing or of deleting, and redoes it
 ; when it is called again (the program gives it a key: C=-Z in the demo).
 ;
-; Lines end with '\n' (uilib_store.eol), and the text is in the program's
-; encoding, as it is on the disk.
+; Lines end with the file's own line end (uilib_store.eol: CR or LF, and
+; a CR LF file's as CR), found when it is read, so that it is written back
+; as it was; a new text's is '\n'.  The text is in the program's encoding,
+; as it is on the disk, or translated from the other character set when
+; the program says so (edit_foreign).
 ;
 ; A program's highlighter (its own uilib_highlight.p8, with ENABLED true)
 ; colours the text: see uilib_highlight.p8 and the README.
 %import uilib_files
 %import uilib_editstore
 %import uilib_highlight
+%import uilib_charset
 
 uilib {
 %option merge
@@ -81,6 +85,26 @@ uilib {
     ; the rows of text in the window, from the last edit_run()
     ubyte edit_rows
 
+    ; ---- line ends and the character set of the file ----
+    ; the text's line end: EDIT_CR, EDIT_LF, or EDIT_CRLF (as CR in the
+    ; text).  edit_load() sets it from the first line end in the file
+    ; (and leaves it when there is none), edit_new() to
+    ; edit_new_line_end, and edit_save() writes it.  edit_set_line_end()
+    ; changes it.
+    const ubyte EDIT_CR = 0
+    const ubyte EDIT_LF = 1
+    const ubyte EDIT_CRLF = 2
+    const ubyte EDIT_UNKNOWN = 255
+    ubyte edit_line_end
+    ; a new text's line end: '\n', which is CR on the Commodore machines
+    ; in PETSCII and in ISO (an ISO program that wants LF sets EDIT_LF)
+    ubyte edit_new_line_end = if '\n' == $0a EDIT_LF else EDIT_CR
+    ; the file is in the other character set: ASCII in a PETSCII program,
+    ; PETSCII in an ISO one (uilib_features.USE_CHARSET).  The program sets
+    ; it, edit_load() translates the file into the program's set, and
+    ; edit_save() back; nothing else changes it.
+    bool edit_foreign
+
     ; ---- syntax highlighting (uilib_highlight.ENABLED) ----
     const bool EDIT_HL = uilib_highlight.ENABLED
     ubyte edit_plain                ; the window's text colour (0-15)
@@ -108,13 +132,18 @@ uilib {
         uilib_store.init(start, top)
         if not uilib_store.usable
             return false
-        uilib_store.eol = '\n'
         edit_new()
         return true
     }
 
     ; an empty text
     sub edit_new() {
+        uilib_store.eol = '\n'
+        if uilib_features.USE_LINE_ENDS and edit_new_line_end <= EDIT_CRLF {
+            edit_line_end = edit_new_line_end
+            if edit_line_end == EDIT_LF
+                uilib_store.eol = $0a
+        }
         uilib_store.clear()
         edit_left = 0
         edit_goal = 0
@@ -155,6 +184,8 @@ uilib {
         ; (not logged for undo: loaded() makes it a new text)
         uilib_store.undo_off = true
         read_file_open(name)
+        ubyte found = EDIT_UNKNOWN      ; the file's line end
+        bool cr_last = false            ; the piece before ended with CR
         repeat {
             ^^ubyte room
             uword size
@@ -163,7 +194,31 @@ uilib {
                 edit_cut = true
                 break
             }
-            uilib_store.read_done(read_file_bytes(room, size))
+            uword count = read_file_bytes(room, size)
+            if uilib_features.USE_LINE_ENDS and count != 0 {
+                if found == EDIT_UNKNOWN {
+                    if cr_last
+                        found = edit_cr_or_crlf(room[0])
+                    else
+                        found = edit_find_line_end(room, count)
+                }
+                if uilib_features.USE_LINE_ENDS and found == EDIT_CRLF {
+                    ; (a pair split between two pieces: its LF starts this one)
+                    if cr_last and room[0] == $0a
+                        count = edit_drop_first(room, count)
+                    if count != 0 {
+                        cr_last = room[count - 1] == $0d
+                        count = uilib_charset.crlf_to_cr(room, count)
+                    }
+                } else
+                    cr_last = room[count - 1] == $0d
+                ; (the page store counts the lines as they come, with eol)
+                if found != EDIT_UNKNOWN
+                    uilib_store.eol = if found == EDIT_LF $0a else $0d
+            }
+            if uilib_features.USE_CHARSET and edit_foreign
+                uilib_charset.translate(room, count, if ISO uilib_charset.TO_ASCII else uilib_charset.TO_PETSCII)
+            uilib_store.read_done(count)
             if read_file_status != READ_MORE
                 break
         }
@@ -173,13 +228,54 @@ uilib {
             edit_new()
             return false
         }
+        ; (a CR at the very end, and no line end before it)
+        if uilib_features.USE_LINE_ENDS and found == EDIT_UNKNOWN and cr_last {
+            found = EDIT_CR
+            uilib_store.eol = $0d
+        }
+        if uilib_features.USE_LINE_ENDS and found != EDIT_UNKNOWN
+            edit_line_end = found
         ; a new text, not changed (the cursor goes to its start)
         void uilib_store.loaded(uilib_store.length())
         return true
     }
 
-    ; writes the text to a file of that name, which it replaces.  False if
-    ; it could not be written.  After it was, uilib_store.modified is false.
+    ; (edit_load) the line end of a file from the first CR or LF in count
+    ; bytes at p, or EDIT_UNKNOWN when there is none, or only a CR at the
+    ; end (the next piece's first byte tells)
+    sub edit_find_line_end(^^ubyte p, uword count) -> ubyte {
+        while count != 0 {
+            if p[0] == $0a
+                return EDIT_LF
+            if p[0] == $0d {
+                if count == 1
+                    return EDIT_UNKNOWN
+                return edit_cr_or_crlf(p[1])
+            }
+            p++
+            count--
+        }
+        return EDIT_UNKNOWN
+    }
+
+    ; (edit_load) a CR, and the byte after it
+    sub edit_cr_or_crlf(ubyte next) -> ubyte {
+        if uilib_features.USE_LINE_ENDS and next == $0a
+            return EDIT_CRLF
+        return EDIT_CR
+    }
+
+    ; (edit_load) takes the first of count bytes at p away
+    sub edit_drop_first(^^ubyte p, uword count) -> uword {
+        count--
+        uword i = 0
+        while i != count {
+            p[i] = p[i + 1]
+            i++
+        }
+        return count
+    }
+
     sub edit_save(str name) -> bool {
         write_file_open(name)
         ubyte chunk
@@ -187,12 +283,70 @@ uilib {
             ^^ubyte bytes
             uword count
             bytes, count = uilib_store.chunk_read(chunk)
-            write_file_bytes(bytes, count)
+            ; (translated, or with CR LF: a piece at a time)
+            if (uilib_features.USE_LINE_ENDS and edit_line_end == EDIT_CRLF) or (uilib_features.USE_CHARSET and edit_foreign)
+                edit_write_pieces(bytes, count)
+            else
+                write_file_bytes(bytes, count)
         }
         if not write_file_close()
             return false
         uilib_store.modified = false
         return true
+    }
+
+    ; (edit_save) writes count bytes of the text at p a piece at a time
+    ; through edit_chars: translated into the other character set
+    ; (edit_foreign), with an LF after each CR (EDIT_CRLF)
+    sub edit_write_pieces(^^ubyte p, uword count) {
+        while count != 0 {
+            ubyte n = lsb(min(count, 128))
+            sys.memcopy(p, edit_chars, n)
+            p += n
+            count -= n
+            if uilib_features.USE_CHARSET and edit_foreign
+                uilib_charset.translate(edit_chars, n, if ISO uilib_charset.TO_PETSCII else uilib_charset.TO_ASCII)
+            if uilib_features.USE_LINE_ENDS and edit_line_end == EDIT_CRLF {
+                ; each line up to its CR, then the LF
+                ubyte start = 0
+                ubyte i = 0
+                while i != n {
+                    i++
+                    if edit_chars[i - 1] == $0d {
+                        write_file_bytes(edit_chars + start, i - start)
+                        write_file_bytes(&edit_lf, 1)
+                        start = i
+                    }
+                }
+                write_file_bytes(edit_chars + start, n - start)
+            } else
+                write_file_bytes(edit_chars, n)
+        }
+    }
+    ubyte edit_lf = $0a
+
+    ; changes the text's line end (EDIT_CR, EDIT_LF, EDIT_CRLF), for
+    ; edit_save(): when the character changes (CR, LF), every one in the
+    ; text is changed.  (Not undone by edit_undo().  Nothing without
+    ; uilib_features.USE_LINE_ENDS.)
+    sub edit_set_line_end(ubyte ending) {
+        if not uilib_features.USE_LINE_ENDS
+            return
+        ubyte eol = if ending == EDIT_LF $0a else $0d
+        if eol != uilib_store.eol {
+            ubyte chunk
+            for chunk in 0 to uilib_store.chunks() - 1 {
+                ^^ubyte bytes
+                uword count
+                bytes, count = uilib_store.chunk(chunk)
+                uilib_charset.translate(bytes, count, uilib_charset.SWAP_EOL)
+            }
+            uilib_store.eol = eol
+            uilib_store.modified = true
+            edit_full = true
+            edit_hl_top = uilib_store.NONE
+        }
+        edit_line_end = ending
     }
 
     ; edits the text in a window until a key that it does not take, and

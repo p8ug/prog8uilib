@@ -83,10 +83,12 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
   `USE_XMEM`, which defaults to `xmem.OVERLAYS`:
   on when the program has overlays in the REU; `USE_SHORTCUTS`,
-  `USE_CLIPBOARD`, the clipboard's and the file picker's sizes, with
+  `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
+  `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, with
   smaller defaults on the VIC-20).  A copy of the module (such as
-  `demo/xmem/uilib_features.p8`) must have every constant: add a new one
-  to both.  Code for one is written `if uilib.XMEM { ... }` (or
+  `demo/xmem/uilib_features.p8`, and `test/highlight/cx16/`'s for the
+  X16's highlight build) must have every constant: add a new one to all
+  of them.  Code for one is written `if uilib.XMEM { ... }` (or
   `if uilib.SAVE_XMEM`, for the screen under windows, which the C64
   and C128 copy with xrects: `SCREEN_IN_MEMORY`; `uilib.SAVE_COPY` on the
   X16 and MEGA65, a row at a time through xmem) so that it folds
@@ -205,8 +207,10 @@ Directories with some example code written in Prog8:
 After a change, run `make check`, `make` and `make test`: the scripts in
 `test/` (`test/<demo>.uictl`) typed into the C64 and C64 REU builds of
 their demos in VICE by `tools/uictl.py` (the README's "Testing with
-uictl"; the same script commands as nk's `nkctl.py`).  A new feature of
-a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
+uictl"; the same script commands as nk's `nkctl.py`).  After a change to
+the editor's file reading or writing also run `make test-files`
+(`tools/filetest.sh`: line ends and the character set, on the X16's
+testbench).  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
 the screens of a script's `screen` commands, for writing one.  Then run
 the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `oscii` (the C64 only: `EXTRA_DEMOS_c64` in the `Makefile`) shows the

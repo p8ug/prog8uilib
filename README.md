@@ -403,6 +403,8 @@ left out of the program, code and buffer.
 | `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
 | `USE_CLIPBOARD` | on | the edit keys and the clipboard (about 400 bytes) |
 | `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |
+| `USE_LINE_ENDS` | off on the VIC-20 and the PET | the editor reads and writes a file's line ends as they are (about 1 KB) |
+| `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 
@@ -612,9 +614,12 @@ if it wants them, keeps the position, and loads the other file:
 Each of `edit_load()` and `edit_new()` starts from scratch.  It empties
 the undo log, puts the marks (the cursor and the window's top) at the
 start, scrolls back to the left, forgets the column that up and down
-keep to and the line that `edit_line()` counted from, and clears
-`edit_cut`.  The store's yank buffer (`uilib_store.yank()`, `put()`)
-stays, so a program that copies with it can paste into another file.
+keep to and the line that `edit_line()` counted from, clears
+`edit_cut`, and gives the text a new text's line end (`edit_load()`
+then the file's, "Line ends and the character set").  The store's yank
+buffer (`uilib_store.yank()`, `put()`) stays, so a program that copies
+with it can paste into another file, and so does `edit_foreign`, the
+program's choice of character set for the next file.
 The editor itself has no copy or paste; with the gap buffer, the
 program gives the yank buffer its memory (`yank_buf`, `yank_size`).
 
@@ -627,6 +632,43 @@ program gives the yank buffer its memory (`yank_buf`, `yank_size`).
 | `edit_new()` | false |
 | typing, deleting, `edit_undo()` | true |
 | `edit_undo()` back to the text as it was saved | true: the store does not know where the save was |
+
+### Line ends and the character set
+
+A file's lines end with CR (the Commodore machines), LF (Unix, the Mac)
+or CR LF (DOS, Windows).  `edit_load()` takes the line end from the
+first CR or LF in the file, and the text keeps it: `uilib_store.eol` is
+that character (a CR LF file's is CR, its LFs are left out), and
+`uilib.edit_line_end` says which it was: `EDIT_CR`, `EDIT_LF` or
+`EDIT_CRLF`.  `edit_save()` writes it back so (CR LF again), so a file
+is saved with the line ends it had.  A file without a line end keeps a
+new text's, `uilib.edit_new_line_end`, which `edit_new()` gives a new
+text: `'\n'`, which is CR on the Commodore machines in PETSCII and in
+ISO (an ISO program that wants LF for new files sets `EDIT_LF`).
+`edit_set_line_end(ending)` changes the text's (for a "save with LF"
+command): every CR becomes LF or the other way, not undone by
+`edit_undo()`.  A program that reads the text itself looks for
+`uilib_store.eol`, not `'\n'`.
+
+The character set is the program's choice, not a guess: with
+`uilib.edit_foreign` true, `edit_load()` translates the file from the
+other set into the program's (ASCII into PETSCII in a PETSCII program,
+PETSCII into ASCII in an ISO one), and `edit_save()` back, so that the
+file's bytes come back the same.  The program sets it before
+`edit_load()` (from a menu item, a setting) and leaves it for the
+`edit_save()` of that text; nothing in uilib changes it.  The
+translation is p8vi's (`src/store/uilib_charset.p8`): the letters swap
+their cases' codes, and `_ | ~` are the PETSCII codes typed for them.
+
+Both are switches in `uilib_features` (`USE_LINE_ENDS`, about 1 KB, and
+`USE_CHARSET`, about 210 bytes), off on the VIC-20 and the PET, where
+the editor keeps `'\n'` and the bytes as they are.  With the page store
+a CR LF pair may be split between two pieces of the file: its LF is left
+out too.  The edit demo's REU build has the reading and writing in its
+file commands' overlay.  `make test-files` (`tools/filetest.sh`) reads
+and writes files with each line end, and an ASCII file translated, on
+the X16's testbench (the gap buffer in PETSCII, the page store in ISO),
+and compares what it wrote.
 
 ### Keys that come back to the program
 

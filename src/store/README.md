@@ -14,12 +14,16 @@ named after it:
 | `c64xmem/pagemem_platform.p8` | `uilib_pagemem.p8`    | `uilib_pagemem` |
 | `postype.p8`           | `uilib_postype.p8`           | `uilib_pos`     |
 | `fastmem.p8`           | `uilib_fastmem.p8`           | `uilib_fastmem` |
+| `charset.p8`           | `uilib_charset.p8`           | `uilib_charset` |
 | `<machine>/fastmem_platform.p8` | `<machine>/uilib_fastmem_platform.p8` | `uilib_fastmem` |
 
 The code is otherwise p8vi's, except:
 
 - the number of marks is `uilib.EDIT_MARKS` (the editor's) instead of
   the program's `main.BUFFER_MARKS`;
+- `uilib_charset.p8` (p8vi's `charset.p8`, which the editor's file
+  reading and writing use: line ends and the character set) has p8vi's
+  plain pair table only, not its font build's;
 - `uilib_store.usable` (in `uilib_store.p8`): the page store sets it to
   false, and returns from `init()`, when it gets no pages;
 - `uilib_pagemem.p8`, which is p8vi's xmem test build's, works on any

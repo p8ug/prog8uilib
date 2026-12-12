@@ -1,0 +1,76 @@
+; Switches for optional features of uilib: the copy for the X16's
+; highlight build (build/edit-cx16hl.prg), whose demo, highlighter and
+; editor do not fit in the X16's main memory with the line ends and the
+; character set: those two are off.  Otherwise the library's defaults
+; (src/uilib_features.p8): keep every constant the same as there.
+;
+; These are the defaults.  A program that wants others puts its own
+; uilib_features.p8 (with the same block name and every const) in a
+; directory that comes before uilib's in -srcdirs: the compiler takes a
+; module from the first directory that has it.  The switches are
+; constants, so the code of a feature that is off is left out of the
+; program.  A program's copy must have every one of them: copy this file
+; and change what it wants.
+%import xmem
+%import keyboard
+
+uilib_features {
+    %option ignore_unused
+
+    ; ---- extended memory ----
+
+    ; Keep the screen under menus, dialogs and lists in extended memory
+    ; (the REU on the C64 and the C128, the banked RAM of the X16, the
+    ; MEGA65's, through the compiler's xmem) instead of the SAVE_SIZE buffer in main memory, and the text
+    ; buffers opened with textbuf_open().  The default is on when the
+    ; program has overlays in extended memory (xmem.OVERLAYS): it needs the
+    ; REU then anyway, and has xmem's code already.  Set it to true to use
+    ; the REU without overlays; then the program checks with xmem.require()
+    ; after uilib.init() and stops when it says no.  On a machine whose
+    ; library has no extended memory (xmem.AVAILABLE false) it does nothing.
+    const bool USE_XMEM = xmem.OVERLAYS
+
+    ; bytes of extended memory for the screen under menus and dialogs:
+    ; two for each character cell, and 12 more for each window
+    const long XMEM_SAVE_SIZE = 16384
+
+    ; ---- the keyboard ----
+
+    ; read the keyboard with the compiler's scanner (keyboard) instead of
+    ; the KERNAL, where the machine has one (keyboard.AVAILABLE: the C64
+    ; for now): then the two shift keys are apart, so on the two cursor
+    ; keys right shift gives the other direction and left shift selects,
+    ; the modifiers are those held when the key went down, and CTRL-S
+    ; comes through.  About 1 KB.  uilib.init() turns it on and
+    ; uilib.done() off: a program calls done() before it ends.
+    const bool USE_KEYBOARD = keyboard.AVAILABLE
+
+    ; ---- parts that can be left out ----
+    ; (the defaults leave out what the VIC-20, with 24 KB, can least spare)
+
+    ; menus show the program's key commands beside their items
+    ; (menu_set_shortcuts()): about 300 bytes of code
+    const bool USE_SHORTCUTS = sys.target != 20
+
+    ; input fields have the edit keys (C=-X/C/V/Z) and the clipboard:
+    ; about 400 bytes of code, and CLIPBOARD_SIZE bytes
+    const bool USE_CLIPBOARD = true
+    const ubyte CLIPBOARD_SIZE = if sys.target == 20 64 else 128     ; with its 0
+
+    ; the editor reads a file's line ends as they are (CR, LF, or CR LF,
+    ; which is CR in the text) and writes them back so (edit_line_end):
+    ; about 1 KB of code.  Off, a text's lines end with '\n' (CR),
+    ; and a file with other line ends shows as one long line.
+    const bool USE_LINE_ENDS = false
+
+    ; the editor translates a file in the other character set (ASCII in a
+    ; PETSCII program, PETSCII in an ISO one) when the program says so
+    ; (uilib.edit_foreign): about 210 bytes of code
+    const bool USE_CHARSET = false
+
+    ; ---- buffer sizes ----
+
+    ; the file picker's names (each with a 0), and how many it shows
+    const uword FILES_BUFFER_SIZE = if sys.target == 20 768 else 2048
+    const ubyte FILES_MAX = if sys.target == 20 48 else 128
+}

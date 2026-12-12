@@ -23,6 +23,8 @@
 #               demo's C64 and C64 REU builds in VICE (tools/uictl.py)
 # test-c64:     one demo's script in VICE (DEMO=edit ...); test-c64reu
 #               its REU build; test-c64u on a C64 Ultimate (c64u)
+# test-files:   the editor reading and writing files (line ends, the
+#               character set) on the X16's testbench (tools/filetest.sh)
 # clean:        removes everything in build/
 #
 
@@ -157,22 +159,26 @@ check-iso:
 
 # The editor demo with a highlighter: test/highlight's uilib_highlight.p8
 # in front of the library's (which does nothing), build/edit-c64hl.prg and
-# build/edit-cx16hl.prg (ISO, as nk's X16 build).
+# build/edit-cx16hl.prg (ISO, as nk's X16 build; with test/highlight/cx16's
+# uilib_features.p8, without the line ends and the character set, to fit).
 HL_SRCDIR := $(CURDIR)/test/highlight
 build/edit-c64hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/c64/*.p8 test/highlight/*.p8) | build
 	$(PCC) -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
-build/edit-cx16hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/cx16/*.p8 test/highlight/*.p8) | build
-	$(PCC) -srcdirs $(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
+build/edit-cx16hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/cx16/*.p8 test/highlight/*.p8 test/highlight/cx16/*.p8) | build
+	$(PCC) -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
 PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
+
+test-files:
+	tools/filetest.sh
 
 check-hl:
 	$(PCC) -check -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 demo/edit.p8 && \
-	$(PCC) -check -srcdirs $(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
+	$(PCC) -check -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
 
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 

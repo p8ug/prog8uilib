@@ -148,6 +148,18 @@ not run).
 `USE_KEYBOARD = false` in a program's own `uilib_features.p8` keeps the
 KERNAL's keyboard.
 
+The scanner runs from the KERNAL's interrupt vector (CINV, $0314):
+`keyboard.on()`, in `uilib.init()`, puts its own routine there (the scan,
+then the KERNAL's clock and STOP, without the KERNAL's keyboard scan),
+and `uilib.done()` puts the KERNAL's back.  A routine that the program
+set before with `sys.set_irq` is not called while the scanner is on, and
+is gone after `uilib.done()`.  A program with an interrupt routine of
+its own (a network driver, music) sets it after `uilib.init()` and calls
+`keyboard.step()` from it at every interrupt; on the X16 the keys still
+come through `cx16.KEYHDL`, which `uilib.init()` has set.  p8c's
+`lib/docs/keyboard.md`, "A program with an interrupt routine of its
+own", has the details.
+
 ### Keys from a test (C64, VIC-20)
 
 So a test from outside the machine (a monitor, the C64 Ultimate's

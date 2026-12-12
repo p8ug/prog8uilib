@@ -73,7 +73,10 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
   `MOD_CBM` by default), so that a bare letter can go into the program's
   text.  Set it to 0 for bare letters (the PET, which has no C= key, has
   0).  In an open menu the items' hotkeys work with or without C=, and
-  C= with another menu's hotkey moves there.
+  C= with another menu's hotkey moves there; with its own, it closes.
+- `uilib.menu_close_key` (0, none, by default) closes a menu as STOP
+  does: set it to the key with which the program opens the menu bar, so
+  that the key opens and closes it (F1 in the menu demo).
 - In a dialog a control's hotkey works with C= too, also while an input
   field has the focus.
 - A program's own key commands are a table:

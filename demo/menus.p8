@@ -144,6 +144,7 @@ main {
 
     sub start() {
         uilib.init()
+        uilib.menu_close_key = uilib.KEY_F1      ; F1 opens the menu bar and closes it
         defer uilib.done()
         void uilib.textbuf_open(&&log, "demo_log", XLOG_SIZE)
         void uilib.textbuf_open(&&file_text, "demo_file", XFILE_SIZE)

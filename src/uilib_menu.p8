@@ -6,7 +6,9 @@
 ;
 ; Keys: up and down move, Return chooses, STOP/ESC closes, and an item's
 ; hotkey (the character after '&' in its label) chooses it at once.  On
-; the menu bar, left and right move to the next menu.
+; the menu bar, left and right move to the next menu.  menu_close_key
+; (0: none) closes a menu as STOP does: the key that opens the menu bar,
+; so that it opens and closes it.
 ;
 ; A menu bar's menu opens with its hotkey and the modifiers in
 ; menubar_mods: C= (Alt on the X16, MEGA on the MEGA65) by default, as
@@ -14,7 +16,7 @@
 ; the program's text; 0 lets the bare letter open it (a program without
 ; text entry, and the PET, which has no C= key).  In an open menu its
 ; items' hotkeys work with or without modifiers, and a menu bar
-; hotkey with C= moves to that menu.
+; hotkey with C= moves to that menu, or closes it when it is that menu.
 ;
 ; menu_set_shortcuts() gives the menus the program's key commands (unless
 ; uilib_features.USE_SHORTCUTS is off, as on the VIC-20): an
@@ -121,6 +123,9 @@ uilib {
 
     ; the modifiers that open a menu of the bar with its hotkey
     ubyte menubar_mods = MENU_MODS
+    ; a key that closes a menu as STOP does (0: none), such as the key
+    ; with which the program opens the menu bar
+    ubyte menu_close_key = 0
     ^^MenuBar menubar_current       ; the bar of menubar_run(), or NULL
 
     ; the number of the menu whose title has this hotkey, or 255: for the
@@ -331,6 +336,10 @@ uilib {
 
         repeat {
             key = getkey()
+            if key == menu_close_key and key != 0 {
+                key = KEY_ESCAPE
+                break
+            }
             ubyte previous = selected
             when key {
                 KEY_UP -> selected = menu_next(m, selected, false)
@@ -348,10 +357,15 @@ uilib {
                         break
                 }
                 else -> {
-                    ; with C=, a menu bar hotkey moves to its menu
+                    ; with C=, a menu bar hotkey moves to its menu, and
+                    ; this menu's own closes it
                     if bar_keys and is_command_key() and menubar_current != NULL {
-                        if menubar_find(menubar_current, key) != 255
+                        ubyte other = menubar_find(menubar_current, key)
+                        if other != 255 {
+                            if menubar_current.menus + other == m
+                                key = KEY_ESCAPE
                             break
+                        }
                     }
                     ; a hotkey chooses its item
                     ubyte hotkey = fold_case(key)

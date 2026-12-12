@@ -1,5 +1,6 @@
 # make test-c64 DEMO=menus: the menu bar by F1 and by C= with a hotkey,
-# the target pop-up (C=-T), and C=-Q with its question
+# closed by STOP, by F1 again and by C= with its own hotkey, the target
+# pop-up (C=-T), and C=-Q with its question
 wait F1 Menu
 key f1
 wait Open...
@@ -11,6 +12,20 @@ key c=-b
 expect Rebuild all
 key stop
 absent Rebuild all
+key f1
+wait Open...
+key f1
+absent Open...
+key c=-b
+expect Rebuild all
+key c=-b
+absent Rebuild all
+key c=-f
+expect Open...
+key c=-b
+expect Rebuild all
+absent Open...
+key stop
 key c=-p
 expect Settings
 key stop

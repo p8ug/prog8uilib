@@ -8,7 +8,9 @@
 ;   ASCII $c1-$da       <-> PETSCII $61-$7a (the other uppercase codes)
 ;   ASCII _ | ~         <-> PETSCII $a4 $dd $de (the keys typed for them)
 ; everything else stays the same, line endings too.  (p8vi's font build
-; has a pair table of its own; uilib has p8vi's plain one.)
+; has a pair table of its own; uilib has p8vi's plain one, and with
+; uilib_features.CHARSET_OSCII, for a font with ASCII's _ | ~ at their
+; ASCII codes, none: the letters only.)
 ; (in assembly, to keep the editor small enough for the VIC-20)
 
 uilib_charset {
@@ -59,6 +61,9 @@ _range
             ; the pairs that swap (the same both ways)
             lda  P8ZP_SCRATCH_B1
             ldx  cx16.r2L
+            .if  p8b_uilib_features.p8c_CHARSET_OSCII
+            bmi  _store             ; (the letters only)
+            .endif
 _pair
             cmp  _pairs,x
             beq  _swap
@@ -92,7 +97,11 @@ _done
             ; per mode: TO_PETSCII, TO_ASCII, SWAP_EOL (its letters stay the same)
 _from       .byte  $41, $61, $c1,  $c1, $41, $61,  $41, $41, $41
 _to         .byte  $c1, $41, $61,  $41, $61, $c1,  $41, $41, $41
+            .if  p8b_uilib_features.p8c_CHARSET_OSCII
+_pair_top   .byte  $ff, $ff, 7
+            .else
 _pair_top   .byte  5, 5, 7
+            .endif
 _pair_bottom .byte 0, 0, 6
 _pairs      .byte  $5f, $a4, $7c, $dd, $7e, $de,  $0d, $0a
             ; !notreached! (tables, after the rts)

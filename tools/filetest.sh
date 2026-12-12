@@ -5,7 +5,9 @@
 # the disk, and compares each saved file with the one it read: line ends
 # LF, CR, CR LF, none, a CR at the end, a long CR LF file (pairs split
 # between the page store's pieces), and an ASCII file translated and back;
-# and LF to CR LF and back with edit_set_line_end(); and the line end and
+# and LF to CR LF and back with edit_set_line_end(); the ASCII file's
+# _ { | } ~ in PETSCII, with and without uilib_features.CHARSET_OSCII
+# (a third build); and the line end and
 # the number of lines it found in each.  Exit status 0 when all are right.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,6 +54,17 @@ run() {   # run <name> <big fits> <p8c args...>
     fi
     echo "$name: done"
 }
+# the translation of _ { | } ~ in the ASCII file: PETSCII's typed codes
+# for _ | ~, or the same codes with CHARSET_OSCII (the letters only)
+at12() {
+    tr 'A-Z' 'a-z' < "$W/$1.out" | grep -a "ascii.txt" | grep -a -q -F "at12=$2" || { echo "$1: _{|}~ not $2"; status=1; }
+}
 run gap-petscii no -srcdirs "$CX16"
+at12 gap-petscii "a4 7b dd 7d de"
+mkdir -p "$W/oscii"
+sed 's/const bool CHARSET_OSCII = false/const bool CHARSET_OSCII = true/' "$ROOT/src/uilib_features.p8" > "$W/oscii/uilib_features.p8"
+run gap-oscii no -srcdirs "$W/oscii:$CX16"
+at12 gap-oscii "5f 7b 7c 7d 7e"
 run page-iso yes -srcdirs "$ROOT/demo/xmem:$CX16" -encoding iso
+at12 page-iso "a4 7b dd 7d de"   # (an ISO program reads the file as PETSCII)
 exit $status

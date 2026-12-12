@@ -405,6 +405,7 @@ left out of the program, code and buffer.
 | `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |
 | `USE_LINE_ENDS` | off on the VIC-20 and the PET | the editor reads and writes a file's line ends as they are (about 1 KB) |
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
+| `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 
@@ -658,7 +659,11 @@ file's bytes come back the same.  The program sets it before
 `edit_load()` (from a menu item, a setting) and leaves it for the
 `edit_save()` of that text; nothing in uilib changes it.  The
 translation is p8vi's (`src/store/uilib_charset.p8`): the letters swap
-their cases' codes, and `_ | ~` are the PETSCII codes typed for them.
+their cases' codes, and `_ | ~` are the PETSCII codes typed for them
+($a4, $dd, $de).  A PETSCII program with a font that shows `_ | ~` at
+their ASCII codes, such as the OSCII font on the C64, sets
+`CHARSET_OSCII` in its `uilib_features`: then only the letters are
+translated, and a typed `_` is saved as `_`.
 
 Both are switches in `uilib_features` (`USE_LINE_ENDS`, about 1 KB, and
 `USE_CHARSET`, about 210 bytes), off on the VIC-20 and the PET, where

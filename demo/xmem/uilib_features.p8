@@ -58,6 +58,10 @@ uilib_features {
     ; PETSCII program, PETSCII in an ISO one) when the program says so
     ; (uilib.edit_foreign): about 210 bytes of code
     const bool USE_CHARSET = sys.target != 20 and sys.target != 32
+    ; the program shows ASCII's _ | ~ (and ` { }) at their ASCII codes, as
+    ; the OSCII font on the C64 does: the translation changes the letters
+    ; only, not _ | ~ into the PETSCII codes typed for them ($a4 $dd $de)
+    const bool CHARSET_OSCII = false
 
     ; ---- buffer sizes ----
 

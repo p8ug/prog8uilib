@@ -55,6 +55,12 @@ main {
             txt.print_ubhex(uilib_store.get(i), false)
             txt.spc()
         }
+        ; (the ASCII file's _ { | } ~)
+        txt.print(" at12=")
+        for i in 12 to 16 {
+            txt.print_ubhex(uilib_store.get(i), false)
+            txt.spc()
+        }
         ok = uilib.edit_save(out)
         txt.print(" saved=")
         txt.print_bool(ok)

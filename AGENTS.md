@@ -53,6 +53,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/menus.p8`.
   Use `-check` for a fast syntax-only pass and `-o build/<file>` to keep
   the project clean.
+- Each build writes `build/<name>.d` (`p8c -depfile`): the files it was
+  built from, which the `Makefile` includes, so `make` rebuilds only what
+  a change touches; `p8lib.lock` and `p8lib.toml` rebuild everything.
+  After changing the compiler's options in the `Makefile`, run `make -B`.
 
 ## Repository rules
 

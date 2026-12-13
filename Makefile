@@ -68,6 +68,9 @@ EMU=$(EMU_CMD) $(EMU_BASE) $(EMU_KERNAL) $(EMU_DISK) $(EMU_DOS) $(EMU_REU)
 P8LIB	?= p8lib
 PCC	?= p8c
 PCCARGS	?= -asmlist
+# each build writes build/<name>.d, the files it was built from (p8c's
+# -depfile), which the Makefile reads (-include build/*.d below)
+DEPARGS	= -depfile $(basename $@).d
 
 # The machines, by the name of their directory in src/.
 TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256
@@ -94,15 +97,17 @@ demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 PLAIN_ARGS_osciiui := -nooverlays
 PLAIN_ARGS_edit := -nooverlays
 DEMO	?= menus
-# (and the libraries from p8lib: each is kept in a directory of its commit,
-# which does not change, so p8lib.lock stands for their files; p8lib.toml
-# gives the order of the source directories)
-LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8 src/store/*.p8 src/store/*/*.p8) p8lib.lock p8lib.toml
+# What a build depends on besides its depfile's files (build/<name>.d):
+# p8lib keeps each library in a directory of its commit, which does not
+# change, so p8lib.lock stands for a library's new files; p8lib.toml gives
+# the order of the source directories.  (Not the Makefile: after a change
+# of the compiler's options, make -B.)
+BUILDDEPS = p8lib.lock p8lib.toml
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
-build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) | build
-	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) -o $$@ $$<
+build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(BUILDDEPS) | build
+	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
 
@@ -136,8 +141,8 @@ xmem_srcdirs = $(if $(wildcard demo/xmem/$(1)),$(CURDIR)/demo/xmem/$(1):)$(XMEM_
 XMEM_ARGS_c128 := -nooverlays
 
 define DEFINE_XMEM_DEMO
-build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8 demo/xmem/$(1)/*.p8) | build
-	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) -o $$@ $$<
+build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(BUILDDEPS) | build
+	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1)reu.prg
 endef
 
@@ -150,8 +155,8 @@ check-xmem:
 # built with -encoding iso, so that their strings and uilib's are ISO and
 # uilib.ISO is true (the screen in the ISO character set).
 define DEFINE_ISO_DEMO
-build/$(1)-cx16iso.prg: demo/$(1).p8 $$(LIBSRCS) $$(wildcard src/cx16/*.p8) | build
-	$$(PCC) -srcdirs $$(cx16_SRCDIRS) -target cx16 -encoding iso $$(PCCARGS) $$(PLAIN_ARGS_$(1)) -o $$@ $$<
+build/$(1)-cx16iso.prg: demo/$(1).p8 $$(BUILDDEPS) | build
+	$$(PCC) -srcdirs $$(cx16_SRCDIRS) -target cx16 -encoding iso $$(PCCARGS) $$(PLAIN_ARGS_$(1)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(1)-cx16iso.prg
 endef
 
@@ -165,10 +170,10 @@ check-iso:
 # build/edit-cx16hl.prg (ISO, as nk's X16 build; with test/highlight/cx16's
 # uilib_features.p8, without the line ends and the character set, to fit).
 HL_SRCDIR := $(CURDIR)/test/highlight
-build/edit-c64hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/c64/*.p8 test/highlight/*.p8) | build
-	$(PCC) -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
-build/edit-cx16hl.prg: demo/edit.p8 $(LIBSRCS) $(wildcard src/cx16/*.p8 test/highlight/*.p8 test/highlight/cx16/*.p8) | build
-	$(PCC) -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) -o $@ $<
+build/edit-c64hl.prg: demo/edit.p8 $(BUILDDEPS) | build
+	$(PCC) -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 $(PCCARGS) $(PLAIN_ARGS_edit) $(DEPARGS) -o $@ $<
+build/edit-cx16hl.prg: demo/edit.p8 $(BUILDDEPS) | build
+	$(PCC) -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) $(DEPARGS) -o $@ $<
 PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
 
 test-files:
@@ -260,6 +265,13 @@ emu-f256:	$(PROG_f256)
 
 push-to-c64u:	$(PROG_c64)
 	c64u runners run-prg-upload $<
+
+# the files each build was built from (DEPARGS); a build without its .d
+# (from before, or a failed one) is made again
+-include build/*.d
+$(foreach p,$(PROGS),$(if $(wildcard $(basename $(p)).d),,$(eval $(p): FORCE)))
+.PHONY: FORCE
+FORCE:
 
 #
 # end-of-file

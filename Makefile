@@ -94,11 +94,14 @@ demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 PLAIN_ARGS_osciiui := -nooverlays
 PLAIN_ARGS_edit := -nooverlays
 DEMO	?= menus
-LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8 src/store/*.p8 src/store/*/*.p8)
+# (and the libraries from p8lib: each is kept in a directory of its commit,
+# which does not change, so p8lib.lock stands for their files; p8lib.toml
+# gives the order of the source directories)
+LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8 src/store/*.p8 src/store/*/*.p8) p8lib.lock p8lib.toml
 
 # A build of one demo for one machine.
 define DEFINE_DEMO
-build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/*.fnt) | build
+build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) | build
 	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
@@ -133,7 +136,7 @@ xmem_srcdirs = $(if $(wildcard demo/xmem/$(1)),$(CURDIR)/demo/xmem/$(1):)$(XMEM_
 XMEM_ARGS_c128 := -nooverlays
 
 define DEFINE_XMEM_DEMO
-build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8 demo/xmem/$(1)/*.p8) $$(wildcard demo/*.fnt) | build
+build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(LIBSRCS) $$(wildcard src/$(1)/*.p8) $$(wildcard demo/xmem/*.p8 demo/xmem/$(1)/*.p8) | build
 	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) -o $$@ $$<
 PROGS += build/$(2)-$(1)reu.prg
 endef

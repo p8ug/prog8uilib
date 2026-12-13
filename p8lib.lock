@@ -1,0 +1,15 @@
+{
+  "libraries": {
+    "args": {
+      "commit": "f4d66cc63628adf465ebafba0375ac43c089a98f",
+      "git": "https://github.com/p8ug/prog8args",
+      "requested": {}
+    },
+    "oscii": {
+      "commit": "01a91a203726522eae97ffde60fe4d33d2691a83",
+      "git": "https://github.com/p8ug/prog8oscii",
+      "requested": {}
+    }
+  },
+  "version": 1
+}

@@ -32,7 +32,9 @@ size of the screen (22x23 to 80x60).
 ## Building
 
 It needs the `p8c` compiler and `p8lib`, which reads `p8lib.toml` for each
-machine's source directories.
+machine's source directories.  `p8lib install` first fetches the demos'
+library (`oscii`, for the C64's OSCII demo: a dev-dependency, which a
+program that uses uilib does not get).
 
     make              # build the demos for every machine into build/
     make check        # syntax check every machine
@@ -491,37 +493,43 @@ PETSCII (the F256 is always ISO: `uilib.ISO` is true there).
 
 ## A font of its own: OSCII (C64)
 
-`demo/oscii.p8` (`make emu-c64 DEMO=oscii`, the C64 only) runs uilib with
-OSCII, p8vi's font (`demo/oscii.fnt`): the C64 OS character set with
-PETSCII's, which has the ASCII characters PETSCII lacks (`` \ ^ _ ` { | }
-~ ``) and C64 OS's glyphs for user interfaces (arrows, check boxes, radio
-buttons, the clock, the Commodore logo ...) at `$61`-`$76`, but no lines for
-boxes.  The demo draws its own box lines into the font's custom characters
-(`$77`-`$7f`, reversed at `$f7`-`$ff`) and makes a theme of them, with C64
-OS's diagonal stripes for the desktop, and C64 OS's check boxes, radio
-buttons and check mark as `uilib.marks`.  File, About and Quit; Show,
-Glyphs and Ascii; and Options, Settings (a dialog), C64 OS marks (them or
-uilib's text marks) and Stripes (the desktop) show what it has.
+`demo/osciiui.p8` (`make emu-c64 DEMO=osciiui`, the C64 only) runs uilib
+with OSCII, from the `oscii` library (`p8ug/prog8oscii`, a
+dev-dependency of uilib in `p8lib.toml`: only the demo uses it, a
+program that uses uilib does not get it; `p8lib docs oscii`): the C64 OS
+character set, which has the ASCII characters PETSCII lacks (`` \ ^ _ `
+{ | } ~ ``) and C64 OS's glyphs for user interfaces (arrows, check boxes,
+radio buttons, the clock, the Commodore logo ...) at `$61`-`$76`, with box
+lines in its custom characters (`$77`-`$7f`, reversed at `$f7`-`$ff`).
+The demo makes a theme of the library's box codes (`oscii.BOX_UL` ...;
+the tees facing down and up are the cross, as no C64 OS glyph is given
+up for them), with C64 OS's diagonal stripes for the desktop, and C64
+OS's check boxes, radio buttons and check mark as `uilib.marks`.  File,
+About and Quit; Show, Glyphs and Ascii; and Options, Settings (a dialog),
+C64 OS marks (them or uilib's text marks) and Stripes (the desktop) show
+what it has.
 
-The demo carries the font's lower half (1 KB): the upper half is its
-reverse but for three characters, which it carries too, and the custom
-ones, so it makes that half when it starts.  With the code, the font
-costs the program about 1.4 KB.  The font goes into the RAM under the
-KERNAL at `$f800` and the screen to `$c800` (the VIC-II's bank 3), as in
-p8vi.  A program with overlays has its overlay window at `$c000`-`$cfdf`,
-where that screen is, and the rest of bank 3 has no room for one (the
-CPU reaches the I/O chips at `$d000` and reads the KERNAL at `$e000`), so
-then the font goes to `$b000` and the screen to `$b800`, in bank 2.  The
-demo's REU build (`make emu-c64reu DEMO=oscii`) has its Show windows in an
-overlay to try that; the plain build is made with `-nooverlays`.  The
-overlay is in `build/oscii-c64reu.non`, which goes on the disk with the
-program.  The KERNAL follows `HIBASE`, and
-`txt` (so uilib) its row table `txt.setchr._screenrows`, which the demo
-moves.  `txt.setcc` takes the colour's row from its own table, so it is
-right on a moved screen (p8p8's library, since 2026-12-08); the screen's
-fill and scroll routines are not, and uilib does not use them.  On the C64
-`uilib.SCREEN_RAM` is a variable, which such a program sets, so that an
-REU build saves the moved screen.
+`oscii.expand()` writes the font: the program carries its lower half
+(1 KB) and makes the upper half, the reverse but for three characters.
+`oscii_vic.start()` shows it on a moved screen and `oscii_vic.stop()`
+goes back.  The font goes into the RAM under the KERNAL at `$f800` and
+the screen to `$c800` (the VIC-II's bank 3).  A program with overlays
+has its overlay window at `$c000`-`$cfdf`, where that screen is, and the
+rest of bank 3 has no room for one (the CPU reaches the I/O chips at
+`$d000` and reads the KERNAL at `$e000`), so then the font goes to
+`$b000` and the screen to `$b800`, in bank 2 (`main.CHARS`,
+`main.SCREEN`).  The demo's REU build (`make emu-c64reu DEMO=osciiui`)
+has its Show windows in an overlay to try that; the plain build is made
+with `-nooverlays`.  The overlay is in `build/osciiui-c64reu.non`, which
+goes on the disk with the program.  The KERNAL follows `HIBASE`, and
+`txt` (so uilib) its row table `txt.setchr._screenrows`, which
+`oscii_vic` moves.  `txt.setcc` takes the colour's row from its own
+table, so it is right on a moved screen (p8p8's library, since
+2026-12-08); the screen's fill and scroll routines are not, and uilib
+does not use them.  On the C64 `uilib.SCREEN_RAM` is a variable, which
+such a program sets, so that an REU build saves the moved screen.  A
+program whose editor reads and writes ASCII files with this font sets
+`CHARSET_OSCII` ("Line ends and the character set").
 
 ## The editor
 

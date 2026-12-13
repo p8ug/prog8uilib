@@ -86,12 +86,12 @@ get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 # The demos, and the library they use.
 DEMOS	:= windows menus keys edit
 # Demos for one machine only (the C64's OSCII font demo).
-EXTRA_DEMOS_c64 := oscii
+EXTRA_DEMOS_c64 := osciiui
 demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 # The OSCII and editor demos have an overlay (the OSCII font then goes to
 # the VIC-II's bank 2): only their REU builds keep it, the plain builds
 # are one program.
-PLAIN_ARGS_oscii := -nooverlays
+PLAIN_ARGS_osciiui := -nooverlays
 PLAIN_ARGS_edit := -nooverlays
 DEMO	?= menus
 LIBSRCS	= $(wildcard src/*.p8 src/cbm/*.p8 src/store/*.p8 src/store/*/*.p8)
@@ -197,7 +197,7 @@ disk: $(foreach d,$(call demos_for,c64),build/$(d)-c64.prg)
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<
 
-# (a demo with overlays, such as oscii, has them in build/<demo>-c64reu.non,
+# (a demo with overlays, such as osciiui, has them in build/<demo>-c64reu.non,
 # which the program loads from its disk: both go on a disk image, which
 # VICE starts)
 build/%-c64reu.d64:	build/%-c64reu.prg

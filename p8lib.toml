@@ -24,3 +24,7 @@ plus4 = ["src/plus4", "src/cbm", "src/store/plus4", "src/store"]
 vic20 = ["src/vic20", "src/cbm", "src/store/vic20", "src/store"]
 
 [dependencies]
+
+# for the demos only: demo/oscii.p8 (the C64) shows uilib with the OSCII font
+[dev-dependencies]
+oscii = "p8ug/prog8oscii"

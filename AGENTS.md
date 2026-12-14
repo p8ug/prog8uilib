@@ -89,7 +89,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   on when the program has overlays in the REU; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
-  for the program's `idle_routine` in `getkey()`, with
+  for the program's `idle_routine` in `getkey()`, `SAVE_SIZE`,
+  `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
+  undo buffers, with
   smaller defaults on the VIC-20).  A copy of the module (such as
   `demo/xmem/uilib_features.p8`, and `test/highlight/cx16/`'s for the
   X16's highlight build) must have every constant: add a new one to all

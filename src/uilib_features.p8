@@ -75,6 +75,26 @@ uilib_features {
 
     ; ---- buffer sizes ----
 
+    ; the save stack in main memory, for the screen under menus, dialogs,
+    ; message boxes, and lists and text views opened to keep it: two bytes
+    ; for each character cell and four more for each window.  The default
+    ; is the machine's (uilib.SAVE_SIZE: 4 KB on the X16, the MEGA65 and the
+    ; F256, 1 KB on the VIC-20, 2 KB on the others).  A program that opens
+    ; none of them can give 1: a window that does not fit still opens, but
+    ; what was under it is not put back when it closes (the program draws
+    ; it again).  Not used with USE_XMEM (XMEM_SAVE_SIZE).
+    const uword SAVE_SIZE = uilib.SAVE_SIZE
+
+    ; an input field's text as it was when it was started, for STOP and
+    ; C=-Z: a field of more bytes (InputField.size) than this has no undo
+    ; (STOP and C=-Z leave its text).  256 for every field; 1 for none.
+    const uword INPUT_UNDO_SIZE = 256
+
+    ; a dialog's values as they were when it opened, for Cancel: one byte
+    ; for each check box, radio group and list, and each input field's size;
+    ; the controls that do not fit keep their changes
+    const uword DIALOG_UNDO_SIZE = 256
+
     ; the file picker's names (each with a 0), and how many it shows
     const uword FILES_BUFFER_SIZE = if sys.target == 20 768 else 2048
     const ubyte FILES_MAX = if sys.target == 20 48 else 128

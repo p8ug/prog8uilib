@@ -62,7 +62,7 @@ uilib {
     InputField dialog_field
     ListBox dialog_list
     ; the controls' values, for when the dialog is cancelled
-    const uword DIALOG_UNDO_SIZE = 256
+    const uword DIALOG_UNDO_SIZE = uilib_features.DIALOG_UNDO_SIZE
     ^^ubyte dialog_undo_buffer = memory("uilib_dialog_undo", DIALOG_UNDO_SIZE, 1)
 
     ; runs a dialog.  Returns the value of the button that was pressed, or

@@ -39,9 +39,14 @@ uilib {
 
     ; the text as it was when the field was started, for STOP and C=-Z.
     ; After C=-Z (input_undone) it is the other way round: the field has
-    ; the text as it was, and this has the changes.
-    ^^ubyte input_undo = memory("uilib_undo", 256, 1)
+    ; the text as it was, and this has the changes.  Its size is
+    ; uilib_features.INPUT_UNDO_SIZE: a field of more bytes has no undo
+    ; (input_kept is false).
+    const uword INPUT_UNDO_SIZE = uilib_features.INPUT_UNDO_SIZE
+    const bool INPUT_UNDO_ALL = INPUT_UNDO_SIZE > 255
+    ^^ubyte input_undo = memory("uilib_undo", INPUT_UNDO_SIZE, 1)
     bool input_undone = false
+    bool input_kept = true
     ; the cursor, and the number of the first character the field shows
     ubyte input_cursor = 0
     ubyte input_offset = 0
@@ -128,7 +133,10 @@ uilib {
     sub input_start(^^InputField f) {
         input_cursor = strings.length(f.text)
         input_offset = 0
-        void strings.copy(f.text, input_undo)
+        if not INPUT_UNDO_ALL
+            input_kept = f.size <= INPUT_UNDO_SIZE
+        if INPUT_UNDO_ALL or input_kept
+            void strings.copy(f.text, input_undo)
         input_undone = false
         input_anchor = NO_SELECTION
     }
@@ -144,6 +152,8 @@ uilib {
 
     ; C=-Z: the field's text and the kept one change places
     sub input_swap_undo(^^InputField f) {
+        if not INPUT_UNDO_ALL and not input_kept
+            return
         ^^ubyte text = f.text
         ubyte i
         for i in 0 to f.size - 1 {
@@ -158,7 +168,7 @@ uilib {
 
     ; the text as it was when the field was started (for STOP)
     sub input_revert(^^InputField f) {
-        if not input_undone
+        if not input_undone and (INPUT_UNDO_ALL or input_kept)
             void strings.copy(input_undo, f.text)
         input_undone = false
         input_anchor = NO_SELECTION

@@ -31,6 +31,7 @@
 ;                                     are ISO (the F256; the X16 built with
 ;                                     -encoding iso), false for PETSCII
 ;   SAVE_SIZE                         bytes for the screen under menus
+;                                     (uilib_features.SAVE_SIZE's default)
 ;   SCREEN_IN_MEMORY                  true when the screen and its colours
 ;                                     are in the CPU's memory, so that an
 ;                                     extended memory build keeps the screen
@@ -416,14 +417,15 @@ uilib {
     ; ---- saving and restoring the screen under menus and dialogs ----
     ; A stack: restore_rect() puts back the rectangle of the last
     ; save_rect() that is not yet restored.  Each one takes two bytes for
-    ; each character cell, and four more.  The size is the platform's
-    ; SAVE_SIZE; in an extended memory build the stack is in extended
+    ; each character cell, and four more.  The size is
+    ; uilib_features.SAVE_SIZE (the platform's SAVE_SIZE unless the program
+    ; gives another); in an extended memory build the stack is in extended
     ; memory instead (uilib_features.XMEM_SAVE_SIZE: xrects with
     ; SAVE_XMEM, the region save_region with SAVE_COPY), and SAVE_SIZE is
     ; not used.
 
     ; (one byte in an extended memory build, where it is not used)
-    const uword SAVE_BYTES = if XMEM 1 else SAVE_SIZE
+    const uword SAVE_BYTES = if XMEM 1 else uilib_features.SAVE_SIZE
     ^^ubyte save_buffer = memory("uilib_save", SAVE_BYTES, 1)
     uword save_top = 0
     ubyte[xrects.STATE] save_xrects     ; the stack in extended memory
@@ -452,7 +454,7 @@ uilib {
         if SAVE_COPY
             return save_rect_copy(col, row, width, height)
         uword need = (width as uword) * height * 2 + 4
-        if save_top + need > SAVE_SIZE
+        if save_top + need > SAVE_BYTES
             return false
         ^^ubyte p = save_buffer + save_top
         ubyte r, c

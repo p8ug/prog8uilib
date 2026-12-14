@@ -74,9 +74,41 @@ uilib {
     ; waits for a key and returns it.  Not yet checked: which codes the
     ; F256's cursor and function keys give, to map them to the KEY_ constants.
     ; Its modifier keys are not read yet: key_mods is 0.
+    ; While it waits it calls the program's idle_routine
+    ; (uilib_features.USE_IDLE).
     sub getkey() -> ubyte {
+        if uilib_features.USE_IDLE {
+            repeat {
+                idle()
+                ubyte key = pollkey()
+                if key != 0
+                    return key
+            }
+        }
         key_mods = 0
         return txt.waitkey()
+    }
+
+    ; a key as getkey() gives it, or 0 when none was typed: it does not
+    ; wait.  (Not yet tried on an F256.)
+    sub pollkey() -> ubyte {
+        key_mods = 0
+        return f256_nextkey()
+    }
+
+    ; the kernel's next event, if it is a key pressed: its character
+    asmsub f256_nextkey() -> ubyte @A {
+        %asm {{
+            stz f256.event.type
+            jsr f256.event.NextEvent
+            lda f256.event.type
+            cmp #f256.event.key.PRESSED
+            bne +
+            lda f256.event.key.ascii
+            rts
++           lda #0
+            rts
+        }}
     }
 
     ; modifier keys are not read yet: a menu's hotkey alone opens it

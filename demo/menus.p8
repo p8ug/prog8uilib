@@ -102,14 +102,14 @@ main {
     const uword XFILE_SIZE = 32768
     uilib.TextBuffer log = [memory("log", if uilib.XMEM 1 else LOG_SIZE, 1), LOG_SIZE, 0, 0]
     uilib.TextBuffer file_text = [memory("file_text", if uilib.XMEM 1 else FILE_SIZE, 1), FILE_SIZE, 0, 0]
-    uilib.TextView view = [uilib.NULL, uilib.NULL, 0, 1, 0, 0]
+    uilib.TextView view = [uilib.NULL, uilib.NULL, 0, 1, 0, 0, 0, 0, false]
 
     ; the list of all targets: more than its window shows
     uword[16] @nosplit target_names = [
         "amiga500", "appleii", "atari", "c128", "c64", "coco2", "cx16", "dos",
         "f256", "gametank", "mega65", "nes", "pet32", "plus4", "snes", "vic20"
     ]
-    uilib.ListBox target_list = [&&target_names, len(target_names), "Target", 0, 0, 16, 10]
+    uilib.ListBox target_list = [&&target_names, len(target_names), "Target", 0, 0, 16, 10, 0, 0, false]
 
     ; the program's name, and the field to edit it in
     str name = "?" * 24

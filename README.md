@@ -3,7 +3,9 @@
 A text user interface library for retro computers, written in
 [Prog8](https://github.com/irmen/prog8).  It draws windows with an optional
 title and drop shadow, and has modal widgets that wait for keys and return
-a result:
+a result (the list, the input field and the text view can also stay on
+the screen, fed one key at a time by the program: "Widgets that stay on
+the screen"):
 
 - a menu bar with pull-down menus, and pop-up menus, with hotkeys,
   separators and disabled items;
@@ -249,13 +251,15 @@ status is 0 when every `wait` and `expect` held.
     bool ok = uilib.input_run(&&field)          ; false for STOP
 
     uword[3] @nosplit names = ["c64", "cx16", "mega65"]
-    uilib.ListBox list = [&&names, len(names), "Target", col, row, 16, 6]
+    uilib.ListBox list = [&&names, len(names), "Target", col, row, 16, 6, 0, 0, false]
     ubyte chosen = uilib.list_run(&&list, &&style, 0)   ; 255 for STOP
 
     %import uilib_files
     uword file = uilib.file_pick("Open", uilib.NULL, &&style, col, row, 20, 14)
 
-A list's strings are a `uword` array with `@nosplit`.  The file picker is
+A list's strings are a `uword` array with `@nosplit`.  Its last three
+fields are the list's own (the selected string, the first one shown, and
+whether its screen was kept): give them as 0, 0, false.  The file picker is
 empty on the F256 for now: its diskio has no directory listing.
 
 ### Saving
@@ -369,7 +373,7 @@ The OSCII demo (below) uses C64 OS's.
     uilib.TextBuffer log = [memory("log", 1024, 1), 1024, 0, 0]
     uilib.textbuf_clear(&&log)
     uilib.textbuf_line(&&log, "make hello")     ; drops the first lines when full
-    uilib.TextView view = [&&log, "Log", col, row, 40, 20]
+    uilib.TextView view = [&&log, "Log", col, row, 40, 20, 0, 0, false]
     uilib.textview_run(&&view, &&style, true)   ; true: start at the end
 
 A text view shows a text buffer: lines that end with `\n`, up to 64 KB.
@@ -387,6 +391,73 @@ reads the REU's text through a 256-byte cache.  So that the buffer takes
 no main memory there, give it a size that follows the build:
 
     uilib.TextBuffer log = [memory("log", if uilib.XMEM 1 else 1024, 1), 1024, 0, 0]
+
+## Widgets that stay on the screen
+
+A list, an input field and a text view can stay on the screen while the
+program goes on, several at once: the lobby of a network game, with its
+rooms, its chat and the line to type in (`demo/lobby.p8`).  The program
+owns the loop.  `uilib.pollkey()` gives a key, or 0 at once when there is
+none, so that the program does its other work between keys; it gives
+each key to the widget that has the focus, and the widget says what it
+did with it:
+
+    void uilib.list_open(&&rooms, &&style, false)     ; false: keep nothing under it
+    void uilib.textview_open(&&chat, &&style, true, false)
+    uilib.input_start(&&line_field)
+    uilib.input_draw(&&line_field, uilib.input_cursor, false)
+    repeat {
+        ubyte key = uilib.pollkey()
+        if key == 0 {
+            network()                       ; the program's own work
+            continue
+        }
+        when uilib.input_step(&&line_field, key) {
+            uilib.STEP_DONE -> send(line)   ; Return
+            uilib.STEP_CANCEL -> {}         ; STOP: the text as it was
+            uilib.STEP_UNUSED -> keys(key)  ; Tab, F1: the program's keys
+        }
+    }
+
+| Step routine | `STEP_DONE` (Return) | `STEP_CANCEL` (STOP/ESC) |
+|---|---|---|
+| `list_step(&&list, &&style, key)` | `list.selected` is chosen | |
+| `input_step(&&field, key)` | the text is done | the text is put back as it was |
+| `textview_step(&&view, &&style, key)` | | |
+
+`STEP_USED` means the widget used the key and drew itself again;
+`STEP_UNUSED` that the key is not for it (Tab, a function key, a command
+key, and up and down at a list's first and last string), so the program
+takes it.
+
+- **Focus** is the program's business.  `list_draw(&&list, &&style,
+  focused)` draws a list with or without its selection reversed; a field
+  gets the focus with `input_start()` and
+  `input_draw(&&field, uilib.input_cursor, false)`, and loses it with
+  `input_draw(&&field, 255, false)`.  Only one field is edited at a time:
+  its cursor, selection and undo text are kept in uilib, and
+  `input_start()` starts them again.
+- **Data that changes**: `list_set_items(&&list, &&style, &&items[0],
+  count, focused)` gives the list its strings again and draws it; the
+  selection stays at its number, or goes to the last string when the list
+  got shorter.  `textview_add(&&view, &&style, text)` adds to the view's
+  buffer and draws it: at the text's end if it showed the end before,
+  else at the same lines (also when the buffer dropped its first lines).
+- **The screen under them**: `list_open()` and `textview_open()` keep it
+  only when their last argument is true; then `list_close()` and
+  `textview_close()` put it back, in the opposite order to the opens (the
+  saved screen is a stack).  A widget that is always on the screen keeps
+  nothing.
+- **Modal widgets meanwhile**: menus, dialogs and message boxes still
+  wait in `getkey()`.  With `uilib_features.USE_IDLE` (not on the VIC-20),
+  `getkey()` calls the program's `uilib.idle_routine` again and again
+  while it waits (`uilib.idle_routine = &answer_network`), so that a
+  "leave the room?" box does not stop the connection.  It must be short
+  and leave the screen alone.
+
+`list_run()`, `input_run()` and `textview_run()` are these routines with
+a loop of `getkey()`.  A dialog runs its lists and fields with the lower
+level `list_key()` and `input_key()`, which only change the widget.
 
 ## Features and sizes
 
@@ -408,6 +479,7 @@ left out of the program, code and buffer.
 | `USE_LINE_ENDS` | off on the VIC-20 and the PET | the editor reads and writes a file's line ends as they are (about 1 KB) |
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
+| `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 

@@ -1,0 +1,40 @@
+# make test-c64 DEMO=lobby: widgets that stay on the screen, fed one key
+# at a time (pollkey(), list_step(), textview_step(), input_step()):
+# the line, Tab to the list and Return, rooms that open and close while
+# the list is on the screen (list_set_items(), textview_add()), STOP on
+# the line, the message box's idle(), and leaving
+wait welcome to the lobby
+line hello
+expect me: hello
+key tab down return
+expect you joined chess
+# the network: a room opens, and the list grows on the screen
+key f3
+expect opened: trivia
+key down down down
+key return
+expect you joined trivia
+# the selected room closes: the selection goes to the last one left
+key f5
+expect closed: trivia
+key return
+expect you joined puzzles
+# Tab past the chat to the line again; STOP puts the line back
+key tab tab
+type abc
+expect > abc
+key stop
+absent > abc
+# a message box is modal: its getkey() calls idle() while it waits
+key f1
+wait a lobby of widgets
+key return
+expect the box called idle()
+# STOP on the chat asks to leave
+key tab tab
+key stop
+wait Leave the lobby?
+key n
+absent Leave the lobby?
+expect welcome to the lobby
+quit

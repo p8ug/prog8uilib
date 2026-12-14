@@ -5,6 +5,11 @@
 ; right move a page, Home goes to the first string, and a character moves
 ; to the next string that starts with it.
 ;
+; A list that stays on the screen (the comment at STEP_USED in uilib.p8):
+; list_open(), then list_step() for each of its keys, list_draw() when
+; it gets or loses the focus, list_set_items() when its strings change,
+; and list_close().  The list keeps the chosen string (selected) and the
+; first one it shows (top) itself.
 ; A dialog runs a list one key at a time with list_key() and list_draw().
 uilib {
 %option merge
@@ -17,20 +22,27 @@ uilib {
         ubyte row
         ubyte width
         ubyte height
+        ubyte selected  ; the string that is selected
+        ubyte top       ; the first string the window shows
+        bool saved      ; list_open() kept the screen under it
     }
 
-    Window list_window
-    Title list_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
-
-    ; draws the strings of a list from number top.  The selected string
-    ; is reversed when the list has the focus, and in the hot colour when
-    ; it has not.
-    sub list_draw(^^ListBox lb, ^^Style style, ubyte top, ubyte selected, bool focused) {
+    ; draws the strings of a list from top, which it moves first so that
+    ; the selected string is in the window.  The selected string is
+    ; reversed when the list has the focus, and in the hot colour when it
+    ; has not.
+    sub list_draw(^^ListBox lb, ^^Style style, bool focused) {
         ^^uword items = lb.items
         ubyte rows = lb.height - 2
         ubyte inner = lb.width - 2
         ubyte row = lb.row + 1
-        ubyte index = top
+        ubyte selected = lb.selected
+        ubyte index = lb.top
+        if selected < index
+            index = selected
+        else if selected >= index + rows
+            index = selected - rows + 1
+        lb.top = index
         repeat rows {
             if index < lb.count {
                 ubyte color = style.color
@@ -48,47 +60,37 @@ uilib {
         }
     }
 
-    ; the first string to show so that the selected one is in the window,
-    ; for a list that was at top before
-    sub list_top(^^ListBox lb, ubyte top, ubyte selected) -> ubyte {
+    ; moves the selection of a list for a key.  False
+    ; for a key that the list does not use (Return, STOP, and up and down
+    ; at the first and last string).
+    sub list_key(^^ListBox lb, ubyte key) -> bool {
         ubyte rows = lb.height - 2
-        if selected < top
-            return selected
-        if selected >= top + rows
-            return selected - rows + 1
-        return top
-    }
-
-    ; moves the selection of a list for a key.  Returns the string that is
-    ; selected now, and false for a key that the list does not use (Return,
-    ; STOP, and up and down at the first and last string).
-    sub list_key(^^ListBox lb, ubyte selected, ubyte key) -> ubyte, bool {
-        ubyte rows = lb.height - 2
+        ubyte selected = lb.selected
         when key {
             KEY_UP -> {
                 if selected == 0
-                    return selected, false
-                return selected - 1, true
+                    return false
+                selected--
             }
             KEY_DOWN -> {
                 if selected + 1 >= lb.count
-                    return selected, false
-                return selected + 1, true
+                    return false
+                selected++
             }
             KEY_LEFT -> {
                 if selected > rows
-                    return selected - rows, true
-                return 0, true
+                    selected -= rows
+                else
+                    selected = 0
             }
             KEY_RIGHT -> {
                 if lb.count != 0
                     selected = min(selected as uword + rows, lb.count - 1) as ubyte
-                return selected, true
             }
-            KEY_HOME -> return 0, true
+            KEY_HOME -> selected = 0
             else -> {
                 if not is_printable(key)
-                    return selected, false
+                    return false
                 ; the next string that starts with this character
                 ^^uword items = lb.items
                 ubyte wanted = fold_case(key)
@@ -98,63 +100,81 @@ uilib {
                     if index >= lb.count
                         index = 0
                     ^^ubyte text = items[index]
-                    if fold_case(text[0]) == wanted
-                        return index, true
+                    if fold_case(text[0]) == wanted {
+                        selected = index
+                        break
+                    }
                 }
-                return selected, true
             }
         }
+        lb.selected = selected
+        return true
+    }
+
+    ; draws a list's window, with the focus.  With keep it keeps the
+    ; screen under it, for list_close(); a list that is always on the
+    ; screen does without.  False for a list too small to show.
+    sub list_open(^^ListBox lb, ^^Style style, bool keep) -> bool {
+        if lb.width < 3 or lb.height < 3
+            return false
+        if lb.selected >= lb.count
+            lb.selected = 0
+        lb.saved = widget_open(style, lb.title, (lb as ^^ubyte) + offsetof(ListBox.col), keep)
+        list_draw(lb, style, true)
+        return true
+    }
+
+    ; the list's strings changed (a member left, a room was added): the
+    ; selection stays at its number, or goes to the last string if the
+    ; list got shorter, and the list is drawn again
+    sub list_set_items(^^ListBox lb, ^^Style style, ^^uword items, ubyte count, bool focused) {
+        lb.items = items
+        lb.count = count
+        if lb.selected >= count {
+            lb.selected = 0
+            if count != 0
+                lb.selected = count - 1
+        }
+        list_draw(lb, style, focused)
+    }
+
+    ; a key for a list that has the focus: STEP_DONE for Return (the
+    ; chosen string is lb.selected), STEP_CANCEL for STOP/ESC
+    sub list_step(^^ListBox lb, ^^Style style, ubyte key) -> ubyte {
+        when key {
+            KEY_ENTER -> {
+                if lb.count != 0
+                    return STEP_DONE
+                return STEP_USED
+            }
+            KEY_ESCAPE -> return STEP_CANCEL
+        }
+        if not list_key(lb, key)
+            return STEP_UNUSED
+        list_draw(lb, style, true)
+        return STEP_USED
+    }
+
+    ; puts back the screen under a list
+    sub list_close(^^ListBox lb) {
+        if lb.saved
+            restore_rect()
+        lb.saved = false
     }
 
     ; runs a list, starting on string number selected.
     ; Returns the number of the chosen string, or 255.
     sub list_run(^^ListBox lb, ^^Style style, ubyte selected) -> ubyte {
-        ubyte top = 0
-        ubyte result = 255
-        bool handled
-
-        if lb.width < 3 or lb.height < 3
+        lb.selected = selected
+        if not list_open(lb, style, true)
             return 255
-        if selected >= lb.count
-            selected = 0
-
-        list_window.theme = style.theme
-        list_window.color = style.color
-        list_window.shadow = style.shadow
-        list_window.title = NULL
-        if lb.title != NULL {
-            list_title.text = lb.title
-            list_title.color = style.color
-            list_window.title = &&list_title
-        }
-        list_window.start_col = lb.col
-        list_window.start_row = lb.row
-        list_window.width = lb.width
-        list_window.height = lb.height
-
-        ; the shadow takes one more column and row
-        bool saved = save_rect(lb.col, lb.row, lb.width + 1, lb.height + 1)
-        window(&&list_window)
-
-        repeat {
-            top = list_top(lb, top, selected)
-            list_draw(lb, style, top, selected, true)
-
-            ubyte key = getkey()
-            when key {
-                KEY_ENTER -> {
-                    if lb.count != 0 {
-                        result = selected
-                        break
-                    }
-                }
-                KEY_ESCAPE -> break
-                else -> selected, handled = list_key(lb, selected, key)
-            }
-        }
-
-        if saved
-            restore_rect()
-        return result
+        ubyte step
+        do {
+            step = list_step(lb, style, getkey())
+        } until step >= STEP_DONE
+        list_close(lb)
+        if step == STEP_CANCEL
+            return 255
+        return lb.selected
     }
 }

@@ -6,6 +6,12 @@
 ; Keys: up and down scroll a line, left and right a page, Home goes to the
 ; first line and CLR (shift-Home) to the last; '<' and '>' scroll sideways.
 ;
+; A view that stays on the screen (the comment at STEP_USED in uilib.p8):
+; textview_open(), then textview_step() for each of its keys, and
+; textview_close().  The view keeps its first line and column (top,
+; left) itself.  textview_add() adds to its text while it is on the
+; screen, and follows the text's end if the view showed it.
+;
 ; A text buffer is in main memory, or in extended memory (the REU) in an
 ; extended memory build (uilib_features.USE_XMEM): textbuf_open() reserves
 ; it there.  Everything else is the same for both: a text is read through
@@ -30,14 +36,16 @@ uilib {
         ubyte row
         ubyte width
         ubyte height
+        uword top       ; the first line it shows: its position in the text
+        ubyte left      ; the first column it shows
+        bool saved      ; textview_open() kept the screen under it
     }
 
     const ubyte TEXT_SIDEWAYS = 8   ; the columns '<' and '>' scroll
     const uword TEXT_NONE = $ffff   ; no line: before the first, after the last
 
-    Window text_window
-    Title text_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
-    ; the first line and column that the view shows
+    ; the view's top and left while a routine of the view works on it
+    ; (text_view_use(), text_view_keep())
     uword text_top
     ubyte text_left
     ; the buffer that text_byte() and the line routines read (text_use())
@@ -221,9 +229,22 @@ uilib {
 
     ; ---- the view ----
 
-    ; draws the lines of the view from text_top, from column text_left
-    sub textview_draw(^^TextView tv, ^^Style style) {
+    ; the view's text, top and left for the routines below
+    sub text_view_use(^^TextView tv) {
         text_use(tv.text)
+        text_top = tv.top
+        text_left = tv.left
+    }
+
+    ; puts back top and left in the view
+    sub text_view_keep(^^TextView tv) {
+        tv.top = text_top
+        tv.left = text_left
+    }
+
+    ; draws the lines of the view from top, from column left
+    sub textview_draw(^^TextView tv, ^^Style style) {
+        text_view_use(tv)
         uword length = text_buf.length
         ubyte inner = tv.width - 2
         ubyte col = tv.col + 1
@@ -234,8 +255,8 @@ uilib {
         repeat tv.height - 2 {
             ubyte drawn = 0
             if line != TEXT_NONE {
-                ; leave out the first text_left characters, then draw up to
-                ; the end of the line
+                ; leave out the first text_left characters, then draw up
+                ; to the end of the line
                 uword pos = line
                 ubyte skip = text_left
                 while pos < length {
@@ -257,66 +278,105 @@ uilib {
         }
     }
 
-    ; shows a text in a window until Return or STOP/ESC is pressed.  With
-    ; at_end it starts with its last lines, else with its first.
-    sub textview_run(^^TextView tv, ^^Style style, bool at_end) {
+    ; draws a view's window and its text.  With at_end it starts with the
+    ; text's last lines, else with its first.  With keep it keeps the
+    ; screen under it, for textview_close(); a view that is always on the
+    ; screen does without.  False for a view too small to show.
+    sub textview_open(^^TextView tv, ^^Style style, bool at_end, bool keep) -> bool {
         if tv.width < 3 or tv.height < 3
-            return
-        ubyte rows = tv.height - 2
+            return false
+        tv.saved = widget_open(style, tv.title, (tv as ^^ubyte) + offsetof(TextView.col), keep)
+
         text_use(tv.text)
-
-        text_window.theme = style.theme
-        text_window.color = style.color
-        text_window.shadow = style.shadow
-        text_window.title = NULL
-        if tv.title != NULL {
-            text_title.text = tv.title
-            text_title.color = style.color
-            text_window.title = &&text_title
-        }
-        text_window.start_col = tv.col
-        text_window.start_row = tv.row
-        text_window.width = tv.width
-        text_window.height = tv.height
-
-        ; the shadow takes one more column and row
-        bool saved = save_rect(tv.col, tv.row, tv.width + 1, tv.height + 1)
-        window(&&text_window)
-
         text_top = 0
         text_left = 0
         if at_end
-            textview_end(rows)
-
-        repeat {
-            textview_draw(tv, style)
-            ubyte key = getkey()
-            when key {
-                KEY_ENTER, KEY_ESCAPE -> break
-                KEY_UP -> textview_up(1)
-                KEY_DOWN -> textview_down(rows, 1)
-                KEY_LEFT -> textview_up(rows)
-                KEY_RIGHT -> textview_down(rows, rows)
-                KEY_HOME -> text_top = 0
-                KEY_CLR -> textview_end(rows)
-                '<' -> {
-                    if text_left > TEXT_SIDEWAYS
-                        text_left -= TEXT_SIDEWAYS
-                    else
-                        text_left = 0
-                }
-                '>' -> {
-                    if text_left < 255 - TEXT_SIDEWAYS
-                        text_left += TEXT_SIDEWAYS
-                }
-            }
-        }
-
-        if saved
-            restore_rect()
+            textview_end(tv.height - 2)
+        text_view_keep(tv)
+        textview_draw(tv, style)
+        return true
     }
 
-    ; (these move in the current text: text_use())
+    ; a key for a view that has the focus: it scrolls and draws the view.
+    ; STEP_DONE for Return, STEP_CANCEL for STOP/ESC.
+    sub textview_step(^^TextView tv, ^^Style style, ubyte key) -> ubyte {
+        ubyte rows = tv.height - 2
+        text_view_use(tv)
+        when key {
+            KEY_ENTER -> return STEP_DONE
+            KEY_ESCAPE -> return STEP_CANCEL
+            KEY_UP -> textview_up(1)
+            KEY_DOWN -> textview_down(rows, 1)
+            KEY_LEFT -> textview_up(rows)
+            KEY_RIGHT -> textview_down(rows, rows)
+            KEY_HOME -> text_top = 0
+            KEY_CLR -> textview_end(rows)
+            '<' -> {
+                if text_left > TEXT_SIDEWAYS
+                    text_left -= TEXT_SIDEWAYS
+                else
+                    text_left = 0
+            }
+            '>' -> {
+                if text_left < 255 - TEXT_SIDEWAYS
+                    text_left += TEXT_SIDEWAYS
+            }
+            else -> return STEP_UNUSED
+        }
+        text_view_keep(tv)
+        textview_draw(tv, style)
+        return STEP_USED
+    }
+
+    ; true when the view shows the text's last line
+    sub textview_at_end(^^TextView tv) -> bool {
+        text_use(tv.text)
+        return text_buf.length == 0 or not text_has_lines(tv.top, tv.height - 2)
+    }
+
+    ; adds a text to the view's buffer (as textbuf_add(); a '\n' ends a
+    ; line) and draws the view: at the text's end if it showed the end
+    ; before, else at the same lines, as far as they are still there
+    sub textview_add(^^TextView tv, ^^Style style, str text) {
+        bool follow = textview_at_end(tv)
+        ^^TextBuffer tb = tv.text
+        uword before = tb.length
+        textbuf_add(tb, text)
+        ; the first lines were dropped to make room: the rest moved down
+        uword dropped = before + strings.length(text) - tb.length
+        if dropped > before
+            dropped = 0     ; (nothing was added: too long for the buffer)
+        text_view_use(tv)
+        if text_top >= dropped
+            text_top -= dropped
+        else
+            text_top = 0
+        if follow
+            textview_end(tv.height - 2)
+        text_view_keep(tv)
+        textview_draw(tv, style)
+    }
+
+    ; puts back the screen under a view
+    sub textview_close(^^TextView tv) {
+        if tv.saved
+            restore_rect()
+        tv.saved = false
+    }
+
+    ; shows a text in a window until Return or STOP/ESC is pressed.  With
+    ; at_end it starts with its last lines, else with its first.
+    sub textview_run(^^TextView tv, ^^Style style, bool at_end) {
+        if not textview_open(tv, style, at_end, true)
+            return
+        repeat {
+            if textview_step(tv, style, getkey()) >= STEP_DONE
+                break
+        }
+        textview_close(tv)
+    }
+
+    ; (these move text_top in the current text: text_view_use())
 
     ; scrolls count lines back
     sub textview_up(ubyte count) {

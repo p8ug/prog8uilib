@@ -17,9 +17,13 @@
 ; scanner will tell left shift from right).  A character or DEL replaces
 ; the selection, and left or right ends it at its start or end.  uilib_features.USE_CLIPBOARD off leaves all of this out.
 ;
-; A dialog edits a field one key at a time: input_start() when the field
-; gets the focus, then input_key() and input_draw() for each key.  Only one
-; field is edited at a time: the cursor is kept here, not in the field.
+; A field that stays on the screen (the comment at STEP_USED in uilib.p8):
+; input_start() and input_draw(f, input_cursor, false) when it gets the
+; focus, input_step() for each of its keys, and input_draw(f, 255, false)
+; when it loses the focus.  A dialog edits a field one key at a time with
+; input_key() and input_draw().  Only one field is edited at a time: the
+; cursor, the selection and the text for C=-Z are kept here, not in the
+; field, and input_start() starts them again.
 uilib {
 %option merge
 
@@ -308,24 +312,38 @@ uilib {
         return true
     }
 
+    ; a key for the field that input_start() started (and that the
+    ; program drew with input_draw(f, input_cursor, false)): it edits the
+    ; text and draws the field.  STEP_DONE for Return, STEP_CANCEL for
+    ; STOP/ESC, which puts the text back as it was; the field is drawn
+    ; without its cursor then.
+    sub input_step(^^InputField f, ubyte key) -> ubyte {
+        ubyte step = STEP_USED
+        when key {
+            KEY_ENTER -> step = STEP_DONE
+            KEY_ESCAPE -> {
+                input_revert(f)
+                step = STEP_CANCEL
+            }
+            else -> {
+                if not input_key(f, key)
+                    return STEP_UNUSED
+                input_draw(f, input_cursor, false)
+                return STEP_USED
+            }
+        }
+        input_draw(f, 255, false)
+        return step
+    }
+
     ; edits the field's text.  Returns true for Return, false for STOP/ESC.
     sub input_run(^^InputField f) -> bool {
         input_start(f)
-        repeat {
-            input_draw(f, input_cursor, false)
-            ubyte key = getkey()
-            when key {
-                KEY_ENTER -> {
-                    input_draw(f, 255, false)
-                    return true
-                }
-                KEY_ESCAPE -> {
-                    input_revert(f)
-                    input_draw(f, 255, false)
-                    return false
-                }
-                else -> void input_key(f, key)
-            }
-        }
+        input_draw(f, input_cursor, false)
+        ubyte step
+        do {
+            step = input_step(f, getkey())
+        } until step >= STEP_DONE
+        return step == STEP_DONE
     }
 }

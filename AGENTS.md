@@ -88,7 +88,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `USE_XMEM`, which defaults to `xmem.OVERLAYS`:
   on when the program has overlays in the REU; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
-  `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, with
+  `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
+  for the program's `idle_routine` in `getkey()`, with
   smaller defaults on the VIC-20).  A copy of the module (such as
   `demo/xmem/uilib_features.p8`, and `test/highlight/cx16/`'s for the
   X16's highlight build) must have every constant: add a new one to all
@@ -228,7 +229,12 @@ next pages; `menus` has a menu bar with pull-downs, a pop-up, a list
 (Options, Target), an input field (Options, Name), a dialog (Options,
 Settings), message boxes (File, About; STOP on the desktop), a status
 line (F1, F3, F5, F7), the log in a text view (F7) and the file picker
-(File, Open, or F3), which shows the chosen file in a text view.  `edit` is an editor (F1 open, F3
+(File, Open, or F3), which shows the chosen file in a text view.
+`lobby` has the widgets that stay on the screen (the README's "Widgets
+that stay on the screen"): a list of rooms, a chat text view and an input
+line at once, fed keys from `pollkey()`, Tab between them; F3 and F5 open
+and close a room (`list_set_items()`, `textview_add()`), F1 a message
+box whose `getkey()` calls `idle()`.  `edit` is an editor (F1 open, F3
 save, F5 save as, F7 new, C=-Z undo, C=-F find, C=-G and C=-H the next and
 the one before, C=-L go to line, STOP quit; the line:column on the right
 of the message row); its C64 REU build has the page store and overlays

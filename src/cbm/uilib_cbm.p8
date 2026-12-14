@@ -69,13 +69,40 @@ uilib {
     ; Sets key_mods to the modifier keys held as it was read (the
     ; platform's key_modifiers()), and gives a letter typed with C= or
     ; CTRL as the letter.
+    ; While it waits it calls the program's idle_routine
+    ; (uilib_features.USE_IDLE).
     sub getkey() -> ubyte {
+        ubyte key
+        if uilib_features.USE_IDLE {
+            repeat {
+                idle()
+                key = pollkey()
+                if key != 0
+                    return key
+            }
+        }
         if KEYBOARD
             return scanned_key()
-        ubyte key = txt.waitkey()
+        key = txt.waitkey()
         key_mods = key_modifiers()
+        return kernal_key(key)
+    }
+
+    ; a key as getkey() gives it, or 0 when none was typed: it does not wait
+    sub pollkey() -> ubyte {
+        if KEYBOARD
+            return scanned_poll()
+        ubyte key = cbm.GETIN2()
+        if key == 0
+            return 0
+        key_mods = key_modifiers()
+        return kernal_key(key)
+    }
+
+    ; a key from the KERNAL's buffer, with key_mods set
+    sub kernal_key(ubyte key) -> ubyte {
         if key == $1b
-            key = KEY_ESCAPE
+            return KEY_ESCAPE
         return command_letter(key)
     }
 
@@ -91,42 +118,48 @@ uilib {
     ; scanner runs: a test can put a key there with C= "held".)
     sub scanned_key() -> ubyte {
         repeat {
-            ubyte typed, key, mods = keyboard.get()
-            if key == 0 {
-                ; a key put in the KERNAL's buffer (by a program, or by
-                ; VICE's -keybuf) still counts, with the modifiers in
-                ; SHFLAG (0 unless a program put some there)
-                typed = cbm.GETIN2()
-                if typed != 0 {
-                    key_mods = key_modifiers()
-                    if typed == $1b
-                        return KEY_ESCAPE
-                    return command_letter(typed)
-                }
-                continue
-            }
-            if typed == $1b
-                typed = KEY_ESCAPE
-            key_mods = mods & (MOD_SHIFT | MOD_CBM | MOD_CTRL | MOD_RSHIFT)
-            ; (the X16 has four cursor keys of its own)
-            if sys.target != 16 and (key == KEY_RIGHT or key == KEY_DOWN) {
-                key_mods &= ~MOD_RSHIFT
-                if mods & keyboard.SHIFT_RIGHT != 0
-                    return key | $80            ; left, up
+            ubyte key = scanned_poll()
+            if key != 0
                 return key
-            }
-            if mods & keyboard.SHIFT_RIGHT != 0
-                key_mods |= MOD_SHIFT
-            if mods & MOD_COMMAND != 0 {
-                ; CTRL-I and CTRL-X stay Tab and back-Tab
-                if typed == KEY_TAB or typed == KEY_BACKTAB
-                    return typed
-                if key >= 'a' and key <= 'z'
-                    return key
-            }
-            if typed != 0
-                return typed
         }
+    }
+
+    ; the same without waiting: 0 when no key was typed
+    sub scanned_poll() -> ubyte {
+        ubyte typed, key, mods = keyboard.get()
+        if key == 0 {
+            ; a key put in the KERNAL's buffer (by a program, or by
+            ; VICE's -keybuf) still counts, with the modifiers in
+            ; SHFLAG (0 unless a program put some there)
+            typed = cbm.GETIN2()
+            if typed != 0 {
+                key_mods = key_modifiers()
+                return kernal_key(typed)
+            }
+            return 0
+        }
+        if typed == $1b
+            typed = KEY_ESCAPE
+        key_mods = mods & (MOD_SHIFT | MOD_CBM | MOD_CTRL | MOD_RSHIFT)
+        ; (the X16 has four cursor keys of its own)
+        if sys.target != 16 and (key == KEY_RIGHT or key == KEY_DOWN) {
+            key_mods &= ~MOD_RSHIFT
+            if mods & keyboard.SHIFT_RIGHT != 0
+                return key | $80            ; left, up
+            return key
+        }
+        if mods & keyboard.SHIFT_RIGHT != 0
+            key_mods |= MOD_SHIFT
+        if mods & MOD_COMMAND != 0 {
+            ; CTRL-I and CTRL-X stay Tab and back-Tab
+            if typed == KEY_TAB or typed == KEY_BACKTAB
+                return typed
+            if key >= 'a' and key <= 'z'
+                return key
+        }
+        if typed != 0
+            return typed
+        return 0
     }
 
     ; the C= graphics code of each letter, 'a' to 'z': the same in the

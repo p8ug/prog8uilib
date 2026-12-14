@@ -43,7 +43,9 @@
 ;                                     program that moves the screen)
 ;   getkey() -> ubyte                 waits for a key: KEY_ codes or characters;
 ;                                     sets key_mods, and gives a letter typed
-;                                     with C= or CTRL as the letter (below)
+;                                     with C= or CTRL as the letter (below);
+;                                     with USE_IDLE, calls idle() while it waits
+;   pollkey() -> ubyte                the same, or 0 at once when there is no key
 ;   MENU_MODS                         the modifiers that open a menu by its
 ;                                     hotkey: MOD_CBM, or 0 without a C= key
 ;   MOD_CBM_LABEL                     the C= key's name in a menu: "c=",
@@ -222,6 +224,35 @@ uilib {
     ; CTRL: a command, not a character
     sub is_command_key() -> bool {
         return key_mods & MOD_COMMAND != 0
+    }
+
+    ; ---- widgets that are not modal ----
+    ;
+    ; A list, an input field and a text view can stay on the screen while
+    ; the program goes on: the program reads the keys itself and gives
+    ; each one to the widget that has the focus, with list_step(),
+    ; input_step() or textview_step().  These say what the widget did with
+    ; the key (STEP_UNUSED: a key for the program, such as Tab or a
+    ; shortcut, or up at a list's first string).  list_open() and
+    ; textview_open() draw the window and keep the screen under it, and
+    ; list_close() and textview_close() put it back: in the opposite order
+    ; to the opens, as the windows are a stack.  list_run(), input_run()
+    ; and textview_run() are these with a loop of getkey().
+    const ubyte STEP_USED = 0       ; the widget used the key
+    const ubyte STEP_UNUSED = 1     ; not for the widget
+    const ubyte STEP_DONE = 2       ; Return: the choice, the text
+    const ubyte STEP_CANCEL = 3     ; STOP/ESC
+
+    ; a routine of the program that getkey() calls again and again while
+    ; it waits for a key (uilib_features.USE_IDLE), so that the program
+    ; goes on with its work while a menu or a dialog waits: answering the
+    ; network, say.  It must be short, and leave the screen alone.
+    ; NULL: none.
+    uword idle_routine = NULL
+
+    sub idle() {
+        if idle_routine != NULL
+            void call(idle_routine)
     }
 
     ; the size of the screen, set by init()
@@ -556,6 +587,34 @@ uilib {
                 }
             }
         }
+    }
+
+    ; the window of a list, a text view or a dialog (widget_open())
+    Window widget_window
+    Title widget_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
+
+    ; draws the window of a list, a text view or a dialog in a style, with
+    ; a title in its frame (NULL for none).  frame: its col, row, width
+    ; and height, one after the other, as they are in the widget's struct.
+    ; With keep it keeps the screen under it first (with the shadow's
+    ; column and row): it returns true when it did, for restore_rect().
+    sub widget_open(^^Style style, str title, ^^ubyte frame, bool keep) -> bool {
+        widget_window.theme = style.theme
+        widget_window.color = style.color
+        widget_window.shadow = style.shadow
+        widget_window.title = NULL
+        if title != NULL {
+            widget_title.text = title
+            widget_title.color = style.color
+            widget_window.title = &&widget_title
+        }
+        ; start_col, start_row, width, height
+        sys.memcopy(frame, &widget_window.start_col, 4)
+        bool saved = false
+        if keep
+            saved = save_rect(widget_window.start_col, widget_window.start_row, widget_window.width + 1, widget_window.height + 1)
+        window(&&widget_window)
+        return saved
     }
 
     ; draw a window defined by a ^^Window struct.

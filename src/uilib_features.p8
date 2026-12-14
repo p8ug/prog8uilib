@@ -68,6 +68,11 @@ uilib_features {
     ; only, not _ | ~ into the PETSCII codes typed for them ($a4 $dd $de)
     const bool CHARSET_OSCII = false
 
+    ; getkey() calls the program's uilib.idle_routine while it waits
+    ; for a key (a program that reads the keys itself uses pollkey()):
+    ; about 60 bytes of code
+    const bool USE_IDLE = sys.target != 20
+
     ; ---- buffer sizes ----
 
     ; the file picker's names (each with a 0), and how many it shows

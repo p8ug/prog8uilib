@@ -58,8 +58,6 @@ uilib {
                         ; dialog closes, last
     }
 
-    Window dialog_window
-    Title dialog_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
     ; a field or list of the dialog, as the input and list routines see it
     InputField dialog_field
     ListBox dialog_list
@@ -80,23 +78,7 @@ uilib {
         ubyte result = 0
         ubyte i
 
-        dialog_window.theme = style.theme
-        dialog_window.color = style.color
-        dialog_window.shadow = style.shadow
-        dialog_window.title = NULL
-        if d.title != NULL {
-            dialog_title.text = d.title
-            dialog_title.color = style.color
-            dialog_window.title = &&dialog_title
-        }
-        dialog_window.start_col = d.col
-        dialog_window.start_row = d.row
-        dialog_window.width = d.width
-        dialog_window.height = d.height
-
-        ; the shadow takes one more column and row
-        bool saved = save_rect(d.col, d.row, d.width + 1, d.height + 1)
-        window(&&dialog_window)
+        bool saved = widget_open(style, d.title, (d as ^^ubyte) + offsetof(Dialog.col), true)
         dialog_undo(d, false)
 
         ubyte focus = d.focus
@@ -268,6 +250,7 @@ uilib {
         dialog_list.row = d.row + c.row
         dialog_list.width = c.width
         dialog_list.height = c.height
+        dialog_list.selected = c.value
     }
 
     ; gives the focus to a control and draws it
@@ -311,9 +294,9 @@ uilib {
             }
             ControlKind::list -> {
                 control_list(d, c)
-                bool handled
+                bool handled = list_key(&&dialog_list, key)
                 ubyte old = c.value
-                c.value, handled = list_key(&&dialog_list, c.value, key)
+                c.value = dialog_list.selected
                 if c.value != old and dialog_follow != NULL and c.size != 0 {
                     ; the input field dialog_follow gets the chosen string
                     ^^uword items = c.data as ^^uword
@@ -405,15 +388,17 @@ uilib {
             }
             ControlKind::list -> {
                 control_list(d, c)
-                dialog_window.start_col = col
-                dialog_window.start_row = row
-                dialog_window.width = c.width
-                dialog_window.height = c.height
-                window_outline(&&dialog_window)
+                ; (a message box over the dialog used the window too)
+                widget_window.theme = style.theme
+                widget_window.color = style.color
+                widget_window.start_col = col
+                widget_window.start_row = row
+                widget_window.width = c.width
+                widget_window.height = c.height
+                window_outline(&&widget_window)
                 if c.label != NULL
                     void draw_label(col + 2, row, c.label, color, hot_color, false)
-                ubyte top = list_top(&&dialog_list, 0, c.value)
-                list_draw(&&dialog_list, style, top, c.value, focused)
+                list_draw(&&dialog_list, style, focused)
             }
             ControlKind::button -> {
                 put_rev(col, row, screen_char('['), color, focused)

@@ -35,7 +35,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
     machine (`make check-c64` for one).
   - Run `make` to build every demo for every machine into
     `build/<demo>-<target>.prg` (`.pgz` for the f256), and the REU builds
-    `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg` (with
+    `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`, and the
+    MEGA65's in its attic RAM, `build/<demo>-mega65xmem.prg` (not the
+    editor, which does not fit) (with
     `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`), and
     the Commander X16's ISO builds `build/<demo>-cx16iso.prg` (`-encoding
     iso`: `uilib.ISO`, the README's "ISO on the Commander X16").
@@ -93,8 +95,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
   undo buffers, with
   smaller defaults on the VIC-20).  A copy of the module (such as
-  `demo/xmem/uilib_features.p8`, and `test/highlight/cx16/`'s for the
-  X16's highlight build) must have every constant: add a new one to all
+  `demo/xmem/uilib_features.p8`, `test/highlight/cx16/`'s for the
+  X16's highlight build, and `demo/edit-mega65/`'s for the editor's
+  MEGA65 build, with a 1 KB save stack so that it has room for its undo
+  log; the Makefile puts `demo/<demo>-<target>` first where there is
+  one) must have every constant: add a new one to all
   of them.  Code for one is written `if uilib.XMEM { ... }` (or
   `if uilib.SAVE_XMEM`, for the screen under windows, which the C64
   and C128 copy with xrects: `SCREEN_IN_MEMORY`; `uilib.SAVE_COPY` on the
@@ -217,7 +222,10 @@ their demos in VICE by `tools/uictl.py` (the README's "Testing with
 uictl"; the same script commands as nk's `nkctl.py`).  After a change to
 the editor's file reading or writing also run `make test-files`
 (`tools/filetest.sh`: line ends and the character set, on the X16's
-testbench).  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
+testbench).  After a change for the MEGA65 also run `make test-m65`:
+the scripts against its builds, plain and in the attic RAM, in Xemu
+without a window (`tools/m65test.sh`, `xmega65 -headless` and its UART
+monitor; `make test-mega65 DEMO=edit` for one).  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
 the screens of a script's `screen` commands, for writing one.  Then run
 the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `osciiui` (the C64 only: `EXTRA_DEMOS_c64` in the `Makefile`) shows the

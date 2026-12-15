@@ -23,7 +23,9 @@
 #               demo's C64 and C64 REU builds in VICE (tools/uictl.py)
 # test-c64:     one demo's script in VICE (DEMO=edit ...); test-c64reu
 #               its REU build; test-c64u on a C64 Ultimate (c64u);
-#               test-mega65 in Xemu's MEGA65 (tools/m65test.sh)
+#               test-mega65 in Xemu's MEGA65 (tools/m65test.sh),
+#               test-mega65xmem its extended memory build
+# test-m65:     every script against the MEGA65's builds in Xemu
 # test-files:   the editor reading and writing files (line ends, the
 #               character set) on the X16's testbench (tools/filetest.sh)
 # clean:        removes everything in build/
@@ -97,6 +99,10 @@ demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 # are one program.
 PLAIN_ARGS_osciiui := -nooverlays
 PLAIN_ARGS_edit := -nooverlays
+# demo/<demo>-<t>, where there is one, comes first in the -srcdirs of the
+# demo's build for that machine: the editor's MEGA65 build has its own
+# uilib_features.p8 there (a smaller save stack, for room for its undo log)
+demo_srcdirs = $(if $(wildcard demo/$(2)-$(1)),$(CURDIR)/demo/$(2)-$(1):)
 DEMO	?= menus
 # What a build depends on besides its depfile's files (build/<name>.d):
 # p8lib keeps each library in a directory of its commit, which does not
@@ -108,7 +114,7 @@ BUILDDEPS = p8lib.lock p8lib.toml
 # A build of one demo for one machine.
 define DEFINE_DEMO
 build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(BUILDDEPS) | build
-	$$(PCC) -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) $$(DEPARGS) -o $$@ $$<
+	$$(PCC) -srcdirs $$(call demo_srcdirs,$(1),$(2))$$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
 
@@ -123,16 +129,25 @@ PROG_$(1) := build/$$(DEMO)-$(1).$(call get_ext,$(1))
 $$(foreach d,$$(call demos_for,$(1)),$$(eval $$(call DEFINE_DEMO,$(1),$$(d))))
 
 check-$(1):
-	$$(foreach d,$$(call demos_for,$(1)),$$(PCC) -check -srcdirs $$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) demo/$$(d).p8 &&) true
+	$$(foreach d,$$(call demos_for,$(1)),$$(PCC) -check -srcdirs $$(call demo_srcdirs,$(1),$$(d))$$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) demo/$$(d).p8 &&) true
 endef
 
 PROGS :=
 $(foreach t,$(TARGETS),$(eval $(call DEFINE_TARGET,$(t))))
 
 # The machines that also get an extended memory build of each demo,
-# build/<demo>-<t>reu.prg: demo/xmem comes first in -srcdirs, so that its
-# uilib_features.p8 (USE_XMEM) is used instead of the library's.
-XMEM_TARGETS := c64 c128
+# build/<demo>-<t>reu.prg (build/<demo>-mega65xmem.prg: the attic RAM):
+# demo/xmem comes first in -srcdirs, so that its uilib_features.p8
+# (USE_XMEM) is used instead of the library's.
+XMEM_TARGETS := c64 c128 mega65
+XMEM_NAME_mega65 := xmem
+xmem_name = $(1)$(if $(XMEM_NAME_$(1)),$(XMEM_NAME_$(1)),reu)
+# The MEGA65's are made with -nooverlays (its window at $a000 leaves 32 KB
+# below it), and the editor has none: its page store and xmem's code do not
+# fit in the MEGA65's main memory beside it (see build/edit-mega65.prg).
+XMEM_ARGS_mega65 := -nooverlays
+XMEM_SKIP_mega65 := edit
+xmem_demos_for = $(filter-out $(XMEM_SKIP_$(1)),$(call demos_for,$(1)))
 # demo/xmem/<t>, where there is one, comes before demo/xmem: the C128's
 # keeps the gap buffer for the editor (its uilib_editstore.p8), and its REU
 # builds are made with -nooverlays (the overlay window at $b000 would leave
@@ -142,15 +157,15 @@ xmem_srcdirs = $(if $(wildcard demo/xmem/$(1)),$(CURDIR)/demo/xmem/$(1):)$(XMEM_
 XMEM_ARGS_c128 := -nooverlays
 
 define DEFINE_XMEM_DEMO
-build/$(2)-$(1)reu.prg: demo/$(2).p8 $$(BUILDDEPS) | build
+build/$(2)-$(call xmem_name,$(1)).prg: demo/$(2).p8 $$(BUILDDEPS) | build
 	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) $$(DEPARGS) -o $$@ $$<
-PROGS += build/$(2)-$(1)reu.prg
+PROGS += build/$(2)-$(call xmem_name,$(1)).prg
 endef
 
-$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
+$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call xmem_demos_for,$(t)),$(eval $(call DEFINE_XMEM_DEMO,$(t),$(d)))))
 
 check-xmem:
-	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call demos_for,$(t)),$(PCC) -check -srcdirs $(call xmem_srcdirs,$(t)):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
+	$(foreach t,$(XMEM_TARGETS),$(foreach d,$(call xmem_demos_for,$(t)),$(PCC) -check -srcdirs $(call xmem_srcdirs,$(t)):$($(t)_SRCDIRS) -target $(t) demo/$(d).p8 &&)) true
 
 # The Commander X16's ISO builds, build/<demo>-cx16iso.prg: the demos
 # built with -encoding iso, so that their strings and uilib's are ISO and
@@ -187,7 +202,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -237,6 +252,16 @@ test-c64reu:	build/$(DEMO)-c64reu.d64
 
 test-mega65:	$(PROG_mega65)
 	tools/m65test.sh $< test/$(DEMO).uictl
+
+test-mega65xmem:	build/$(DEMO)-mega65xmem.prg
+	tools/m65test.sh $< test/$(DEMO).uictl
+
+# every script against the MEGA65's builds, plain and extended memory
+test-m65:	$(foreach d,$(TEST_DEMOS),build/$(d)-mega65.prg $(if $(filter $(d),$(XMEM_SKIP_mega65)),,build/$(d)-mega65xmem.prg))
+	@for p in $(filter %.prg,$^); do \
+	    d=$$(basename $$p .prg); \
+	    tools/m65test.sh $$p test/$${d%-mega65*}.uictl > /dev/null && echo "ok: $$d" || { echo "FAILED: $$d"; exit 1; }; \
+	done
 
 test-c64u:	build/$(DEMO)-c64.prg
 	c64u runners run-prg-upload $<

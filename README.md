@@ -246,6 +246,8 @@ read where the VIC-IV says it is, 80 columns or 40.
     make test-c64reu DEMO=edit      # its REU build, from a disk with its .non
     make test-c64u DEMO=edit        # on a C64 Ultimate (c64u), after loading it
     make test-mega65 DEMO=menus     # in Xemu's MEGA65 (xmega65; XMEGA65=path)
+    make test-mega65xmem DEMO=menus # its build with the attic RAM
+    make test-m65                   # every script, both MEGA65 builds
 
 VICE runs with its binary monitor (`-binarymonitor`, port 6502), which
 uictl reads and writes through (`tools/uitest.sh` starts it); on the
@@ -548,7 +550,13 @@ large for the 4 KB is not restored: the program draws over it again.)
 On the machines without
 `xmem` (`xmem.AVAILABLE` is false) the switch does nothing.  `demo/xmem/uilib_features.p8` turns
 it on for the demos' REU builds without overlays,
-`build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`.
+`build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`, and for their
+MEGA65 builds in its attic RAM, `build/<demo>-mega65xmem.prg`.  The
+editor has no MEGA65 one: a MEGA65 program starts at `$2001`, and the
+page store and `xmem`'s code do not fit beside it (with overlays, whose
+window is at `$a000`, still less).  Its plain build has a
+`uilib_features.p8` of its own (`demo/edit-mega65/`) with a 1 KB save
+stack, so that about 6 KB are left for the text and its undo log.
 
 ## ISO on the Commander X16
 

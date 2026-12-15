@@ -43,6 +43,7 @@ program that uses uilib does not get).
     make emu-c64      # build and run the menu demo in an emulator
     make emu-c64 DEMO=windows   # the window demo (emu-cx16, emu-pet32, ...)
     make emu-c64reu   # the REU build of the menu demo, with a 512 KB REU
+    make emu-mega65xmem DEMO=edit   # the editor on the MEGA65, its text in the attic RAM
     make emu-cx16iso  # the X16's ISO build of the menu demo (see below)
 
 ## Menus
@@ -560,11 +561,10 @@ On the machines without
 it on for the demos' REU builds without overlays,
 `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`, and for their
 MEGA65 builds in its attic RAM, `build/<demo>-mega65xmem.prg`.  The
-editor has no MEGA65 one: a MEGA65 program starts at `$2001`, and the
-page store and `xmem`'s code do not fit beside it (with overlays, whose
-window is at `$a000`, still less).  Its plain build has a
-`uilib_features.p8` of its own (`demo/edit-mega65/`) with a 1 KB save
-stack, so that about 6 KB are left for the text and its undo log.
+editor's plain MEGA65 build has a `uilib_features.p8` of its own
+(`demo/edit-mega65/`) with a 1 KB save stack, so that about 6 KB are left
+for the text and its undo log.  Its attic RAM build keeps the text in the
+page store: see "The text in the REU: the page store" below.
 
 ## ISO on the Commander X16
 
@@ -963,9 +963,22 @@ pages, changed, saved and compared on the host, undo and redo, and the
 message without an REU.  The program ends at about $b800, so two
 pages of cache fit below $c000: Find and Go to line are in a second
 overlay, with the editor's and the store's subroutines that only they
-use (the `%overlay 2` line in `demo/edit.p8`).  The C128's REU build keeps the gap
+use (the `%overlay` lines are in `demo/edit_overlays.p8`).  The C128's REU build keeps the gap
 buffer, without overlays: with the page store it does not fit below the
 C128's overlay window at $b000 (`demo/xmem/c128/`).
+
+The MEGA65's attic RAM build (`make test-mega65xmem DEMO=edit`) keeps
+the text in the page store too.  A MEGA65 program starts at $2001 and its
+overlay window is at $a000, so the program, the page store and `xmem`'s
+code have 32 KB, and the store's pages in main RAM have to fit in it as
+well.  It has its own `%overlay` lines (`demo/xmem/mega65/edit_overlays.p8`,
+which `-srcdirs` finds before `demo/edit_overlays.p8`), from p8p8's
+`p8analyze` with room for two pages: the file commands and Find and Go to
+as on the C64, and with them what runs once (the start, finding the attic
+RAM) or for one command (undo, the status line), but nothing that runs
+for each key.  Its overlays are in `build/edit-m65x.non` (`-ovname`: a
+name on the disk has 16 letters at most), which goes on its D81.  Checked
+in Xemu: the editor's script, and a text saved and read back.
 
 ## Layout
 

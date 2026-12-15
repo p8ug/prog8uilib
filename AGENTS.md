@@ -36,9 +36,11 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   - Run `make` to build every demo for every machine into
     `build/<demo>-<target>.prg` (`.pgz` for the f256), and the REU builds
     `build/<demo>-c64reu.prg` and `build/<demo>-c128reu.prg`, and the
-    MEGA65's in its attic RAM, `build/<demo>-mega65xmem.prg` (not the
-    editor, which does not fit) (with
-    `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`), and
+    MEGA65's in its attic RAM, `build/<demo>-mega65xmem.prg` (with
+    `demo/xmem` first in `-srcdirs`, for its `uilib_features.p8`; the
+    editor's with overlays, its own `%overlay` lines in
+    `demo/xmem/mega65/edit_overlays.p8` and its overlays in
+    `build/edit-m65x.non`, on its D81 with it), and
     the Commander X16's ISO builds `build/<demo>-cx16iso.prg` (`-encoding
     iso`: `uilib.ISO`, the README's "ISO on the Commander X16").
     `make check` checks those too (`make check-xmem`, `make check-iso`),
@@ -49,7 +51,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
     closed.  `make emu-c64reu` and `make emu-c128reu` run the REU builds
-    with an REU of `EMU_REUSIZE` (512) KB.
+    with an REU of `EMU_REUSIZE` (512) KB; `make emu-mega65xmem` the
+    MEGA65's attic RAM build, with its D81 in drive 8.
 - `p8lib` reads `p8lib.toml` and gives each target's source directories.
   When running `p8c` directly, get them the same way as the `Makefile`:
   `p8c -srcdirs $(p8lib srcdirs -target c64 --own) -target c64 -check demo/menus.p8`.

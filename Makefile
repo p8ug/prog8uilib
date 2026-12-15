@@ -143,10 +143,16 @@ XMEM_TARGETS := c64 c128 mega65
 XMEM_NAME_mega65 := xmem
 xmem_name = $(1)$(if $(XMEM_NAME_$(1)),$(XMEM_NAME_$(1)),reu)
 # The MEGA65's are made with -nooverlays (its window at $a000 leaves 32 KB
-# below it), and the editor has none: its page store and xmem's code do not
-# fit in the MEGA65's main memory beside it (see build/edit-mega65.prg).
+# below it), but the editor's: with its page store and xmem's code it only
+# fits in main memory with overlays, and has its own %overlay lines
+# (demo/xmem/mega65/edit_overlays.p8, which p8analyze suggested: what runs
+# once or for a command goes into the overlays, what runs for a key stays).
+# Its overlays' file is edit-m65x.non: a name on the disk has 16 letters
+# at most.
 XMEM_ARGS_mega65 := -nooverlays
-XMEM_SKIP_mega65 := edit
+XMEM_ARGS_mega65_edit := -ovname edit-m65x.non
+XMEM_SKIP_mega65 :=
+xmem_args = $(if $(XMEM_ARGS_$(1)_$(2)),$(XMEM_ARGS_$(1)_$(2)),$(XMEM_ARGS_$(1)))
 xmem_demos_for = $(filter-out $(XMEM_SKIP_$(1)),$(call demos_for,$(1)))
 # demo/xmem/<t>, where there is one, comes before demo/xmem: the C128's
 # keeps the gap buffer for the editor (its uilib_editstore.p8), and its REU
@@ -158,7 +164,7 @@ XMEM_ARGS_c128 := -nooverlays
 
 define DEFINE_XMEM_DEMO
 build/$(2)-$(call xmem_name,$(1)).prg: demo/$(2).p8 $$(BUILDDEPS) | build
-	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(XMEM_ARGS_$(1)) $$(DEPARGS) -o $$@ $$<
+	$$(PCC) -srcdirs $$(call xmem_srcdirs,$(1)):$$($(1)_SRCDIRS) -target $(1) $$(PCCARGS) $$(call xmem_args,$(1),$(2)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(2)-$(call xmem_name,$(1)).prg
 endef
 
@@ -202,7 +208,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -224,13 +230,16 @@ emu-c64:	$(PROG_c64)
 # A build on a disk image of its own, for the tests (the file picker
 # lists it) and the REU builds: a demo with overlays, such as osciiui, has
 # them in build/<demo>-c64reu.non, which the program loads from its disk,
-# so both go on it.  The MEGA65's is a D81.
+# so both go on it.  The MEGA65's is a D81 (the editor's attic RAM build
+# has its overlays in a file of another name, OVNAME_<build>).
+OVNAME_edit-mega65xmem := edit-m65x.non
 build/%.d64:	build/%.prg
 	c1541 -format $*,01 d64 $@ -write $< $*.prg \
 	    $$(test -f build/$*.non && echo -write build/$*.non $*.non) > /dev/null
 
 build/%.d81:	build/%.prg
-	c1541 -format $*,01 d81 $@ -write $< $*.prg > /dev/null
+	c1541 -format $*,01 d81 $@ -write $< $*.prg \
+	    $(if $(OVNAME_$*),-write build/$(OVNAME_$*) $(OVNAME_$*)) > /dev/null
 
 emu-c64reu:	build/$(DEMO)-c64reu.d64
 	$(EMU_CMD) $(EMU_BASE) $(EMU_REU) -autostart $<
@@ -293,6 +302,11 @@ emu-plus4:	$(PROG_plus4)
 
 emu-mega65:	$(PROG_mega65)
 	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -prg $<
+
+# the attic RAM build, with its disk in drive 8 (the editor's overlays are
+# on it): make emu-mega65xmem DEMO=edit
+emu-mega65xmem:	build/$(DEMO)-mega65xmem.prg build/$(DEMO)-mega65xmem.d81
+	xmega65 -model 5 -besure -videostd 1 -prgmode 65 -8 build/$(DEMO)-mega65xmem.d81 -prg $<
 
 emu-f256:	$(PROG_f256)
 	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:$(DEMO).pgz

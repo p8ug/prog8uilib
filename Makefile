@@ -221,12 +221,16 @@ disk: $(foreach d,$(call demos_for,c64),build/$(d)-c64.prg)
 emu-c64:	$(PROG_c64)
 	$(EMU) -autostartprgmode 1 $<
 
-# (a demo with overlays, such as osciiui, has them in build/<demo>-c64reu.non,
-# which the program loads from its disk: both go on a disk image, which
-# VICE starts)
-build/%-c64reu.d64:	build/%-c64reu.prg
-	c1541 -format $*,01 d64 $@ -write $< $*-c64reu.prg \
-	    $$(test -f build/$*-c64reu.non && echo -write build/$*-c64reu.non $*-c64reu.non) > /dev/null
+# A build on a disk image of its own, for the tests (the file picker
+# lists it) and the REU builds: a demo with overlays, such as osciiui, has
+# them in build/<demo>-c64reu.non, which the program loads from its disk,
+# so both go on it.  The MEGA65's is a D81.
+build/%.d64:	build/%.prg
+	c1541 -format $*,01 d64 $@ -write $< $*.prg \
+	    $$(test -f build/$*.non && echo -write build/$*.non $*.non) > /dev/null
+
+build/%.d81:	build/%.prg
+	c1541 -format $*,01 d81 $@ -write $< $*.prg > /dev/null
 
 emu-c64reu:	build/$(DEMO)-c64reu.d64
 	$(EMU_CMD) $(EMU_BASE) $(EMU_REU) -autostart $<
@@ -237,30 +241,32 @@ emu-c64reu:	build/$(DEMO)-c64reu.d64
 # with uictl".
 TEST_DEMOS := $(basename $(notdir $(wildcard test/*.uictl)))
 
-test:	$(foreach d,$(TEST_DEMOS),build/$(d)-c64.prg build/$(d)-c64reu.d64)
+test:	$(foreach d,$(TEST_DEMOS),build/$(d)-c64.d64 build/$(d)-c64reu.d64)
 	@for d in $(TEST_DEMOS); do \
-	    tools/uitest.sh build/$$d-c64.prg test/$$d.uictl > /dev/null && echo "ok: $$d-c64" || { echo "FAILED: $$d-c64"; exit 1; }; \
+	    tools/uitest.sh build/$$d-c64.d64 test/$$d.uictl > /dev/null && echo "ok: $$d-c64" || { echo "FAILED: $$d-c64"; exit 1; }; \
 	    tools/uitest.sh build/$$d-c64reu.d64 test/$$d.uictl -reu -reusize $(EMU_REUSIZE) > /dev/null \
 	        && echo "ok: $$d-c64reu" || { echo "FAILED: $$d-c64reu"; exit 1; }; \
 	done
 
-test-c64:	build/$(DEMO)-c64.prg
+test-c64:	build/$(DEMO)-c64.d64
 	tools/uitest.sh $< test/$(DEMO).uictl
 
 test-c64reu:	build/$(DEMO)-c64reu.d64
 	tools/uitest.sh $< test/$(DEMO).uictl -reu -reusize $(EMU_REUSIZE)
 
-test-mega65:	$(PROG_mega65)
-	tools/m65test.sh $< test/$(DEMO).uictl
+# (the program is loaded by Xemu; its disk is in drive 8 for the file picker)
+test-mega65:	$(PROG_mega65) build/$(DEMO)-mega65.d81
+	tools/m65test.sh $< test/$(DEMO).uictl -8 build/$(DEMO)-mega65.d81
 
-test-mega65xmem:	build/$(DEMO)-mega65xmem.prg
-	tools/m65test.sh $< test/$(DEMO).uictl
+test-mega65xmem:	build/$(DEMO)-mega65xmem.prg build/$(DEMO)-mega65xmem.d81
+	tools/m65test.sh $< test/$(DEMO).uictl -8 build/$(DEMO)-mega65xmem.d81
 
 # every script against the MEGA65's builds, plain and extended memory
-test-m65:	$(foreach d,$(TEST_DEMOS),build/$(d)-mega65.prg $(if $(filter $(d),$(XMEM_SKIP_mega65)),,build/$(d)-mega65xmem.prg))
-	@for p in $(filter %.prg,$^); do \
-	    d=$$(basename $$p .prg); \
-	    tools/m65test.sh $$p test/$${d%-mega65*}.uictl > /dev/null && echo "ok: $$d" || { echo "FAILED: $$d"; exit 1; }; \
+M65_TESTS := $(foreach d,$(TEST_DEMOS),$(d)-mega65 $(if $(filter $(d),$(XMEM_SKIP_mega65)),,$(d)-mega65xmem))
+test-m65:	$(foreach b,$(M65_TESTS),build/$(b).prg build/$(b).d81)
+	@for b in $(M65_TESTS); do \
+	    tools/m65test.sh build/$$b.prg test/$${b%-mega65*}.uictl -8 build/$$b.d81 > /dev/null \
+	        && echo "ok: $$b" || { echo "FAILED: $$b"; exit 1; }; \
 	done
 
 test-c64u:	build/$(DEMO)-c64.prg

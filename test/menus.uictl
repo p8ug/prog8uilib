@@ -33,6 +33,14 @@ key c=-t
 wait Target
 key stop
 absent Target
+# the file picker (F3, File Open) lists the program's own disk (make
+# test runs each build from one): in an extended memory build its names
+# are there (list_far()); STOP closes it
+key f3
+wait menus-
+key stop
+wait no file chosen
+absent menus-
 key c=-q
 wait Leave the make tool?
 key n

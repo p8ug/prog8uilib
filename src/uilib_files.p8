@@ -14,13 +14,26 @@ uilib {
     const uword FILES_BUFFER_SIZE = uilib_features.FILES_BUFFER_SIZE
     const ubyte FILES_MAX = uilib_features.FILES_MAX
 
-    ^^ubyte files_names = memory("uilib_files", FILES_BUFFER_SIZE, 1)
-    uword[FILES_MAX] @nosplit files_index
+    ; the names, and where each starts.  In an extended memory build (XMEM)
+    ; both are there instead, in "uilib_files" (files_region): the lists of
+    ; files are lists whose strings are in extended memory (list_far()).
+    ^^ubyte files_names = memory("uilib_files", if XMEM 1 else FILES_BUFFER_SIZE, 1)
+    uword[if XMEM 1 else FILES_MAX] @nosplit files_index
+    long files_region
     ListBox files_list
 
     ; reads the names of the files that match pattern into files_names and
     ; files_index, and returns how many there are
     sub files_read(str pattern) -> ubyte {
+        if XMEM {
+            if files_region == 0
+                files_region = xmem.reserve("uilib_files", FILES_MAX as long * 2 + FILES_BUFFER_SIZE + LIST_FAR_NAME)
+            if files_region == 0
+                return 0
+            list_far_items = &&files_index
+            list_far_region = files_region
+            return list_files_far(pattern, files_region, FILES_BUFFER_SIZE, FILES_MAX)
+        }
         ubyte count = list_files(pattern, files_names, FILES_BUFFER_SIZE)
         count = min(count, FILES_MAX)
 
@@ -39,7 +52,8 @@ uilib {
     ; lists the files of the disk in drive current_drive that match
     ; pattern (NULL for all of them, e.g. "*.p8") in a window, and returns
     ; the name of the one chosen, or NULL.  The name stays valid until
-    ; file_pick() runs again.
+    ; file_pick() runs again (in an extended memory build, until a list of
+    ; files is drawn again).
     sub file_pick(str title, str pattern, ^^Style style, ubyte col, ubyte row, ubyte width, ubyte height) -> uword {
         ubyte count = files_read(pattern)
         files_list.items = &&files_index
@@ -52,6 +66,8 @@ uilib {
         ubyte chosen = list_run(&&files_list, style, 0)
         if chosen == 255
             return NULL
+        if XMEM
+            return list_far(chosen)
         return files_index[chosen]
     }
 

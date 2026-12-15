@@ -84,7 +84,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   screen codes, themes, the C64 colours) is in `src/cbm/`, which
   `p8lib.toml` puts behind each Commodore target's own directory.  A
   module may not be in both a target's directory and `src/cbm/`:
-  `p8lib` refuses it.
+  `p8lib` refuses it.  `src/cbmdir/` (the file picker's listing into
+  extended memory, with `diskio.lf_start_list()`) comes after `src/cbm/`
+  for every Commodore machine but the PET, whose `diskio` has no
+  `lf_start_list()`: its module of that name is in `src/pet32/`.
 - Optional features and buffer sizes are constants in
   `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
   `USE_XMEM`, which defaults to `xmem.OVERLAYS`:
@@ -115,7 +118,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   encoding (PETSCII on Commodore machines, ISO on the F256), not `sc:`
   strings: the library converts them with `screen_char`.
 - A new target needs a directory in `src/`, an entry under `[targets]`
-  in `p8lib.toml` (with `src/cbm` for a Commodore machine), and its name in `TARGETS` in the `Makefile`.
+  in `p8lib.toml` (with `src/cbm` and `src/cbmdir` for a Commodore
+  machine), and its name in `TARGETS` in the `Makefile`.
 - An address is not 16 bits on every machine: a parameter that takes
   `&array` is `^^ubyte`, not `uword`.
 - Try to use portable libraries, and create portable libraries and code

@@ -300,7 +300,10 @@ uilib {
                 if c.value != old and dialog_follow != NULL and c.size != 0 {
                     ; the input field dialog_follow gets the chosen string
                     ^^uword items = c.data as ^^uword
-                    void strings.ncopy(items[c.value], dialog_follow.data, dialog_follow.size - 1)
+                    if XMEM and items == list_far_items
+                        void strings.ncopy(list_far(c.value), dialog_follow.data, dialog_follow.size - 1)
+                    else
+                        void strings.ncopy(items[c.value], dialog_follow.data, dialog_follow.size - 1)
                     dialog_followed = true
                 }
                 return handled

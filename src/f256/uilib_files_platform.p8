@@ -10,6 +10,11 @@ uilib {
         return 0
     }
 
+    ; the same into extended memory (an extended memory build): none
+    sub list_files_far(str pattern, long region, uword size, ubyte most) -> ubyte {
+        return 0
+    }
+
     ; reads a file into buffer, at most size-1 bytes, with a 0 after them.
     ; Returns the number of bytes read; 0 if the file could not be read.
     sub read_file(str name, ^^ubyte buffer, uword size) -> uword {

@@ -3,12 +3,14 @@
 ; diskio has no f_read).
 %import diskio
 %import conv
+%import uilib_dirlist
 
 uilib {
 %option merge
     ; fills buffer with the names of the files that match pattern (NULL for
     ; all), each with a 0 after it, and returns how many there are
     alias list_files = diskio.list_filenames
+
 
     const ubyte READ_FILE_CHANNEL = 12
     const ubyte WRITE_FILE_CHANNEL = 13

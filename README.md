@@ -233,6 +233,9 @@ A key command returns when the program has read its keys and the screen
 has stopped changing.  The screen is read as the lowercase character
 set, without reverse video; uilib's box lines are `+`, `-` and `|`.
 The program must read its keys with the scanner (the C64 builds).
+Each build runs from a disk image of its own with only the program on
+it (`build/<demo>-c64.d64`; a D81 for the MEGA65, in Xemu's drive 8), so
+that the file picker shows a name the script knows.
 
 On the MEGA65 it runs in Xemu without a window (`tools/m65test.sh`,
 which starts `xmega65 -headless` with its UART monitor, `-uartmon`): the
@@ -243,7 +246,7 @@ read where the VIC-IV says it is, 80 columns or 40.
 
     make test                       # every test/<demo>.uictl, C64 and C64 REU, in VICE
     make test-c64 DEMO=edit         # one, showing the screens it prints
-    make test-c64reu DEMO=edit      # its REU build, from a disk with its .non
+    make test-c64reu DEMO=edit      # its REU build (with its .non)
     make test-c64u DEMO=edit        # on a C64 Ultimate (c64u), after loading it
     make test-mega65 DEMO=menus     # in Xemu's MEGA65 (xmega65; XMEGA65=path)
     make test-mega65xmem DEMO=menus # its build with the attic RAM
@@ -493,7 +496,7 @@ left out of the program, code and buffer.
 | `SAVE_SIZE` | the machine's: 4096 on the X16, MEGA65 and F256, 1024 on the VIC-20, 2048 on the others | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`) |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |
-| `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names |
+| `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names (in extended memory with `USE_XMEM`) |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 
 The defaults depend on the machine (`sys.target`) where the VIC-20's 24 KB
@@ -516,7 +519,12 @@ the REU on the C64 and the C128 (40 columns).  The 2 KB buffer in main
 memory goes, and saving and restoring a window is about three times as
 fast.  Text buffers opened with `textbuf_open()` go there too (see
 above): the demo's REU builds keep an 8 KB log and up to 32 KB of a file
-in the REU, where the main memory builds have 1 KB and 2 KB.
+in the REU, where the main memory builds have 1 KB and 2 KB.  So do the
+file picker's names and where each begins (`FILES_BUFFER_SIZE` and
+`FILES_MAX` words, 2.3 KB of main memory): its lists, and the list in
+Save as, bring in only the names they show (`list_far()`, into a
+51-byte buffer; the name `file_pick()` returns is that buffer, until a
+list of files is drawn again).
 `uilib.XMEM` is a constant that is true in such a build.
 
 Its default is `xmem.OVERLAYS`: on when the program has overlays in the
@@ -969,7 +977,8 @@ C128's overlay window at $b000 (`demo/xmem/c128/`).
   and writing files) and `src/uilib_edit.p8` (the editor).
 - `src/store/`: p8vi's text store, which the editor uses.
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
-  themes, colours).
+  themes, colours); `src/cbmdir/` the file picker's listing into extended
+  memory, for all of them but the PET.
 - `src/<machine>/uilib_platform.p8`: each machine's own part.
 - `src/uilib_features.p8`: the switches of optional features (extended
   memory).

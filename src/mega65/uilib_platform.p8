@@ -55,8 +55,11 @@ uilib {
     }
 
     ; the top of the main memory a program may use after its end
-    ; (sys.progend()): the compiler's memtop
+    ; (sys.progend()): the compiler's memtop, or below the overlays'
+    ; window at $a000
     sub ram_top() -> uword {
+        if xmem.OVERLAYS
+            return $a000
         return $c000
     }
 

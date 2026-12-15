@@ -11,8 +11,31 @@
 ; and list_close().  The list keeps the chosen string (selected) and the
 ; first one it shows (top) itself.
 ; A dialog runs a list one key at a time with list_key() and list_draw().
+;
+; In an extended memory build (XMEM) the strings of one list may be there
+; instead (the file picker's): its items are then list_far_items, which
+; holds nothing, and list_far() brings a string in from list_far_region.
 uilib {
 %option merge
+
+    ; ---- a list whose strings are in extended memory ----
+    ; list_far_region begins with a word for each string, its place in the
+    ; region; list_far() copies one (at most LIST_FAR_NAME bytes with its 0)
+    ; into list_far_name and returns that.  (Not used without XMEM.)
+    const ubyte LIST_FAR_NAME = 51
+    ; (no initial values: they would cost code at the start of every program)
+    ^^uword list_far_items
+    long list_far_region
+    ubyte[if XMEM LIST_FAR_NAME + 1 else 1] list_far_name
+
+    sub list_far(ubyte index) -> ^^ubyte {
+        uword offset
+        xmem.fetch(&offset, list_far_region + (index as uword) * 2, 2)
+        ^^ubyte name = &list_far_name
+        xmem.fetch(name, list_far_region + offset, LIST_FAR_NAME)
+        name[LIST_FAR_NAME] = 0
+        return name
+    }
 
     struct ListBox {
         ^^uword items   ; the strings' addresses: a uword array with @nosplit
@@ -52,7 +75,10 @@ uilib {
                     if not focused
                         color = style.hot_color
                 }
-                draw_text(lb.col + 1, row, items[index], inner, color, rev)
+                if XMEM and items == list_far_items
+                    draw_text(lb.col + 1, row, list_far(index), inner, color, rev)
+                else
+                    draw_text(lb.col + 1, row, items[index], inner, color, rev)
             } else
                 fill(lb.col + 1, row, inner, SPACE, style.color, false)
             row++
@@ -100,6 +126,8 @@ uilib {
                     if index >= lb.count
                         index = 0
                     ^^ubyte text = items[index]
+                    if XMEM and items == list_far_items
+                        text = list_far(index)
                     if fold_case(text[0]) == wanted {
                         selected = index
                         break

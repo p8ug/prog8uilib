@@ -61,7 +61,7 @@ _range
             ; the pairs that swap (the same both ways)
             lda  P8ZP_SCRATCH_B1
             ldx  cx16.r2L
-            .if  p8b_uilib_features.p8c_CHARSET_OSCII
+            .if  p8b_uilib_features.p8c_CHARSET_OSCII != 0
             bmi  _store             ; (the letters only)
             .endif
 _pair
@@ -97,7 +97,7 @@ _done
             ; per mode: TO_PETSCII, TO_ASCII, SWAP_EOL (its letters stay the same)
 _from       .byte  $41, $61, $c1,  $c1, $41, $61,  $41, $41, $41
 _to         .byte  $c1, $41, $61,  $41, $61, $c1,  $41, $41, $41
-            .if  p8b_uilib_features.p8c_CHARSET_OSCII
+            .if  p8b_uilib_features.p8c_CHARSET_OSCII != 0
 _pair_top   .byte  $ff, $ff, 7
             .else
 _pair_top   .byte  5, 5, 7

@@ -22,7 +22,8 @@
 # test:         every script in test/ (test/<demo>.uictl) run against its
 #               demo's C64 and C64 REU builds in VICE (tools/uictl.py)
 # test-c64:     one demo's script in VICE (DEMO=edit ...); test-c64reu
-#               its REU build; test-c64u on a C64 Ultimate (c64u)
+#               its REU build; test-c64u on a C64 Ultimate (c64u);
+#               test-mega65 in Xemu's MEGA65 (tools/m65test.sh)
 # test-files:   the editor reading and writing files (line ends, the
 #               character set) on the X16's testbench (tools/filetest.sh)
 # clean:        removes everything in build/
@@ -186,7 +187,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -233,6 +234,9 @@ test-c64:	build/$(DEMO)-c64.prg
 
 test-c64reu:	build/$(DEMO)-c64reu.d64
 	tools/uitest.sh $< test/$(DEMO).uictl -reu -reusize $(EMU_REUSIZE)
+
+test-mega65:	$(PROG_mega65)
+	tools/m65test.sh $< test/$(DEMO).uictl
 
 test-c64u:	build/$(DEMO)-c64.prg
 	c64u runners run-prg-upload $<

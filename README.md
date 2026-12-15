@@ -200,8 +200,8 @@ modifiers seen.
 
 ### Testing with uictl
 
-`tools/uictl.py` types keys into a uilib program on a C64 and reads its
-screen, from outside: the program needs nothing for it.  Its scripts
+`tools/uictl.py` types keys into a uilib program on a C64 or a MEGA65
+and reads its screen, from outside: the program needs nothing for it.  Its scripts
 are those of nk's control program (`nkctl.py` of prog8nkd), so a test
 reads the same in both projects:
 
@@ -234,10 +234,18 @@ has stopped changing.  The screen is read as the lowercase character
 set, without reverse video; uilib's box lines are `+`, `-` and `|`.
 The program must read its keys with the scanner (the C64 builds).
 
+On the MEGA65 it runs in Xemu without a window (`tools/m65test.sh`,
+which starts `xmega65 -headless` with its UART monitor, `-uartmon`): the
+keys go in the KERNAL's buffer (`$02b0`, their number in `$d0`), the
+modifier keys are held down with the machine's virtual keys
+(`$d615`-`$d617`, which uilib then sees in `$d611`), and the screen is
+read where the VIC-IV says it is, 80 columns or 40.
+
     make test                       # every test/<demo>.uictl, C64 and C64 REU, in VICE
     make test-c64 DEMO=edit         # one, showing the screens it prints
     make test-c64reu DEMO=edit      # its REU build, from a disk with its .non
     make test-c64u DEMO=edit        # on a C64 Ultimate (c64u), after loading it
+    make test-mega65 DEMO=menus     # in Xemu's MEGA65 (xmega65; XMEGA65=path)
 
 VICE runs with its binary monitor (`-binarymonitor`, port 6502), which
 uictl reads and writes through (`tools/uitest.sh` starts it); on the

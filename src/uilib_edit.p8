@@ -10,7 +10,8 @@
 ; which draws the window again over whatever was put on top of it.
 ;
 ; Keys: the cursor keys move the cursor, Home goes to the start of the line
-; and CLR (shift-Home) to the start of the text, DEL deletes the character
+; and CLR (shift-Home) to the start of the text, End to the end of the
+; line, Page Up and Page Down a window up and down, DEL deletes the character
 ; left of the cursor, Return starts a new line and other characters are
 ; inserted at the cursor.  A line longer than the window scrolls sideways.
 ;
@@ -411,7 +412,7 @@ uilib {
         uword line = uilib_store.line_start(cursor)
         when key {
             KEY_DELETE -> edit_doing_now(EDIT_DELETED)
-            KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR -> edit_doing_now(EDIT_MOVED)
+            KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN -> edit_doing_now(EDIT_MOVED)
             else -> {
                 if key == KEY_ENTER or is_printable(key)
                     edit_doing_now(EDIT_TYPED)
@@ -439,7 +440,16 @@ uilib {
                 return true
             }
             KEY_HOME -> cursor = line
+            KEY_END -> {
+                if PC_KEYS
+                    cursor = uilib_store.line_end(cursor)
+            }
             KEY_CLR -> cursor = 0
+            KEY_PAGE_UP, KEY_PAGE_DOWN -> {
+                if PC_KEYS
+                    edit_page(line, key == KEY_PAGE_DOWN)
+                return true
+            }
             KEY_DELETE -> {
                 if cursor == 0
                     return true
@@ -465,6 +475,48 @@ uilib {
         uilib_store.set_mark(EDIT_CURSOR, cursor)
         edit_goal = cursor - uilib_store.line_start(cursor)
         return true
+    }
+
+    ; Page Up and Page Down: the cursor and the window's first line go as
+    ; many lines as the window shows, less one, and the cursor keeps its
+    ; column (edit_goal) where the line has it.  At the text's start or end
+    ; they go as far as there are lines: the window no further than to the
+    ; text's last line in its last row.
+    sub edit_page(uword line, bool down) {
+        uword top = uilib_store.line_start(uilib_store.get_mark(EDIT_TOP))
+        uword next
+        ; the window's last line, for Page Down
+        uword bottom = top
+        repeat edit_rows - 1 {
+            next = uilib_store.next_line(bottom)
+            if next == uilib_store.NONE
+                break
+            bottom = next
+        }
+        repeat edit_rows - 1 {
+            if down {
+                next = uilib_store.next_line(line)
+                if next == uilib_store.NONE
+                    break
+                line = next
+                next = uilib_store.next_line(bottom)
+                if next != uilib_store.NONE {
+                    bottom = next
+                    next = uilib_store.next_line(top)
+                }
+            } else {
+                next = uilib_store.prev_line(line)
+                if next == uilib_store.NONE
+                    break
+                line = next
+                next = uilib_store.prev_line(top)
+            }
+            if next != uilib_store.NONE
+                top = next
+        }
+        uilib_store.set_mark(EDIT_TOP, top)
+        uilib_store.set_mark(EDIT_CURSOR, edit_column(line))
+        edit_full = true
     }
 
     ; the position in the line that starts at line, at column edit_goal or

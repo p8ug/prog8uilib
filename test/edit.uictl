@@ -22,6 +22,15 @@ key clr
 expect 1:1 
 key down right right
 expect 2:3 
+# End goes to the end of the line; Page Up and Page Down go a window,
+# here as far as there are lines, and keep the column
+# (pc: on a machine with these keys)
+pc key end
+pc expect 2:10
+pc key pgup
+pc expect 1:10
+pc key pgdn
+pc expect 2:10
 # C=-F asks what to find (edit_find(): capitals and small letters the
 # same); C=-G finds the next, after going round the end of the text
 key c=-f

@@ -31,6 +31,9 @@ input when none is named, a command a line:
     wait some text          until the screen has the text (--timeout)
     expect some text        fails unless the screen has the text now
     absent some text        fails if the screen has the text now
+    pc key end              the rest of the line, on a machine with a PC
+                            keyboard's End, Page Up and Page Down (the
+                            Picocomputer); skipped on the others
     ended                   until the program has ended (the C64's
                             and the MEGA65's "ready.")
     sleep 2                 seconds
@@ -66,6 +69,7 @@ KEYS = {
     "up": 0x91, "down": 0x11, "left": 0x9D, "right": 0x1D,
     "home": 0x13, "clr": 0x93, "del": 0x14, "ins": 0x94, "tab": 0x09, "backtab": 0x18,
     "f1": 0x85, "f2": 0x89, "f3": 0x86, "f4": 0x8A, "f5": 0x87, "f6": 0x8B, "f7": 0x88, "f8": 0x8C,
+    "end": 0x04, "pgup": 0x82, "pgdn": 0x02,
 }  # fmt: skip
 
 # Modifier keys before a key's name: SHFLAG's bits, which are uilib's MOD_ bits.
@@ -291,7 +295,7 @@ RP_KEYS = {
     0x0D: "enter", 0x03: "escape", 0x91: "up", 0x11: "down", 0x9D: "left", 0x1D: "right",
     0x13: "home", 0x93: "home+shift", 0x14: "backspace", 0x94: "insert", 0x09: "tab",
     0x18: "tab+shift", 0x85: "f1", 0x89: "f2", 0x86: "f3", 0x8A: "f4", 0x87: "f5",
-    0x8B: "f6", 0x88: "f7", 0x8C: "f8", 0x20: "space",
+    0x8B: "f6", 0x88: "f7", 0x8C: "f8", 0x20: "space", 0x04: "end", 0x82: "pageup", 0x02: "pagedown",
 }  # fmt: skip
 RP_MODIFIERS = {1: "+shift", 2: "+alt", 4: "+ctrl"}
 # code page 437's box lines (uilib's themes) as text
@@ -325,6 +329,7 @@ class Rp6502:
     screen has the text, a key until the screen stops changing."""
 
     FRAMES = 10  # frames between two looks at the screen
+    PC_KEYS = True  # End, Page Up, Page Down
 
     def __init__(self, rom, timeout):
         self.timeout = timeout
@@ -418,6 +423,8 @@ class Rp6502:
 
 
 class Machine:
+    PC_KEYS = False
+
     def __init__(self, link, timeout, screen=None, kind="c64"):
         self.link = link
         self.timeout = timeout
@@ -542,6 +549,8 @@ def run_line(machine, line, out=sys.stdout):
     command, _, rest = line.lstrip().partition(" ")
     if not command or command.startswith("#"):
         return True
+    if command == "pc":
+        return run_line(machine, rest, out) if machine.PC_KEYS else True
     if command == "key":
         # keys that follow each other with the same modifiers go together
         row, held = [], 0

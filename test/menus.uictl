@@ -63,6 +63,25 @@ key c=-t
 wait Target
 key stop
 absent Target
+# the list of all targets (Options, Target), 8 of its 16 shown: End goes
+# to the last, Page Up and Page Down a window, Home to the first
+# (pc: on a machine with these keys)
+pc key c=-p
+pc wait Settings...
+pc key t
+pc wait amiga500
+pc key end
+pc expect vic20
+pc absent amiga500
+pc key pgup
+pc expect dos
+pc absent vic20
+pc key pgdn
+pc expect vic20
+pc key home
+pc expect amiga500
+pc key stop
+pc wait no target chosen
 # the file picker (F3, File Open) lists the program's own disk (make
 # test runs each build from one): in an extended memory build its names
 # are there (list_far()); STOP closes it

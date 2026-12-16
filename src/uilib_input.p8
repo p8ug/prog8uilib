@@ -303,6 +303,10 @@ uilib {
                     input_cursor++
             }
             KEY_HOME -> input_cursor = 0
+            KEY_END -> {
+                if PC_KEYS
+                    input_cursor = length
+            }
             KEY_DELETE -> {
                 if not input_delete_selection(f) and input_cursor != 0 {
                     input_changing(f)

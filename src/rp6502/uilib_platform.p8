@@ -171,6 +171,9 @@ uilib {
 
     ; ---- keys ----
 
+    ; End, Page Up and Page Down: a USB keyboard has them
+    const bool PC_KEYS = true
+
     ; Alt (the C= key here) and a menu's hotkey opens it
     const ubyte MENU_MODS = MOD_CBM
     ; the name of the C= key in a menu's shortcut ("alt-x")
@@ -198,7 +201,7 @@ uilib {
 
     ; a key as getkey() gives it, or 0 when none was typed: it does not
     ; wait (but for the rest of a key's sequence, which comes with it).
-    ; Keys that uilib has no code for (End, Page Up ...) are left out.
+    ; Keys that uilib has no code for (Delete, F9 ...) are left out.
     sub pollkey() -> ubyte {
         if rp6502.ria_ready & rp6502.RX_OK == 0
             return 0
@@ -273,6 +276,7 @@ uilib {
             'C' -> return KEY_RIGHT
             'D' -> return KEY_LEFT
             'H' -> return home_key()
+            'F' -> return KEY_END
             'Z' -> return KEY_BACKTAB
             'P' -> return KEY_F1
             'Q' -> return KEY_F2
@@ -282,6 +286,9 @@ uilib {
                 when first {
                     1, 7 -> return home_key()
                     2 -> return KEY_INSERT
+                    4, 8 -> return KEY_END
+                    5 -> return KEY_PAGE_UP
+                    6 -> return KEY_PAGE_DOWN
                     15 -> return KEY_F5
                     17 -> return KEY_F6
                     18 -> return KEY_F7

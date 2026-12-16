@@ -108,17 +108,21 @@ uilib {
                     return false
                 selected++
             }
-            KEY_LEFT -> {
+            KEY_LEFT, KEY_PAGE_UP -> {
                 if selected > rows
                     selected -= rows
                 else
                     selected = 0
             }
-            KEY_RIGHT -> {
+            KEY_RIGHT, KEY_PAGE_DOWN -> {
                 if lb.count != 0
                     selected = min(selected as uword + rows, lb.count - 1) as ubyte
             }
             KEY_HOME -> selected = 0
+            KEY_END -> {
+                if PC_KEYS and lb.count != 0
+                    selected = lb.count - 1
+            }
             else -> {
                 if not is_printable(key)
                     return false

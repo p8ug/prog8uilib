@@ -43,6 +43,9 @@ uilib {
     ^^Theme theme_ascii = petscii_theme_ascii
     alias theme_default = theme1
 
+    ; End, Page Up and Page Down: the X16's PC keyboard has them
+    const bool PC_KEYS = sys.target == 16
+
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr
     alias get_color = txt.getclr

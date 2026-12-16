@@ -76,6 +76,14 @@ MEGA key.  `getkey()` gives a letter typed with C= or CTRL as the letter
 itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
 `MOD_CTRL`, not Home.  CTRL-I and CTRL-X stay Tab and back-Tab.
 
+The PC keyboards of the X16 and the Picocomputer have End, Page Up and
+Page Down: `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN` (the X16's codes,
+$04, $82 and $02).  The platform's `uilib.PC_KEYS` says whether it has
+them; on the other machines the widgets' code for them is left out.  A list goes to its last string with End and a
+window up or down with Page Up and Page Down (as with left and right), a
+menu to its last item, an input field to the end of its text, a text
+view to its last line and a page up or down, and the editor as below.
+
 - A menu of the bar opens with C= and its hotkey (`uilib.menubar_mods`,
   `MOD_CBM` by default), so that a bare letter can go into the program's
   text.  Set it to 0 for bare letters (the PET, which has no C= key, has
@@ -226,11 +234,12 @@ reads the same in both projects:
 
 | Command | |
 |---|---|
-| `key f1 down c=-s shift-left` | keys by name (`return`, `stop`, `del`, `up`, `f1` ... `f8`, `tab`), a code (`$85`, `133`) or a character, with `c=-`, `ctrl-` or `shift-` held |
+| `key f1 down c=-s shift-left` | keys by name (`return`, `stop`, `del`, `up`, `f1` ... `f8`, `tab`, `end`, `pgup`, `pgdn`), a code (`$85`, `133`) or a character, with `c=-`, `ctrl-` or `shift-` held |
 | `type text`, `line text` | the text typed; `line` adds RETURN |
 | `wait text` | until the screen has the text (`--timeout`, 30 s) |
 | `expect text`, `absent text` | fails unless (if) the screen has it now |
 | `screen` | prints the screen as text |
+| `pc key end` | the rest of the line, only on a machine with End, Page Up and Page Down (the Picocomputer) |
 | `ended` | until the program has ended (the C64's and MEGA65's `ready.`, the Picocomputer's exit) |
 | `sleep 2` | seconds |
 | `quit` | the end: VICE quits, the Ultimate goes on |
@@ -396,8 +405,8 @@ The OSCII demo (below) uses C64 OS's.
     uilib.textview_run(&&view, &&style, true)   ; true: start at the end
 
 A text view shows a text buffer: lines that end with `\n`, up to 64 KB.
-In a text view, up and down scroll a line, left and right a page, Home
-and CLR go to the first and last line, and `<` and `>` scroll sideways.
+In a text view, up and down scroll a line, left and right (and Page Up
+and Page Down) a page, Home and CLR (and End) go to the first and last line, and `<` and `>` scroll sideways.
 `uilib.read_file_text(name, &&buffer)` (from `uilib_files`) reads a file
 into a buffer, as much of it as fits; `textbuf_append()` adds bytes
 without dropping any.
@@ -642,8 +651,9 @@ turns them into uilib's codes: the cursor keys, Home (with shift or Ctrl
 `KEY_DELETE`, and ESC as STOP.  Alt counts as C= (`MENU_MODS`, `"alt-x"`
 in a menu), and Ctrl with a letter is the letter with `MOD_CTRL`
 (Ctrl-C too).  Shift, Alt and Ctrl with the cursor and function keys are
-in `key_mods`, so shift with a cursor key selects.  End, Page Up, Page
-Down and Delete have no uilib code yet and are left out.
+in `key_mods`, so shift with a cursor key selects.  End, Page Up and
+Page Down are `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN`; Delete has no
+uilib code yet and is left out.
 
 **Files** are the current directory's (`diskio`, the system's calls).
 There are no drive numbers: `drive_choose()` finds none, and Save as
@@ -718,7 +728,9 @@ program whose editor reads and writes ASCII files with this font sets
 (`src/store/`, the block `uilib_store`), in the main memory given to
 `edit_init()`: `sys.progend()` to the platform's `ram_top()` is all the
 memory after the program.  `edit_run()` takes the cursor keys,
-Home (the start of the line), CLR (the start of the text), DEL, Return
+Home (the start of the line), CLR (the start of the text), End (the end
+of the line), Page Up and Page Down (a window up and down, keeping the
+column), DEL, Return
 and characters, and returns any other key (STOP, a function key, Tab, a
 key with C= or CTRL) for the program to do: open, save, quit.  The next
 `edit_run()` draws the window again.  `edit_load(name)` reads a file into
@@ -877,7 +889,7 @@ and compares what it wrote.
 ### Keys that come back to the program
 
 `edit_run()` takes these keys, and only these:
-- the cursor keys, Home, CLR, DEL and Return;
+- the cursor keys, Home, CLR, End, Page Up, Page Down, DEL and Return;
 - the characters: $20-$7e and $a0-$ff, in PETSCII and in ISO.
 
 It does not take them when C=/Alt or CTRL is held.  `edit_run()` returns
@@ -889,7 +901,7 @@ every other key, with `uilib.key_mods` still set as `getkey()` set it:
 - Tab (CTRL-I on the C64) and back-Tab;
 - Insert (shift-DEL);
 - shift-Return ($8d), shift-STOP ($83);
-- the X16's other keys: F9-F12, End, Page up and down, and so on.
+- the X16's other keys: F9-F12, Delete, and so on.
   These are the codes below $20 and $80-$9f that are not listed above.
 
 The same holds on the C64 with the keyboard scanner and on the X16 in

@@ -144,6 +144,9 @@ uilib {
     }
 
 
+    ; End, Page Up and Page Down: not mapped yet
+    const bool PC_KEYS = false
+
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr
     alias get_color = txt.getclr

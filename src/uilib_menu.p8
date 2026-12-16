@@ -345,6 +345,10 @@ uilib {
                 KEY_UP -> selected = menu_next(m, selected, false)
                 KEY_DOWN -> selected = menu_next(m, selected, true)
                 KEY_HOME -> selected = menu_next(m, 255, true)
+                KEY_END -> {
+                    if PC_KEYS
+                        selected = menu_next(m, 255, false)
+                }
                 KEY_ENTER -> {
                     if selected != 255 {
                         command = menu_item(m, selected).command

@@ -59,6 +59,8 @@
 ;                                     cursor keys), and the cursor key a
 ;                                     shifted one is
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
+;   PC_KEYS                           true where the keyboard has End, Page
+;                                     Up and Page Down (KEY_END ...)
 ;   init_platform()                   what the machine needs, run by init()
 ;   done_platform()                   and when it is done with it, by done()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
@@ -177,6 +179,14 @@ uilib {
     const ubyte KEY_F6 = $8b
     const ubyte KEY_F7 = $88
     const ubyte KEY_F8 = $8c
+    ; the keys of a PC keyboard (the X16's codes): End, Page Up, Page Down.
+    ; The X16 and the Picocomputer have them (the platform's PC_KEYS: the
+    ; widgets' code for them is left out on the others); the Commodores'
+    ; CTRL-B and CTRL-D, which give $02 and $04, come back as letters with
+    ; MOD_CTRL.
+    const ubyte KEY_END = $04
+    const ubyte KEY_PAGE_UP = $82
+    const ubyte KEY_PAGE_DOWN = $02
 
     ; ---- modifier keys ----
     ; getkey() sets key_mods to the modifier keys that were held, in the bit

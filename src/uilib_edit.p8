@@ -57,11 +57,13 @@ uilib {
     bool edit_cut
     ; a line's characters, to draw them (and edit_find()'s piece of text)
     ^^ubyte edit_chars = memory("uilib_edit_line", 256, 0)
-    ; what the last key did, for undo: EDIT_MOVED, EDIT_TYPED, EDIT_DELETED
+    ; what the last key did, for undo: EDIT_MOVED, EDIT_TYPED, EDIT_DELETED,
+    ; EDIT_REPLACED
     ubyte edit_doing
     const ubyte EDIT_MOVED = 0
     const ubyte EDIT_TYPED = 1
     const ubyte EDIT_DELETED = 2
+    const ubyte EDIT_REPLACED = 3   ; edit_replace()
     ; the undo log's size in the gap buffer, which takes it from the top of
     ; its memory (if there is four times as much); 0: no undo.  Set it
     ; before edit_init().  The page store keeps the log in its pages.
@@ -763,20 +765,9 @@ uilib {
     ; in ISO the Latin-1 letters).  The text is read through the store a
     ; piece at a time into edit_chars, never where its pages are.
     sub edit_find(str pattern, bool forward, bool ignore_case) -> bool {
-        ubyte n = strings.length(pattern)
-        if n == 0 or n > EDIT_FIND_MAX
+        if not edit_find_set(pattern, ignore_case)
             return false
-        edit_ignore_case = ignore_case
-        ubyte i
-        for i in 0 to n - 1 {
-            ubyte ch = pattern[i]
-            if ch == uilib_store.eol
-                return false
-            if ignore_case
-                ch = edit_fold(ch)
-            edit_pattern[i] = ch
-        }
-        edit_pattern_len = n
+        ubyte n = edit_pattern_len
         uword cursor = uilib_store.get_mark(EDIT_CURSOR)
         uword length = uilib_store.length()
         ; the end of the matches that start at or before (forward) or
@@ -802,6 +793,82 @@ uilib {
         if found == uilib_store.NONE
             return false
         edit_place(found)
+        return true
+    }
+
+    ; takes pattern in for edit_find() and edit_find_on(), without
+    ; looking for it: false (and no pattern) when it is empty, longer than
+    ; EDIT_FIND_MAX or has a line end in it
+    sub edit_find_set(str pattern, bool ignore_case) -> bool {
+        edit_pattern_len = 0
+        ubyte n = strings.length(pattern)
+        if n == 0 or n > EDIT_FIND_MAX
+            return false
+        edit_ignore_case = ignore_case
+        ubyte i
+        for i in 0 to n - 1 {
+            ubyte ch = pattern[i]
+            if ch == uilib_store.eol
+                return false
+            if ignore_case
+                ch = edit_fold(ch)
+            edit_pattern[i] = ch
+        }
+        edit_pattern_len = n
+        return true
+    }
+
+    ; ---- replace ----
+    ; For a program's Replace: edit_find_set() takes the pattern, then
+    ; edit_find_on(true) finds the first from the cursor, and
+    ; edit_find_on() and edit_replace() go from match to match.  The
+    ; program asks what to do at each (and undoes all of it with one
+    ; edit_undo()).
+
+    ; finds edit_find()'s pattern again, forward from the cursor up to the
+    ; end of the text (not round to the start): with here, a match that
+    ; starts at the cursor counts.  Puts the cursor at its start, as
+    ; edit_find() does; false when there is none (the cursor stays).
+    sub edit_find_on(bool here) -> bool {
+        if edit_pattern_len == 0
+            return false
+        uword at = uilib_store.get_mark(EDIT_CURSOR)
+        if not here
+            at++
+        at = edit_find_forward(at, uilib_store.length())
+        if at == uilib_store.NONE
+            return false
+        ; (keeps a run of replacements one change for undo)
+        bool replacing = edit_doing == EDIT_REPLACED
+        if replacing
+            edit_doing = EDIT_MOVED
+        edit_place(at)
+        if replacing
+            edit_doing = EDIT_REPLACED
+        return true
+    }
+
+    ; replaces the match of edit_find()'s pattern at the cursor with
+    ; `with` (which may be empty), and puts the cursor after it, so that
+    ; edit_find_on(true) finds the next.  False when the pattern is not at
+    ; the cursor, or the text has no room: nothing changes then.  The
+    ; replacements with only edit_find_on() between them are one change
+    ; for edit_undo().
+    sub edit_replace(str with) -> bool {
+        uword at = uilib_store.get_mark(EDIT_CURSOR)
+        ubyte n = edit_pattern_len
+        if n == 0 or uilib_store.copy_out(at, n, edit_chars) != n or not edit_match(0)
+            return false
+        ubyte count = strings.length(with)
+        edit_doing_now(EDIT_REPLACED)
+        ; (inserted first: when it does not fit, the match is still there)
+        if not uilib_store.insert_bytes(with, count, at)
+            return false
+        void uilib_store.delete_nchar(n, at + count)
+        at += count
+        uilib_store.set_mark(EDIT_CURSOR, at)
+        edit_goal = at - uilib_store.line_start(at)
+        edit_full = true
         return true
     }
 

@@ -715,6 +715,32 @@ the last run of typing or of deleting, and redoes it when called again
   in main memory.  So it works the same with both stores, and on the
   X16, where the page store's pages are used in place at $a000, it
   keeps no page's address.
+- For a Replace command, `edit_find_set(pattern, ignore_case)` takes
+  the pattern without looking for it (false when `edit_find()` would
+  refuse it), `edit_find_on(here)` finds it forward from the cursor up to
+  the end of the text, without going round (with `here`, a match that
+  starts at the cursor counts), and `edit_replace(with)` replaces the
+  match at the cursor and puts the cursor after it.  `edit_replace()` is
+  false when the pattern is not at the cursor or the text has no room,
+  and then nothing changes.  The replacements, with only `edit_find_on()`
+  between them, are one change for `edit_undo()`.  The program asks at
+  each match; the demo's C=-R:
+
+  ```prog8
+  if uilib.edit_find_set(find_text, true) {
+      bool here = true
+      while uilib.edit_find_on(here) {
+          here = true
+          ; (draw the window, ask: y, n, a for all, another key stops)
+          if key == 'n' {
+              here = false
+              continue
+          }
+          if not uilib.edit_replace(with_text)
+              break               ; the text is full
+      }
+  }
+  ```
 
 ### Several texts, one at a time
 
@@ -827,7 +853,8 @@ pays only for the parts it calls; there is no switch in
 | always | `edit_note_move` (in `edit_run`) | 111 | 111 |
 | position | `edit_line`, `edit_col`, `edit_count_lines` | 350 | 345 |
 | go to | `edit_goto`, `edit_place`, and the store's `line_offset`, `prev_line` | 590 | 585 |
-| find | `edit_find`, `edit_find_forward`, `edit_find_backward`, `edit_match`, `edit_fold` (and `edit_place`) | 1070 | 1045 |
+| find | `edit_find`, `edit_find_set`, `edit_find_forward`, `edit_find_backward`, `edit_match`, `edit_fold` (and `edit_place`) | 1110 | 1082 |
+| replace | `edit_find_on`, `edit_replace` (and `edit_find_set`, `edit_find_forward`, `edit_match`, `edit_fold`, `edit_place`) | 372 | 362 |
 
 With the page store, the position also brings in the store's
 `line_number` and a larger `line_offset`: about 430 bytes more.
@@ -946,7 +973,8 @@ both use.
 a file, F3 or C=-S saves it, F5 Save as, F7 a new text, C=-Z undoes (not
 on the VIC-20, which has no room for it), STOP or C=-Q quits, and it asks
 before a changed text is lost.  C=-F finds (it asks what), C=-G finds the
-next and C=-H the one before, C=-L goes to a line, and the cursor's line
+next and C=-H the one before, C=-R replaces (it asks at each place: y,
+n, or a for all that follow), C=-L goes to a line, and the cursor's line
 and column are on the right of the message row (not on the VIC-20 and
 the PET, which have no room for them).  `test/edit.uictl` checks them
 (`make test`), and they were tried on the X16 in ISO, with a Latin-1

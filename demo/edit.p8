@@ -9,7 +9,8 @@
 ; F1 or C=-O opens a file (the file picker), F3 or C=-S saves it, F5 Save
 ; as, F7 a new text, C=-Z undoes, STOP or C=-Q quits.  Before a changed
 ; text is lost it asks whether to save it.  C=-F finds (it asks what),
-; C=-G finds the next, C=-H the one before, C=-L goes to a line; the
+; C=-G finds the next, C=-H the one before, C=-R replaces (it asks at
+; each place), C=-L goes to a line; the
 ; cursor's line and column are on the right of the message row
 ; (uilib.edit_on_move).
 ;
@@ -36,6 +37,7 @@ main {
     const ubyte CMD_FIND_NEXT = 8
     const ubyte CMD_FIND_PREV = 9
     const ubyte CMD_GOTO = 10
+    const ubyte CMD_REPLACE = 11
     ; (the VIC-20 has no room for undo's code, nor it and the PET for find
     ; and the position)
     const bool UNDO = sys.target != 20
@@ -60,8 +62,9 @@ main {
         ['q', uilib.MENU_MODS, CMD_QUIT],
         ['z', uilib.MENU_MODS, CMD_UNDO]
     ]
-    uilib.KeyCommand[4] find_commands = [
+    uilib.KeyCommand[5] find_commands = [
         ['f', uilib.MENU_MODS, CMD_FIND],
+        ['r', uilib.MENU_MODS, CMD_REPLACE],
         ['g', uilib.MENU_MODS, CMD_FIND_NEXT],
         ['h', uilib.MENU_MODS, CMD_FIND_PREV],
         ['l', uilib.MENU_MODS, CMD_GOTO]
@@ -124,6 +127,10 @@ main {
                     if FIND
                         search.find(false)
                 }
+                CMD_REPLACE -> {
+                    if FIND
+                        search.replace()
+                }
                 CMD_GOTO -> {
                     if FIND
                         search.go_to()
@@ -162,7 +169,7 @@ search {
 
     ; (uilib.edit_on_move) the cursor's line and column, "12:5", on the
     ; right of the message row
-    str position = "?" * 12
+    str position = "?" * 16      ; (and the count of replace())
     sub show_position() {
         uilib.edit_moved = false
         void strings.copy(conv.str_uw(uilib.edit_line()), position)
@@ -193,6 +200,48 @@ search {
             main.message("not found")
         else
             main.message("")
+    }
+
+    ; C=-R: asks what to replace and with what, then goes from the cursor
+    ; to the end of the text (edit_find_set(), edit_find_on(),
+    ; edit_replace()).  At each place it asks: y replaces it, n leaves it,
+    ; a replaces it and all that follow, another key stops.  Small and
+    ; capital letters are the same, as for find; C=-Z undoes all of it.
+    str with_text = "\x00" + "?" * (uilib.EDIT_FIND_MAX - 1)
+    sub replace() {
+        if not ask("replace: ", &&find_text, len(find_text) + 1) or not ask("with: ", &&with_text, len(with_text) + 1)
+            return
+        if not uilib.edit_find_set(find_text, true) {
+            main.message("nothing to find")
+            return
+        }
+        uword count = 0
+        bool all = false
+        bool here = true
+        while uilib.edit_find_on(here) {
+            here = true
+            if not all {
+                uilib.edit_show(&&main.view)
+                uilib.edit_draw(&&main.view, &&main.style)
+                show_position()
+                main.message("replace? y/n, a: all")
+                ubyte key = uilib.fold_case(uilib.getkey())
+                if key == 'n' {
+                    here = false
+                    continue
+                }
+                if key == 'a'
+                    all = true
+                else if key != 'y'
+                    break
+            }
+            if not uilib.edit_replace(with_text)
+                break               ; the text is full
+            count++
+        }
+        void strings.copy(conv.str_uw(count), position)
+        void strings.append(position, " replaced")
+        main.message(position)
     }
 
     sub find_ask() {

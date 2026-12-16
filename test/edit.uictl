@@ -1,5 +1,5 @@
 # make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), the
-# position, find (C=-F, C=-G, C=-H), go to line (C=-L), a new text
+# position, find (C=-F, C=-G, C=-H), replace (C=-R), go to line (C=-L), a new text
 # (F7), and C=-Q with
 # changes, which asks before it ends
 wait f1 open
@@ -58,7 +58,30 @@ expect 2:1
 key c=-l
 wait line:
 line 1
-expect 1:1 
+expect 1:1
+# C=-R replaces from the cursor (edit_find_set(), edit_find_on(),
+# edit_replace()), asking at each: y, n, a for all that follow.  The
+# cursor goes past each replacement, so LL is not found again although
+# capitals are the same; C=-Z undoes all of it at once
+key c=-r
+wait replace:
+key del del del
+line l
+wait with:
+line LL
+wait replace?
+expect 1:3
+key y
+expect 1:5
+key n
+expect 1:11
+key a
+wait 3 replaced
+expect |HeLLlo worLLd
+expect |second LLi
+key c=-z
+expect |Hello world
+expect |second li
 # F7, a new text (edit_new(), which edit_load() starts with), leaves
 # nothing of the old one: it is not changed, the cursor is at 1:1, and
 # there is nothing to undo

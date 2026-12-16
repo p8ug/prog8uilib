@@ -28,7 +28,8 @@ C64 and the C128 it can be kept in an REU instead of main memory (see
 "Extended memory").
 
 It builds for the C64, C128, Commander X16, MEGA65, PET, VIC-20 (with the
-24 KB expansion), Plus/4 and F256.  Drawing is clipped to the screen, and the demo lays itself out for the
+24 KB expansion), Plus/4, F256 and the Picocomputer 6502 (see "The
+Picocomputer 6502").  Drawing is clipped to the screen, and the demo lays itself out for the
 size of the screen (22x23 to 80x60).
 
 ## Building
@@ -45,6 +46,7 @@ program that uses uilib does not get).
     make emu-c64reu   # the REU build of the menu demo, with a 512 KB REU
     make emu-mega65xmem DEMO=edit   # the editor on the MEGA65, its text in the attic RAM
     make emu-cx16iso  # the X16's ISO build of the menu demo (see below)
+    make emu-rp6502   # the Picocomputer's build, in rp6502-emu
 
 ## Menus
 
@@ -94,7 +96,7 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
 
   `uilib.menu_set_shortcuts(&&keys[0], len(keys))` makes the menus show
   each key command beside the item with the same command: "Cut  c=x"
-  (`"alt-x"` on the X16 and F256, `"mega-x"` on the MEGA65, `"^w"` for
+  (`"alt-x"` on the X16, F256 and Picocomputer, `"mega-x"` on the MEGA65, `"^w"` for
   CTRL-W, `"f5"` for a function key).  A program's key commands and its
   menus' hotkeys both use C=, so they must not share a letter (in the demo C=-O is Open, as in C64 OS, and
   the Options menu is C=-P).
@@ -115,7 +117,8 @@ is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
 itself for that), so with it both are `MOD_SHIFT`.  The F256's modifiers
-are not read yet.
+are not read yet.  The Picocomputer's come from its terminal: see "The
+Picocomputer 6502".
 
 ### The keyboard scanner (C64, VIC-20, X16)
 
@@ -201,8 +204,9 @@ modifiers seen.
 
 ### Testing with uictl
 
-`tools/uictl.py` types keys into a uilib program on a C64 or a MEGA65
-and reads its screen, from outside: the program needs nothing for it.  Its scripts
+`tools/uictl.py` types keys into a uilib program on a C64, a MEGA65 or
+a Picocomputer 6502 and reads its screen, from outside: the program
+needs nothing for it.  Its scripts
 are those of nk's control program (`nkctl.py` of prog8nkd), so a test
 reads the same in both projects:
 
@@ -227,6 +231,7 @@ reads the same in both projects:
 | `wait text` | until the screen has the text (`--timeout`, 30 s) |
 | `expect text`, `absent text` | fails unless (if) the screen has it now |
 | `screen` | prints the screen as text |
+| `ended` | until the program has ended (the C64's and MEGA65's `ready.`, the Picocomputer's exit) |
 | `sleep 2` | seconds |
 | `quit` | the end: VICE quits, the Ultimate goes on |
 
@@ -494,7 +499,7 @@ left out of the program, code and buffer.
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
-| `SAVE_SIZE` | the machine's: 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
+| `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names (in extended memory with `USE_XMEM`) |
@@ -597,7 +602,59 @@ strings would stay PETSCII.)  What changes:
 
 `make` builds the demos so too, `build/<demo>-cx16iso.prg`, and
 `make check` checks them (`make check-iso`).  The other machines are
-PETSCII (the F256 is always ISO: `uilib.ISO` is true there).
+PETSCII (the F256 and the Picocomputer are always ISO: `uilib.ISO` is
+true there).
+
+## The Picocomputer 6502
+
+p8c's `rp6502` target: `make` builds `build/<demo>-rp6502.rp6502`, the
+machine's ROM file, and `make emu-rp6502` runs one in `rp6502-emu`.
+
+**The screen.**  The machine's console is a terminal, which cannot be
+read back, so `uilib.init()` puts up a screen of its own: the video's
+characters (mode 1) on a canvas of 640 by 480, 80 columns of 30 rows in
+the font of 8 by 16, cleared to `uilib.text_color` (white) on
+`uilib.background` (blue).  `uilib.done()` gives the canvas back to the
+console.  The screen is in XRAM, which a program that uses XRAM itself
+keeps out of:
+
+| | XRAM | |
+|---|---|---|
+| `uilib.SCREEN_XRAM` | `$0000`-`$12bf` | the cells: a character and a byte of two colours each |
+| `uilib.CONFIG_XRAM` | `$ff00`-`$ff0f` | the mode's config |
+| `uilib.PALETTE_XRAM` | `$ff10`-`$ff2f` | sixteen colours: the C64's, so `COLOR_BLUE` is the C64's blue |
+
+What `txt` prints still goes to the console, which is not seen while
+uilib's screen is up.
+
+**Characters.**  The font is the machine's own, code page 437, which has
+box lines: `theme1` is single lines, `theme2` double, `theme3` solid,
+`theme4` half blocks, `theme5` single lines with double ones across, and
+`GLYPH_SHADE` and `GLYPH_BLOCK` are the font's shade and block.  Strings
+are ISO 8859-15, as on the X16 in ISO; `screen_char()` draws a Latin-1
+letter as code page 437 has it (or the plain letter where it has none),
+and a letter typed on the keyboard comes back in ISO.  Reverse video
+swaps a cell's colours, as in the X16's ISO.
+
+**Keys** come from the console as a terminal sends them, and `getkey()`
+turns them into uilib's codes: the cursor keys, Home (with shift or Ctrl
+`KEY_CLR`), Insert, F1 to F8, Tab and shift-Tab, Backspace as
+`KEY_DELETE`, and ESC as STOP.  Alt counts as C= (`MENU_MODS`, `"alt-x"`
+in a menu), and Ctrl with a letter is the letter with `MOD_CTRL`
+(Ctrl-C too).  Shift, Alt and Ctrl with the cursor and function keys are
+in `key_mods`, so shift with a cursor key selects.  End, Page Up, Page
+Down and Delete have no uilib code yet and are left out.
+
+**Files** are the current directory's (`diskio`, the system's calls).
+There are no drive numbers: `drive_choose()` finds none, and Save as
+says "Files" without one.  New texts get the machine's line end, LF.
+
+**Tests.**  `make test-rp6502` runs the scripts of `test/` against its
+builds: `tools/uictl.py rp6502 --rom <file>` starts `rp6502-emu` with
+the program in a new directory of its own (its current directory, for
+the file picker), types into the console as a terminal does, and reads
+uilib's screen from XRAM.  The emulator runs only when uictl lets
+frames pass, so a script takes no longer than it needs.
 
 ## A font of its own: OSCII (C64)
 
@@ -1020,14 +1077,17 @@ in Xemu: the editor's script, and a text saved and read back.
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours); `src/cbmdir/` the file picker's listing into extended
   memory, for all of them but the PET.
-- `src/<machine>/uilib_platform.p8`: each machine's own part.
+- `src/<machine>/uilib_platform.p8`: each machine's own part
+  (`src/rp6502/` the Picocomputer's, with its files in
+  `uilib_files_platform.p8`).
 - `src/uilib_features.p8`: the switches of optional features (extended
   memory).
 - `demo/windows.p8`, `demo/menus.p8`, `demo/edit.p8`: the demos; `demo/xmem/` has the
   features module of their REU builds.
 
 The menu demo has been run on the C64, C128, Commander X16, MEGA65,
-VIC-20, Plus/4 and PET.  The F256 version is only compile tested: the
+VIC-20, Plus/4 and PET, and in the Picocomputer 6502's emulator
+(`rp6502-emu`; not yet on the machine).  The F256 version is only compile tested: the
 program does not come up yet, which may be the compiler's limited F256
 support.  It draws its boxes with plain ASCII characters, and its colours
 and keys are not yet checked.

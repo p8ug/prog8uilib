@@ -136,11 +136,14 @@ uilib {
         return saving
     }
 
-    ; the files of the drive in the save dialog's list, and the drive in its title
+    ; the files of the drive in the save dialog's list, and the drive in its
+    ; title
     sub save_files(str pattern) {
         save_controls[2].size = files_read(pattern)
         save_controls[2].value = 0
         ubyte device = current_drive
+        ; (no number where there are none: the Picocomputer's 0)
+        files_label[6] = if device == 0 0 else ' '
         if device >= 10 {
             files_label[10] = '0' + device / 10
             files_label[11] = '0' + device % 10

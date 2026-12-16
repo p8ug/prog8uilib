@@ -97,5 +97,5 @@ type x
 key c=-q
 wait Save the changes
 key d
-wait ready.
+ended
 quit

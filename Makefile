@@ -26,6 +26,8 @@
 #               test-mega65 in Xemu's MEGA65 (tools/m65test.sh),
 #               test-mega65xmem its extended memory build
 # test-m65:     every script against the MEGA65's builds in Xemu
+# test-rp6502:  every script against the Picocomputer's builds in
+#               rp6502-emu (tools/uictl.py rp6502)
 # test-files:   the editor reading and writing files (line ends, the
 #               character set) on the X16's testbench (tools/filetest.sh)
 # clean:        removes everything in build/
@@ -76,7 +78,7 @@ PCCARGS	?= -asmlist
 DEPARGS	= -depfile $(basename $@).d
 
 # The machines, by the name of their directory in src/.
-TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256
+TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256 rp6502
 
 # The compiler's -target, where it is not the directory's name.
 # The VIC-20 demos need the 24 KB expansion (the menu demo is about 10 KB).
@@ -86,6 +88,7 @@ get_ptarget = $(if $(PTARGET_$(1)),$(PTARGET_$(1)),$(1))
 
 # The file name extension, where it is not prg.
 EXT_f256 := pgz
+EXT_rp6502 := rp6502
 
 get_ext = $(if $(EXT_$(1)),$(EXT_$(1)),prg)
 
@@ -208,7 +211,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -278,6 +281,14 @@ test-m65:	$(foreach b,$(M65_TESTS),build/$(b).prg build/$(b).d81)
 	        && echo "ok: $$b" || { echo "FAILED: $$b"; exit 1; }; \
 	done
 
+# every script against the Picocomputer's builds, in its emulator, which
+# uictl starts itself in a directory of its own with the program
+test-rp6502:	$(foreach d,$(TEST_DEMOS),build/$(d)-rp6502.rp6502)
+	@for d in $(TEST_DEMOS); do \
+	    python3 tools/uictl.py rp6502 --rom build/$$d-rp6502.rp6502 test/$$d.uictl > /dev/null \
+	        && echo "ok: $$d-rp6502" || { echo "FAILED: $$d-rp6502"; exit 1; }; \
+	done
+
 test-c64u:	build/$(DEMO)-c64.prg
 	c64u runners run-prg-upload $<
 	python3 tools/uictl.py c64u test/$(DEMO).uictl
@@ -311,6 +322,9 @@ emu-mega65xmem:	build/$(DEMO)-mega65xmem.prg build/$(DEMO)-mega65xmem.d81
 emu-f256:	$(PROG_f256)
 	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:$(DEMO).pgz
 	(cd ../f256 && ./f256 f256k -sound none -window -resolution 1440x900 -harddisk ./sdcard.img)
+
+emu-rp6502:	$(PROG_rp6502)
+	rp6502-emu $<
 
 push-to-c64u:	$(PROG_c64)
 	c64u runners run-prg-upload $<

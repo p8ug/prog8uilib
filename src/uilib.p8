@@ -26,7 +26,7 @@
 ;   set_cell(col, row, char, color)   puts a character and a colour (as
 ;                                     put() has them) on the screen
 ;   restore_cell(col, row, char, c)   puts back a character and the colour
-;                                     that txt.getclr() gave for it
+;                                     that get_color() gave for it
 ;   ISO                               true when the strings and the screen
 ;                                     are ISO (the F256; the X16 built with
 ;                                     -encoding iso), false for PETSCII
@@ -60,6 +60,7 @@
 ;                                     shifted one is
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   init_platform()                   what the machine needs, run by init()
+;   done_platform()                   and when it is done with it, by done()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
 ; file picker.  For drive_choose() (uilib_files) each platform also gives
 ;   drive_present(device) -> bool     whether a drive answers to the number
@@ -271,8 +272,8 @@ uilib {
     ; xmem.require() and stops when it says no.
     sub init() {
         init_platform()
-        screen_width = txt.width()
-        screen_height = txt.height()
+        screen_width = text_columns()
+        screen_height = text_rows()
         if XMEM {
             if not save_open {
                 save_open = true
@@ -295,6 +296,7 @@ uilib {
     sub done() {
         if KEYBOARD
             keyboard.off()
+        done_platform()
     }
 
     ; puts a screen code and colour on the screen, if it is on the screen.
@@ -529,9 +531,9 @@ uilib {
                     ; each character with its colour
                     for r in row to row + height - 1 {
                         for c in col to col + width - 1 {
-                            p^^ = txt.getchr(c, r)
+                            p^^ = get_char(c, r)
                             p++
-                            p^^ = txt.getclr(c, r)
+                            p^^ = get_color(c, r)
                             p++
                         }
                     }
@@ -541,10 +543,10 @@ uilib {
                     bool high = false
                     for r in row to row + height - 1 {
                         for c in col to col + width - 1 {
-                            p^^ = txt.getchr(c, r)
+                            p^^ = get_char(c, r)
                             p++
                             if SAVE_COLORS == 1 {
-                                ubyte color = txt.getclr(c, r) & 15
+                                ubyte color = get_color(c, r) & 15
                                 if high {
                                     q^^ |= color << 4
                                     q++
@@ -610,9 +612,9 @@ uilib {
                     ubyte piece = min(left, ROW_CELLS)
                     ^^ubyte p = save_row
                     repeat piece {
-                        p^^ = txt.getchr(c, r)
+                        p^^ = get_char(c, r)
                         p++
-                        p^^ = txt.getclr(c, r)
+                        p^^ = get_color(c, r)
                         p++
                         c++
                     }

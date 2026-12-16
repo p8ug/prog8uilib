@@ -21,6 +21,7 @@ f256 = ["src/f256", "src/store/f256", "src/store"]
 mega65 = ["src/mega65", "src/cbm", "src/cbmdir", "src/store/mega65", "src/store"]
 pet32 = ["src/pet32", "src/cbm", "src/store/pet32", "src/store"]
 plus4 = ["src/plus4", "src/cbm", "src/cbmdir", "src/store/plus4", "src/store"]
+rp6502 = ["src/rp6502", "src/store/rp6502", "src/store"]
 vic20 = ["src/vic20", "src/cbm", "src/cbmdir", "src/store/vic20", "src/store"]
 
 [dependencies]

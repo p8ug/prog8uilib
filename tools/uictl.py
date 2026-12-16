@@ -9,12 +9,16 @@ program: it writes the KERNAL's keyboard buffer and SHFLAG from outside
     uictl.py vice [--port 6502] [--timeout 30] [script]
     uictl.py c64u [--timeout 30] [script]
     uictl.py xemu --socket path [--timeout 30] [script]
+    uictl.py rp6502 --rom build/menus-rp6502.rp6502 [--timeout 30] [script]
 
 "vice" talks to VICE's binary monitor (start x64sc with -binarymonitor,
 as "make test-vice" does); "c64u" to a C64 Ultimate through the c64u
 tool (its DMA reads and writes); "xemu" to a MEGA65 in Xemu through its
 UART monitor (start xmega65 with -uartmon path, as tools/m65test.sh
-does).  The script is a file, or the standard
+does); "rp6502" starts the Picocomputer's emulator itself (rp6502-emu
+with --script from a pipe, which is its only clock: uictl runs its frames)
+and types into its console as a terminal does, reading uilib's screen of
+characters in XRAM.  The script is a file, or the standard
 input when none is named, a command a line:
 
     key f1 down return      keys by name (see KEYS), a number ($85, 133; of
@@ -27,6 +31,8 @@ input when none is named, a command a line:
     wait some text          until the screen has the text (--timeout)
     expect some text        fails unless the screen has the text now
     absent some text        fails if the screen has the text now
+    ended                   until the program has ended (the C64's
+                            and the MEGA65's "ready.")
     sleep 2                 seconds
     quit                    ends the test; VICE quits, the Ultimate goes on
 
@@ -44,10 +50,14 @@ program reads the keys from the KERNAL's buffer.
 """
 
 import argparse
+import atexit
+import os
+import shutil
 import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 # Key names: the Commodore's codes, as nkctl has them.
@@ -80,7 +90,16 @@ NO_KEY = 0x7F
 MATRIX = {1: 0x0F, 2: 0x3D, 4: 0x3A}
 
 # uilib's box lines (its themes in src/cbm/uilib_cbm.p8) as text
-BOX = {0x40: "-", 0x5D: "|", 0x62: "-", 0x63: "-", 0x64: "-", 0x65: "|", 0x67: "|", 0x61: "|"}
+BOX = {
+    0x40: "-",
+    0x5D: "|",
+    0x62: "-",
+    0x63: "-",
+    0x64: "-",
+    0x65: "|",
+    0x67: "|",
+    0x61: "|",
+}
 BOX.update({code: "+" for code in (0x70, 0x6E, 0x6D, 0x7D, 0x72, 0x71, 0x6B, 0x73, 0x5B,
                                    0x6C, 0x7B, 0x7C, 0x7E, 0x55, 0x49, 0x4A, 0x4B)})  # fmt: skip
 
@@ -149,14 +168,18 @@ class Vice:
 
     def _command(self, kind, body=b""):
         self.request += 1
-        self.sock.sendall(struct.pack("<BBIIB", 2, 2, len(body), self.request, kind) + body)
+        self.sock.sendall(
+            struct.pack("<BBIIB", 2, 2, len(body), self.request, kind) + body
+        )
         while True:
             head = self._read(12)
             _, _, length, rtype, error, request = struct.unpack("<BBIBBI", head)
             data = self._read(length)
             if request == self.request:  # (events have request 0xffffffff)
                 if error:
-                    raise TestError(f"VICE's monitor: error {error:#x} for command {kind:#x}")
+                    raise TestError(
+                        f"VICE's monitor: error {error:#x} for command {kind:#x}"
+                    )
                 return data
 
     def _read(self, count):
@@ -169,12 +192,18 @@ class Vice:
         return data
 
     def read(self, address, count):
-        data = self._command(0x01, struct.pack("<BHHBH", 0, address, address + count - 1, 0, 0))
+        data = self._command(
+            0x01, struct.pack("<BHHBH", 0, address, address + count - 1, 0, 0)
+        )
         self._command(0xAA)  # (run on)
         return data[2:]
 
     def write(self, address, data):
-        self._command(0x02, struct.pack("<BHHBH", 0, address, address + len(data) - 1, 0, 0) + bytes(data))
+        self._command(
+            0x02,
+            struct.pack("<BHHBH", 0, address, address + len(data) - 1, 0, 0)
+            + bytes(data),
+        )
         self._command(0xAA)
 
     def quit(self):
@@ -238,7 +267,9 @@ class Xemu:
         data = b""
         while len(data) < count:
             at = address + len(data)
-            for line in self._command(f"{'M' if count - len(data) > 16 else 'm'}{at:x}"):
+            for line in self._command(
+                f"{'M' if count - len(data) > 16 else 'm'}{at:x}"
+            ):
                 if line.startswith(":"):
                     data += bytes.fromhex(line.split(":")[2])
         return data[:count]
@@ -250,6 +281,140 @@ class Xemu:
 
     def quit(self):
         pass  # the script that started Xemu ends it
+
+
+# the Picocomputer: uilib's screen of characters in XRAM (src/rp6502), a
+# character and a colour a cell
+RP_SCREEN, RP_COLUMNS, RP_ROWS = 0x0000, 80, 30
+# the Commodore's key codes as the emulator's key names, and the modifiers
+RP_KEYS = {
+    0x0D: "enter", 0x03: "escape", 0x91: "up", 0x11: "down", 0x9D: "left", 0x1D: "right",
+    0x13: "home", 0x93: "home+shift", 0x14: "backspace", 0x94: "insert", 0x09: "tab",
+    0x18: "tab+shift", 0x85: "f1", 0x89: "f2", 0x86: "f3", 0x8A: "f4", 0x87: "f5",
+    0x8B: "f6", 0x88: "f7", 0x8C: "f8", 0x20: "space",
+}  # fmt: skip
+RP_MODIFIERS = {1: "+shift", 2: "+alt", 4: "+ctrl"}
+# code page 437's box lines (uilib's themes) as text
+RP_BOX = {
+    0xC4: "-",
+    0xCD: "-",
+    0xB3: "|",
+    0xBA: "|",
+    0xDC: "-",
+    0xDF: "-",
+    0xDD: "|",
+    0xDE: "|",
+}
+RP_BOX.update({code: "+" for code in (0xDA, 0xBF, 0xC0, 0xD9, 0xC2, 0xC1, 0xC3, 0xB4, 0xC5,
+                                      0xC9, 0xBB, 0xC8, 0xBC, 0xCB, 0xCA, 0xCC, 0xB9, 0xCE,
+                                      0xD5, 0xB8, 0xD4, 0xBE, 0xD1, 0xCF, 0xC6, 0xB5, 0xD8)})  # fmt: skip
+
+
+def ascii_char(code):
+    """A key's PETSCII code (as petscii() gives it) as the character."""
+    if 0x41 <= code <= 0x5A:
+        return chr(code + 0x20)
+    if 0xC1 <= code <= 0xDA:
+        return chr(code - 0x80)
+    return chr(code)
+
+
+class Rp6502:
+    """The Picocomputer's emulator, started with the program, which runs
+    only when uictl lets frames pass (run): a wait runs frames until the
+    screen has the text, a key until the screen stops changing."""
+
+    FRAMES = 10  # frames between two looks at the screen
+
+    def __init__(self, rom, timeout):
+        self.timeout = timeout
+        # the program in a directory of its own, the current directory of
+        # the machine, as a Commodore's test has a disk of its own
+        self.dir = tempfile.mkdtemp(prefix="uictl-rp6502.")
+        atexit.register(shutil.rmtree, self.dir, True)
+        shutil.copy(rom, self.dir)
+        self.proc = subprocess.Popen(
+            ["rp6502-emu", os.path.basename(rom), "--script", "-"],
+            cwd=self.dir,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        self.link = self
+        self._command("reply on")
+        self._command("run 60")
+
+    def _command(self, text):
+        """The answer's words after "ok"."""
+        self.proc.stdin.write(text + "\n")
+        self.proc.stdin.flush()
+        while True:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise TestError("the emulator ended")
+            if line.startswith("ok"):
+                return line[2:].split()
+            if line.startswith("fail"):
+                raise TestError(f"the emulator: {line.strip()}")
+
+    def screen(self):
+        data = bytes(
+            int(b, 16)
+            for b in self._command(f"dump xram:{RP_SCREEN} {RP_COLUMNS * RP_ROWS * 2}")
+        )
+        rows = []
+        for row in range(RP_ROWS):
+            cells = data[row * RP_COLUMNS * 2 : (row + 1) * RP_COLUMNS * 2 : 2]
+            rows.append(
+                "".join(RP_BOX.get(c, chr(c) if 32 <= c < 127 else ".") for c in cells)
+            )
+        return rows
+
+    def keys(self, codes, mods=0):
+        for code in codes:
+            if code in RP_KEYS and not (code == 0x20 and mods == 0):
+                name = RP_KEYS[code]
+            elif mods:
+                name = ascii_char(code)
+            else:
+                char = ascii_char(code).replace("\\", "\\\\").replace('"', '\\"')
+                self._command(f'type "{char}"')
+                self._command("run 2")
+                continue
+            for bit, suffix in RP_MODIFIERS.items():
+                if mods & bit:
+                    name += suffix
+            self._command(f"key {name}")
+            self._command("run 2")
+        self.settle()
+
+    def settle(self):
+        last = None
+        for _ in range(int(self.timeout * 60 / self.FRAMES)):
+            now = self.screen()
+            if now == last:
+                return
+            last = now
+            self._command(f"run {self.FRAMES}")
+
+    def has(self, text):
+        return any(text in row for row in self.screen())
+
+    def wait(self, text):
+        for _ in range(int(self.timeout * 60 / self.FRAMES)):
+            if self.has(text):
+                return
+            self._command(f"run {self.FRAMES}")
+        raise TestError(f"the screen did not show {text!r} in {self.timeout} seconds")
+
+    def ended(self):
+        self._command(f"wait exit {int(self.timeout * 60)}")
+
+    def quit(self):
+        self.proc.stdin.close()
+        self.proc.wait()
+        shutil.rmtree(self.dir, ignore_errors=True)
 
 
 class Machine:
@@ -268,16 +433,28 @@ class Machine:
             columns = regs[6]  # $d05e: CHRCOUNT
             base = regs[8] | regs[9] << 8 | regs[10] << 16  # $d060: SCRNPTR
             rows = regs[0x23] + 1  # $d07b: DISPROWS
-            return (self.screen_at if self.screen_at is not None else base), columns, rows, step
+            return (
+                (self.screen_at if self.screen_at is not None else base),
+                columns,
+                rows,
+                step,
+            )
         if self.screen_at is not None:
             return self.screen_at, WIDTH, HEIGHT, WIDTH
         bank = 3 - (self.link.read(0xDD00, 1)[0] & 3)
-        return bank * 0x4000 + (self.link.read(0xD018, 1)[0] >> 4) * 0x400, WIDTH, HEIGHT, WIDTH
+        return (
+            bank * 0x4000 + (self.link.read(0xD018, 1)[0] >> 4) * 0x400,
+            WIDTH,
+            HEIGHT,
+            WIDTH,
+        )
 
     def screen(self):
         base, columns, rows, step = self.geometry()
         data = self.link.read(base, step * rows)
-        return [screen_text(data[row * step : row * step + columns]) for row in range(rows)]
+        return [
+            screen_text(data[row * step : row * step + columns]) for row in range(rows)
+        ]
 
     def keys(self, codes, mods=0):
         """Types the keys with the modifier keys held; returns when they were read
@@ -295,7 +472,9 @@ class Machine:
             end = time.monotonic() + self.timeout
             while self.link.read(self.kernal["ndx"], 1)[0] != 0:
                 if time.monotonic() > end:
-                    raise TestError(f"the program did not read its keys in {self.timeout} seconds")
+                    raise TestError(
+                        f"the program did not read its keys in {self.timeout} seconds"
+                    )
                 time.sleep(0.1)
         if shflag is not None:
             self.link.write(shflag, [0])
@@ -316,11 +495,16 @@ class Machine:
     def has(self, text):
         return any(text in row for row in self.screen())
 
+    def ended(self):
+        self.wait("ready.")
+
     def wait(self, text):
         end = time.monotonic() + self.timeout
         while not self.has(text):
             if time.monotonic() > end:
-                raise TestError(f"the screen did not show {text!r} in {self.timeout} seconds")
+                raise TestError(
+                    f"the screen did not show {text!r} in {self.timeout} seconds"
+                )
             time.sleep(0.5)
 
 
@@ -381,6 +565,8 @@ def run_line(machine, line, out=sys.stdout):
     elif command == "absent":
         if machine.has(rest):
             raise TestError(f"the screen shows {rest!r}")
+    elif command == "ended":
+        machine.ended()
     elif command == "sleep":
         time.sleep(float(rest))
     elif command == "quit":
@@ -392,19 +578,41 @@ def run_line(machine, line, out=sys.stdout):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="type keys into a uilib program on a C64 or MEGA65 and read its screen")
-    parser.add_argument("machine", choices=["vice", "c64u", "xemu"])
-    parser.add_argument("--socket", help="Xemu's monitor: the path of its socket (-uartmon)")
-    parser.add_argument("--host", default="127.0.0.1", help="VICE's monitor: its address")
-    parser.add_argument("--port", type=int, default=6502, help="VICE's monitor: its port (6502)")
-    parser.add_argument("--timeout", type=float, default=30, help="seconds for a wait (30)")
-    parser.add_argument("--screen", type=lambda s: int(s, 16), help="screen memory (hex); else from the VIC-II")
-    parser.add_argument("script", nargs="?", help="a file of commands; the standard input without it")
+    parser = argparse.ArgumentParser(
+        description="type keys into a uilib program on a C64, MEGA65 or Picocomputer and read its screen"
+    )
+    parser.add_argument("machine", choices=["vice", "c64u", "xemu", "rp6502"])
+    parser.add_argument("--rom", help="rp6502: the program's ROM file")
+    parser.add_argument(
+        "--socket", help="Xemu's monitor: the path of its socket (-uartmon)"
+    )
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="VICE's monitor: its address"
+    )
+    parser.add_argument(
+        "--port", type=int, default=6502, help="VICE's monitor: its port (6502)"
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=30, help="seconds for a wait (30)"
+    )
+    parser.add_argument(
+        "--screen",
+        type=lambda s: int(s, 16),
+        help="screen memory (hex); else from the VIC-II",
+    )
+    parser.add_argument(
+        "script", nargs="?", help="a file of commands; the standard input without it"
+    )
     args = parser.parse_args()
     lines = open(args.script, encoding="ascii") if args.script else sys.stdin
     number = 0
     try:
-        if args.machine == "vice":
+        machine = None
+        if args.machine == "rp6502":
+            if not args.rom:
+                raise TestError("rp6502 needs --rom")
+            machine = Rp6502(args.rom, args.timeout)
+        elif args.machine == "vice":
             link = Vice(args.host, args.port, args.timeout)
         elif args.machine == "c64u":
             link = Ultimate()
@@ -412,8 +620,9 @@ def main():
             if not args.socket:
                 raise TestError("xemu needs --socket")
             link = Xemu(args.socket, args.timeout)
-        kind = "mega65" if args.machine == "xemu" else "c64"
-        machine = Machine(link, args.timeout, args.screen, kind)
+        if machine is None:
+            kind = "mega65" if args.machine == "xemu" else "c64"
+            machine = Machine(link, args.timeout, args.screen, kind)
         for number, line in enumerate(lines, 1):
             if not run_line(machine, line):
                 break

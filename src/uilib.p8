@@ -32,6 +32,9 @@
 ;                                     -encoding iso), false for PETSCII
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;                                     (uilib_features.SAVE_SIZE's default)
+;   SAVE_COLORS                       what the save stack keeps of a cell's
+;                                     colour: 2 a byte, 1 four bits (two
+;                                     in a byte), 0 nothing (no colours)
 ;   SCREEN_IN_MEMORY                  true when the screen and its colours
 ;                                     are in the CPU's memory, so that an
 ;                                     extended memory build keeps the screen
@@ -298,24 +301,99 @@ uilib {
     ; A position left of or above the screen wraps around to 255, so it is
     ; left out too.
     sub put(ubyte col, ubyte row, ubyte char, ubyte color) {
-        if col < screen_width and row < screen_height
-            set_cell(col, row, char, color)
+        pen_at(col, row)
+        pen_style(color, false)
+        out(char)
     }
 
     ; puts a screen code on the screen in reverse video when rev is true
     sub put_rev(ubyte col, ubyte row, ubyte char, ubyte color, bool rev) {
-        if rev
-            put(col, row, char | REVERSE_BIT, reverse_color(color))
-        else
-            put(col, row, char, color)
+        pen_at(col, row)
+        pen_style(color, rev)
+        out(char)
     }
 
     ; puts count copies of a screen code in a row
     sub fill(ubyte col, ubyte row, ubyte count, ubyte char, ubyte color, bool rev) {
-        repeat count {
-            put_rev(col, row, char, color, rev)
-            col++
+        pen_at(col, row)
+        pen_style(color, rev)
+        out_n(char, count)
+    }
+
+    ; ---- the pen ----
+    ; The library draws with a pen: pen_at() puts it at a column and row,
+    ; pen_style() gives it a colour and reverse video (pen_ink() changes
+    ; only the colour), and out() draws a screen code where it is and moves
+    ; it one column to the right.  What is off the screen is left out.
+    ; (Fewer parameters for each character than put() has: smaller code.)
+    ubyte pen_col
+    ubyte pen_row
+    ubyte pen_color         ; pen_style()'s colour
+    ubyte pen_cell_color    ; the colour as set_cell() has it (reversed)
+    ubyte pen_bit           ; REVERSE_BIT when reversed, else 0
+    bool pen_rev
+
+    sub pen_at(ubyte col, ubyte row) {
+        pen_col = col
+        pen_row = row
+    }
+
+    sub pen_style(ubyte color, bool rev) {
+        pen_color = color
+        pen_rev = rev
+        pen_bit = 0
+        if rev
+            pen_bit = REVERSE_BIT
+        pen_ink(color)
+    }
+
+    ; the colour for what follows; pen_style()'s stays pen_color
+    sub pen_ink(ubyte color) {
+        if pen_rev
+            color = reverse_color(color)
+        pen_cell_color = color
+    }
+
+    ; draws a screen code and moves the pen to the next column
+    sub out(ubyte char) {
+        if pen_col < screen_width and pen_row < screen_height
+            set_cell(pen_col, pen_row, char | pen_bit, pen_cell_color)
+        pen_col++
+    }
+
+    ; draws a character of a string (screen_char())
+    sub out_char(ubyte ch) {
+        out(screen_char(ch))
+    }
+
+    ; draws count copies of a screen code
+    sub out_n(ubyte char, ubyte count) {
+        repeat count
+            out(char)
+    }
+
+    ; draws a label in the pen's colour, the character after '&' in hot_color
+    sub out_label(str label, ubyte hot_color) {
+        ubyte i = 0
+        while not label_end(label[i]) {
+            if label[i] == '&'
+                pen_ink(hot_color)
+            else {
+                out_char(label[i])
+                pen_ink(pen_color)
+            }
+            i++
         }
+    }
+
+    ; draws at most width characters of a text, padded with spaces to width
+    sub out_text(str text, ubyte width) {
+        ubyte i = 0
+        while i < width and text[i] != 0 {
+            out_char(text[i])
+            i++
+        }
+        out_n(SPACE, width - i)
     }
 
     ; A label is a string such as "&Open", whose character after '&' is its
@@ -367,30 +445,17 @@ uilib {
     ; draws a label; the character after '&' is drawn in hot_color.
     ; Returns the column after the label.
     sub draw_label(ubyte col, ubyte row, str label, ubyte color, ubyte hot_color, bool rev) -> ubyte {
-        ubyte i = 0
-        ubyte tcolor = color
-        while not label_end(label[i]) {
-            if label[i] == '&'
-                tcolor = hot_color
-            else {
-                put_rev(col, row, screen_char(label[i]), tcolor, rev)
-                tcolor = color
-                col++
-            }
-            i++
-        }
-        return col
+        pen_at(col, row)
+        pen_style(color, rev)
+        out_label(label, hot_color)
+        return pen_col
     }
 
     ; draws at most width characters of a text, padded with spaces to width
     sub draw_text(ubyte col, ubyte row, str text, ubyte width, ubyte color, bool rev) {
-        ubyte i = 0
-        while i < width and text[i] != 0 {
-            put_rev(col, row, screen_char(text[i]), color, rev)
-            col++
-            i++
-        }
-        fill(col, row, width - i, SPACE, color, rev)
+        pen_at(col, row)
+        pen_style(color, rev)
+        out_text(text, width)
     }
 
     ; true for a key that types a character, false for a control key or a
@@ -453,27 +518,64 @@ uilib {
             return save_rect_xmem(col, row, width, height)
         if SAVE_COPY
             return save_rect_copy(col, row, width, height)
-        uword need = (width as uword) * height * 2 + 4
-        if save_top + need > SAVE_BYTES
-            return false
-        ^^ubyte p = save_buffer + save_top
-        ubyte r, c
-        if width != 0 {
-            for r in row to row + height - 1 {
-                for c in col to col + width - 1 {
-                    p^^ = txt.getchr(c, r)
-                    p++
-                    p^^ = txt.getclr(c, r)
-                    p++
+        if not XMEM {
+            uword need = save_need(width, height)
+            if save_top + need > SAVE_BYTES
+                return false
+            ^^ubyte p = save_buffer + save_top
+            ubyte r, c
+            if width != 0 {
+                if SAVE_COLORS == 2 {
+                    ; each character with its colour
+                    for r in row to row + height - 1 {
+                        for c in col to col + width - 1 {
+                            p^^ = txt.getchr(c, r)
+                            p++
+                            p^^ = txt.getclr(c, r)
+                            p++
+                        }
+                    }
+                } else {
+                    ; the characters, then the colours, two in a byte (or none)
+                    ^^ubyte q = p + (width as uword) * height
+                    bool high = false
+                    for r in row to row + height - 1 {
+                        for c in col to col + width - 1 {
+                            p^^ = txt.getchr(c, r)
+                            p++
+                            if SAVE_COLORS == 1 {
+                                ubyte color = txt.getclr(c, r) & 15
+                                if high {
+                                    q^^ |= color << 4
+                                    q++
+                                } else
+                                    q^^ = color
+                                high = not high
+                            }
+                        }
+                    }
+                    p = save_buffer + save_top + need - 4
                 }
             }
+            p[0] = col
+            p[1] = row
+            p[2] = width
+            p[3] = height
+            save_top += need
+            return true
         }
-        p[0] = col
-        p[1] = row
-        p[2] = width
-        p[3] = height
-        save_top += need
-        return true
+        return false
+    }
+
+    ; the bytes that save_rect() takes for a rectangle: its characters,
+    ; their colours (SAVE_COLORS) and the four bytes of its place
+    sub save_need(ubyte width, ubyte height) -> uword {
+        uword cells = (width as uword) * height
+        if SAVE_COLORS == 2
+            return cells * 2 + 4
+        if SAVE_COLORS == 1
+            return cells + (cells + 1) / 2 + 4
+        return cells + 4
     }
 
     ; the same in extended memory: the characters, then the colours, as
@@ -571,27 +673,50 @@ uilib {
             restore_rect_copy()
             return
         }
-        if save_top == 0
-            return
-        ^^ubyte p = save_buffer + save_top - 4
-        ubyte col = p[0]
-        ubyte row = p[1]
-        ubyte width = p[2]
-        ubyte height = p[3]
-        save_top -= (width as uword) * height * 2 + 4
-        p = save_buffer + save_top
-        ubyte r, c
-        if width != 0 {
-            for r in row to row + height - 1 {
-                for c in col to col + width - 1 {
-                    restore_cell(c, r, p[0], p[1])
-                    p += 2
+        if not XMEM {
+            if save_top == 0
+                return
+            ^^ubyte p = save_buffer + save_top - 4
+            ubyte col = p[0]
+            ubyte row = p[1]
+            ubyte width = p[2]
+            ubyte height = p[3]
+            save_top -= save_need(width, height)
+            p = save_buffer + save_top
+            ubyte r, c
+            if width != 0 {
+                if SAVE_COLORS == 2 {
+                    for r in row to row + height - 1 {
+                        for c in col to col + width - 1 {
+                            restore_cell(c, r, p[0], p[1])
+                            p += 2
+                        }
+                    }
+                } else {
+                    ^^ubyte q = p + (width as uword) * height
+                    bool high = false
+                    for r in row to row + height - 1 {
+                        for c in col to col + width - 1 {
+                            ubyte color = 0
+                            if SAVE_COLORS == 1 {
+                                color = q^^
+                                if high {
+                                    color >>= 4
+                                    q++
+                                }
+                                color &= 15
+                                high = not high
+                            }
+                            restore_cell(c, r, p^^, color)
+                            p++
+                        }
+                    }
                 }
             }
         }
     }
 
-    ; the window of a list, a text view or a dialog (widget_open())
+    ; the window of a menu, a list, a text view or a dialog (widget_open())
     Window widget_window
     Title widget_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
 
@@ -601,7 +726,17 @@ uilib {
     ; With keep it keeps the screen under it first (with the shadow's
     ; column and row): it returns true when it did, for restore_rect().
     sub widget_open(^^Style style, str title, ^^ubyte frame, bool keep) -> bool {
+        ; start_col, start_row, width, height
+        sys.memcopy(frame, &widget_window.start_col, 4)
+        return widget_window_open(style, title, keep)
+    }
+
+    ; the same with the frame already in widget_window (a menu's).  Its
+    ; theme is the style's, or theme_default.
+    sub widget_window_open(^^Style style, str title, bool keep) -> bool {
         widget_window.theme = style.theme
+        if widget_window.theme == NULL
+            widget_window.theme = theme_default
         widget_window.color = style.color
         widget_window.shadow = style.shadow
         widget_window.title = NULL
@@ -610,8 +745,6 @@ uilib {
             widget_title.color = style.color
             widget_window.title = &&widget_title
         }
-        ; start_col, start_row, width, height
-        sys.memcopy(frame, &widget_window.start_col, 4)
         bool saved = false
         if keep
             saved = save_rect(widget_window.start_col, widget_window.start_row, widget_window.width + 1, widget_window.height + 1)
@@ -639,13 +772,14 @@ uilib {
         ubyte r1 = w.start_row + 1
         ubyte c2 = min(w.start_col + w.width - 2, screen_width - 1)
         ubyte r2 = min(w.start_row + w.height - 2, screen_height - 1)
-        ubyte tcolor = w.color
-        ubyte i, j
+        ubyte i
 
+        if c1 > c2
+            return
+        pen_style(w.color, false)
         for i in r1 to r2 {
-            for j in c1 to c2 {
-                set_cell(j, i, SPACE, tcolor)
-            }
+            pen_at(c1, i)
+            out_n(SPACE, c2 - c1 + 1)
         }
     }
 
@@ -659,20 +793,23 @@ uilib {
         ubyte r1 = w.start_row
         ubyte c2 = w.start_col + w.width - 1
         ubyte r2 = w.start_row + w.height - 1
-        ubyte tcolor = w.color
+        ubyte inner = w.width - 2
         ubyte i
 
-        put(c1, r1, t.ul, tcolor)
-        put(c2, r1, t.ur, tcolor)
-        put(c1, r2, t.ll, tcolor)
-        put(c2, r2, t.lr, tcolor)
-        for i in c1 + 1 to c2 - 1 {
-            put(i, r1, t.tl, tcolor)
-            put(i, r2, t.bl, tcolor)
-        }
+        pen_style(w.color, false)
+        pen_at(c1, r1)
+        out(t.ul)
+        out_n(t.tl, inner)
+        out(t.ur)
+        pen_at(c1, r2)
+        out(t.ll)
+        out_n(t.bl, inner)
+        out(t.lr)
         for i in r1 + 1 to r2 - 1 {
-            put(c1, i, t.ls, tcolor)
-            put(c2, i, t.rs, tcolor)
+            pen_at(c1, i)
+            out(t.ls)
+            pen_col = c2
+            out(t.rs)
         }
     }
 
@@ -681,19 +818,19 @@ uilib {
         if w.width < 2 or w.height < 2
             return
         ubyte ds = w.shadow.char
-        ubyte tcolor = w.shadow.color
-        ubyte c2 = w.start_col + w.width - 1
+        ubyte c3 = w.start_col + w.width       ; right of the window
         ubyte r2 = w.start_row + w.height - 1
         ubyte i
 
+        pen_style(w.shadow.color, false)
         ; right side, from the second row to the bottom row
         for i in w.start_row + 1 to r2 {
-            put(c2 + 1, i, ds, tcolor)
+            pen_at(c3, i)
+            out(ds)
         }
         ; bottom, from the third column to the column right of the window
-        for i in w.start_col + 2 to c2 + 1 {
-            put(i, r2 + 1, ds, tcolor)
-        }
+        pen_at(w.start_col + 2, r2 + 1)
+        out_n(ds, w.width - 1)
     }
 
     ; draw a title on the top row of the window, or just above or below it.
@@ -704,10 +841,8 @@ uilib {
         ubyte title_length
         ubyte title_start
         ubyte max_title
-        ubyte tcol
         ubyte trow
         ubyte tfill
-        ubyte tcolor
         ubyte i
 
         if w.width < 5 or title == NULL
@@ -730,18 +865,16 @@ uilib {
             else -> title_start = (max_title - title_length) / 2 + 1
         }
 
-        tcol = w.start_col + title_start
-        tcolor = w.title.color
         tfill = w.title.filler
-
+        pen_at(w.start_col + title_start, trow)
+        pen_style(w.title.color, false)
         if tfill != 0
-            put(tcol, trow, tfill, tcolor)
-        tcol++
-        for i in 0 to title_length - 1 {
-            put(tcol, trow, screen_char(title[i]), tcolor)
-            tcol++
-        }
+            out(tfill)
+        else
+            pen_col++
+        for i in 0 to title_length - 1
+            out_char(title[i])
         if tfill != 0
-            put(tcol, trow, tfill, tcolor)
+            out(tfill)
     }
 }

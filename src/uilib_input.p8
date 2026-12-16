@@ -245,14 +245,14 @@ uilib {
                 input_offset = cursor - f.width + 1
             offset = input_offset
         }
-        ubyte col = f.col
         ubyte index = offset
+        pen_at(f.col, f.row)
         repeat f.width {
             ubyte ch = SPACE
             if index < length
                 ch = screen_char(text[index])
-            put_rev(col, f.row, ch, f.color, rev xor (index >= sel_start and index < sel_end))
-            col++
+            pen_style(f.color, rev xor (index >= sel_start and index < sel_end))
+            out(ch)
             index++
         }
     }

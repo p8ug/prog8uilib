@@ -494,7 +494,7 @@ left out of the program, code and buffer.
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
-| `SAVE_SIZE` | the machine's: 4096 on the X16, MEGA65 and F256, 1024 on the VIC-20, 2048 on the others | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`) |
+| `SAVE_SIZE` | the machine's: 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names (in extended memory with `USE_XMEM`) |
@@ -505,7 +505,7 @@ need it; a program's own copy gives plain values.
 
 A program that opens no menus, dialogs or message boxes, and no list or
 text view with `keep` (such as one with only the widgets that stay on the
-screen), can give `SAVE_SIZE` 1: about 4 KB more on the X16, 2 KB on the
+screen), can give `SAVE_SIZE` 1: about 4 KB more on the X16, 1.5 KB on the
 C64.  A window that does not fit in the save stack still opens, but what
 was under it is not put back when it closes: the program draws it again.
 `INPUT_UNDO_SIZE` of 1 leaves undo out of every field (about 50 bytes

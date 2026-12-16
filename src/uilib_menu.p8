@@ -61,14 +61,12 @@ uilib {
         ^^Style style
     }
 
-    ; the window that frames the open menu, and a pop-up's title
-    Window menu_window
-    Title menu_title = [NULL, SPACE, Justify::center, Alignment::topline, 0]
-
     ; draws the menu bar: a reversed row with the menus' titles
     sub menubar_draw(^^MenuBar bar) {
         ^^Style style = bar.style
-        fill(0, bar.row, screen_width, SPACE, style.color, true)
+        pen_at(0, bar.row)
+        pen_style(style.color, true)
+        out_n(SPACE, screen_width)
         ubyte col = 1
         ^^Menu m = bar.menus
         repeat bar.count {
@@ -232,6 +230,11 @@ uilib {
         return item.label != NULL and (item.flags & MENU_DISABLED) == 0
     }
 
+    ; item number index of a menu
+    sub menu_item(^^Menu m, ubyte index) -> ^^MenuItem {
+        return m.items + index
+    }
+
     ; the next (or previous) item that can be chosen after item number
     ; current, going round; 255 if there is none.  From 255, the first.
     sub menu_next(^^Menu m, ubyte current, bool forward) -> ubyte {
@@ -246,25 +249,28 @@ uilib {
                     i = m.count
                 i--
             }
-            if menu_item_selectable(m.items + i)
+            if menu_item_selectable(menu_item(m, i))
                 return i
         }
         return 255
     }
 
-    ; draws one row of a menu's window: an item, or a separator line
+    ; draws one row of a menu's window (widget_window): an item, or a
+    ; separator line
     sub menu_draw_item(^^Menu m, ^^Style style, ubyte index, bool selected) {
-        ^^MenuItem item = m.items + index
-        ubyte col = menu_window.start_col
-        ubyte row = menu_window.start_row + 1 + index
-        ubyte width = menu_window.width
+        ^^MenuItem item = menu_item(m, index)
+        ubyte col = widget_window.start_col
+        ubyte row = widget_window.start_row + 1 + index
+        ubyte width = widget_window.width
         ubyte color = style.color
         ubyte hot_color = style.hot_color
         if item.label == NULL {
-            ^^Theme t = menu_window.theme
-            put(col, row, t.mr, color)
-            fill(col + 1, row, width - 2, t.tl, color, false)
-            put(col + width - 1, row, t.ml, color)
+            ^^Theme t = widget_window.theme
+            pen_at(col, row)
+            pen_style(color, false)
+            out(t.mr)
+            out_n(t.tl, width - 2)
+            out(t.ml)
             return
         }
         if (item.flags & MENU_DISABLED) != 0 {
@@ -279,14 +285,18 @@ uilib {
             else
                 mark = screen_char('*')
         }
-        put_rev(col + 1, row, mark, color, selected)
-        ubyte end = draw_label(col + 2, row, item.label, color, hot_color, selected)
-        fill(end, row, col + width - 1 - end, SPACE, color, selected)
+        pen_at(col + 1, row)
+        pen_style(color, selected)
+        out(mark)
+        out_label(item.label, hot_color)
+        out_n(SPACE, col + width - 1 - pen_col)
         ; its shortcut, at the right
         if uilib_features.USE_SHORTCUTS {
             ubyte keys = shortcut_text(item.command)
-            if keys != 0
-                draw_text(col + width - 2 - keys, row, shortcut, keys, color, selected)
+            if keys != 0 {
+                pen_col = col + width - 2 - keys
+                out_text(shortcut, keys)
+            }
         }
     }
 
@@ -302,12 +312,10 @@ uilib {
         ubyte i
 
         ; a pop-up shows its title in the frame
-        menu_window.title = NULL
+        uword title = NULL
         if not bar_keys and m.title != NULL {
-            menu_title.text = m.title
-            menu_title.color = style.color
-            menu_window.title = &&menu_title
-            width = max(width, label_length(m.title) + 6)
+            title = m.title
+            width = max(width, label_length(title) + 6)
         }
 
         if width < screen_width
@@ -315,19 +323,11 @@ uilib {
         else
             col = 0
 
-        menu_window.theme = style.theme
-        if menu_window.theme == NULL
-            menu_window.theme = theme_default
-        menu_window.color = style.color
-        menu_window.shadow = style.shadow
-        menu_window.start_col = col
-        menu_window.start_row = row
-        menu_window.width = width
-        menu_window.height = height
-
-        ; the shadow takes one more column and row
-        bool saved = save_rect(col, row, width + 1, height + 1)
-        window(&&menu_window)
+        widget_window.start_col = col
+        widget_window.start_row = row
+        widget_window.width = width
+        widget_window.height = height
+        bool saved = widget_window_open(style, title, true)
 
         ubyte selected = menu_next(m, 255, true)
         for i in 0 to m.count - 1 {
@@ -347,7 +347,7 @@ uilib {
                 KEY_HOME -> selected = menu_next(m, 255, true)
                 KEY_ENTER -> {
                     if selected != 255 {
-                        command = m.items[selected].command
+                        command = menu_item(m, selected).command
                         break
                     }
                 }
@@ -370,8 +370,9 @@ uilib {
                     ; a hotkey chooses its item
                     ubyte hotkey = fold_case(key)
                     for i in 0 to m.count - 1 {
-                        if menu_item_selectable(m.items + i) and label_hotkey(m.items[i].label) == hotkey {
-                            command = m.items[i].command
+                        ^^MenuItem item = menu_item(m, i)
+                        if menu_item_selectable(item) and label_hotkey(item.label) == hotkey {
+                            command = item.command
                             key = KEY_ENTER
                             break
                         }
@@ -397,9 +398,10 @@ uilib {
     ; normal when its menu is open
     sub menubar_title(^^MenuBar bar, ^^Menu m, bool open) {
         ^^Style style = bar.style
-        bool rev = not open
-        put_rev(m.col, bar.row, SPACE, style.color, rev)
-        ubyte end = draw_label(m.col + 1, bar.row, m.title, style.color, style.hot_color, rev)
-        put_rev(end, bar.row, SPACE, style.color, rev)
+        pen_at(m.col, bar.row)
+        pen_style(style.color, not open)
+        out(SPACE)
+        out_label(m.title, style.hot_color)
+        out(SPACE)
     }
 }

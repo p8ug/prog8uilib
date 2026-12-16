@@ -71,10 +71,13 @@ uilib_features {
     ; ---- buffer sizes ----
 
     ; the save stack in main memory, for the screen under menus, dialogs,
-    ; message boxes, and lists and text views opened to keep it: two bytes
-    ; for each character cell and four more for each window.  The default
-    ; is the machine's (uilib.SAVE_SIZE: 4 KB on the X16, the MEGA65 and the
-    ; F256, 1 KB on the VIC-20, 2 KB on the others).  A program that opens
+    ; message boxes, and lists and text views opened to keep it: for each
+    ; character cell two bytes, one and a half where colours take 4 bits
+    ; (C64, C128, VIC-20) and one without colours (PET), and four more for
+    ; each window.  The default is the machine's (uilib.SAVE_SIZE, a whole
+    ; screen: 4 KB on the X16, the MEGA65 and the F256, 2 KB on the
+    ; Plus/4, 1.5 KB on the C64 and C128, 1 KB on the PET, 768 bytes on
+    ; the VIC-20).  A program that opens
     ; none of them can give 1: a window that does not fit still opens, but
     ; what was under it is not put back when it closes (the program draws
     ; it again).  Not used with USE_XMEM (XMEM_SAVE_SIZE).

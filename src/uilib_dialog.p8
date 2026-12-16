@@ -82,7 +82,7 @@ uilib {
         dialog_undo(d, false)
 
         ubyte focus = d.focus
-        if focus >= d.count or not control_focusable(d.controls + focus)
+        if focus >= d.count or not control_focusable(control_at(d, focus))
             focus = dialog_next(d, 255, true)
         if d.count != 0 {
             for i in 0 to d.count - 1 {
@@ -98,7 +98,7 @@ uilib {
                 break
             if focus == 255
                 continue
-            ^^Control c = d.controls + focus
+            ^^Control c = control_at(d, focus)
             ubyte next = focus
             ubyte press = 255
             when key {
@@ -125,7 +125,7 @@ uilib {
                 }
             }
             if press != 255 {
-                result = d.controls[press].value
+                result = control_at(d, press).value
                 break
             }
             if dialog_followed {
@@ -151,6 +151,11 @@ uilib {
         return result
     }
 
+    ; control number index of a dialog
+    sub control_at(^^Dialog d, ubyte index) -> ^^Control {
+        return d.controls + index
+    }
+
     sub control_focusable(^^Control c) -> bool {
         return c.kind != ControlKind::label and c.kind != ControlKind::text
     }
@@ -169,7 +174,7 @@ uilib {
                     i = d.count
                 i--
             }
-            if control_focusable(d.controls + i)
+            if control_focusable(control_at(d, i))
                 return i
         }
         return 255
@@ -180,7 +185,7 @@ uilib {
         ubyte i
         if d.count != 0 {
             for i in 0 to d.count - 1 {
-                if d.controls[i].kind == ControlKind::button
+                if control_at(d, i).kind == ControlKind::button
                     return i
             }
         }
@@ -196,7 +201,7 @@ uilib {
         ubyte hotkey = fold_case(key)
         ubyte i
         for i in 0 to d.count - 1 {
-            ^^Control c = d.controls + i
+            ^^Control c = control_at(d, i)
             if c.kind == ControlKind::radio {
                 ubyte option = 0
                 uword label = c.label
@@ -255,7 +260,7 @@ uilib {
 
     ; gives the focus to a control and draws it
     sub control_focus(^^Dialog d, ^^Style style, ubyte index) {
-        ^^Control c = d.controls + index
+        ^^Control c = control_at(d, index)
         if c.kind == ControlKind::input {
             control_field(d, c, style)
             input_start(&&dialog_field)
@@ -266,7 +271,7 @@ uilib {
     ; handles a key for the control that has the focus.  Returns false for a
     ; key that the control does not use.
     sub control_key(^^Dialog d, ubyte index, ubyte key) -> bool {
-        ^^Control c = d.controls + index
+        ^^Control c = control_at(d, index)
         when c.kind {
             ControlKind::input -> return input_key(&&dialog_field, key)
             ControlKind::check -> {
@@ -314,76 +319,46 @@ uilib {
 
     ; draws a control
     sub control_draw(^^Dialog d, ^^Style style, ubyte index, bool focused) {
-        ^^Control c = d.controls + index
+        ^^Control c = control_at(d, index)
         ubyte col = d.col + c.col
         ubyte row = d.row + c.row
         ubyte color = style.color
         ubyte hot_color = style.hot_color
-        ubyte end
+        pen_at(col, row)
+        pen_style(color, false)
         when c.kind {
-            ControlKind::label -> void draw_label(col, row, c.label, color, hot_color, false)
+            ControlKind::label -> out_label(c.label, hot_color)
             ControlKind::text -> {
                 ^^ubyte text = c.label
                 ubyte i = 0
                 ; up to the right side of the window, with a space before it
                 ubyte last = d.col + d.width - 2
-                while text[i] != 0 and text[i] != '\n' and col < last {
-                    put(col, row, screen_char(text[i]), color)
-                    col++
+                while text[i] != 0 and text[i] != '\n' and pen_col < last {
+                    out_char(text[i])
                     i++
                 }
             }
             ControlKind::input -> {
                 control_field(d, c, style)
+                ubyte cursor = 255
                 if focused
-                    input_draw(&&dialog_field, input_cursor, true)
-                else
-                    input_draw(&&dialog_field, 255, true)
+                    cursor = input_cursor
+                input_draw(&&dialog_field, cursor, true)
             }
             ControlKind::check -> {
-                ubyte mark = SPACE
-                if marks != NULL {
-                    ; the font's check box, a space and the label
-                    mark = marks.check_off
-                    if c.value != 0
-                        mark = marks.check_on
-                    put_rev(col, row, mark, color, focused)
-                    put_rev(col + 1, row, SPACE, color, focused)
-                    void draw_label(col + 2, row, c.label, color, hot_color, focused)
-                } else {
-                    if c.value != 0
-                        mark = screen_char('x')
-                    put_rev(col, row, screen_char('['), color, focused)
-                    put_rev(col + 1, row, mark, color, focused)
-                    put_rev(col + 2, row, screen_char(']'), color, focused)
-                    put_rev(col + 3, row, SPACE, color, focused)
-                    void draw_label(col + 4, row, c.label, color, hot_color, focused)
-                }
+                pen_style(color, focused)
+                out_mark(offsetof(Marks.check_off), c.value != 0)
+                out_label(c.label, hot_color)
             }
             ControlKind::radio -> {
                 ubyte option = 0
                 uword label = c.label
                 while label != NULL {
                     bool chosen = option == c.value
-                    bool rev = focused and chosen
-                    ubyte dot = SPACE
-                    if marks != NULL {
-                        ; the font's radio button, a space and the label
-                        dot = marks.radio_off
-                        if chosen
-                            dot = marks.radio_on
-                        put_rev(col, row, dot, color, rev)
-                        put_rev(col + 1, row, SPACE, color, rev)
-                        void draw_label(col + 2, row, label, color, hot_color, rev)
-                    } else {
-                        if chosen
-                            dot = screen_char('*')
-                        put_rev(col, row, screen_char('('), color, rev)
-                        put_rev(col + 1, row, dot, color, rev)
-                        put_rev(col + 2, row, screen_char(')'), color, rev)
-                        put_rev(col + 3, row, SPACE, color, rev)
-                        void draw_label(col + 4, row, label, color, hot_color, rev)
-                    }
+                    pen_at(col, row)
+                    pen_style(color, focused and chosen)
+                    out_mark(offsetof(Marks.radio_off), chosen)
+                    out_label(label, hot_color)
                     label = label_next(label)
                     option++
                     row++
@@ -399,18 +374,47 @@ uilib {
                 widget_window.width = c.width
                 widget_window.height = c.height
                 window_outline(&&widget_window)
-                if c.label != NULL
-                    void draw_label(col + 2, row, c.label, color, hot_color, false)
+                if c.label != NULL {
+                    pen_at(col + 2, row)
+                    out_label(c.label, hot_color)
+                }
                 list_draw(&&dialog_list, style, focused)
             }
             ControlKind::button -> {
-                put_rev(col, row, screen_char('['), color, focused)
-                put_rev(col + 1, row, SPACE, color, focused)
-                end = draw_label(col + 2, row, c.label, color, hot_color, focused)
-                put_rev(end, row, SPACE, color, focused)
-                put_rev(end + 1, row, screen_char(']'), color, focused)
+                pen_style(color, focused)
+                out_char('[')
+                out(SPACE)
+                out_label(c.label, hot_color)
+                out(SPACE)
+                out_char(']')
             }
         }
+    }
+
+    ; draws the mark of a check box or a radio button and a space: the
+    ; font's (mark: offsetof(Marks.check_off) or offsetof(Marks.radio_off),
+    ; and the one after it when on), or "[x]" and "(*)" without marks
+    sub out_mark(ubyte mark, bool on) {
+        if marks != NULL {
+            if on
+                mark++
+            out((marks as ^^ubyte)[mark])
+        } else {
+            ubyte open = '['
+            ubyte dot = 'x'
+            ubyte close = ']'
+            if mark == offsetof(Marks.radio_off) {
+                open = '('
+                dot = '*'
+                close = ')'
+            }
+            if not on
+                dot = ' '
+            out_char(open)
+            out_char(dot)
+            out_char(close)
+        }
+        out(SPACE)
     }
 
     ; the columns a button takes: its label in "[ ]"

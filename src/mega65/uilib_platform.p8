@@ -9,6 +9,8 @@ uilib {
 
     ; bytes for the screen under menus and dialogs
     const uword SAVE_SIZE = 4096
+    ; what the save buffer keeps of a cell's colour: a byte
+    const ubyte SAVE_COLORS = 2
     ; the screen and its colours are in the video chip's memory, which
     ; xrects cannot copy: an extended memory build copies the screen under
     ; menus there a row at a time (uilib.SAVE_COPY)

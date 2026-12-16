@@ -252,8 +252,10 @@ uilib {
         uword line = text_top
         if length == 0
             line = TEXT_NONE
+        pen_style(style.color, false)
         repeat tv.height - 2 {
             ubyte drawn = 0
+            pen_at(col, row)
             if line != TEXT_NONE {
                 ; leave out the first text_left characters, then draw up
                 ; to the end of the line
@@ -266,14 +268,14 @@ uilib {
                     if skip != 0
                         skip--
                     else {
-                        put(col + drawn, row, screen_char(ch), style.color)
+                        out_char(ch)
                         drawn++
                     }
                     pos++
                 }
                 line = text_line_next(line)
             }
-            fill(col + drawn, row, inner - drawn, SPACE, style.color, false)
+            out_n(SPACE, inner - drawn)
             row++
         }
     }

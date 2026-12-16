@@ -26,21 +26,22 @@ uilib {
     ; item that does not fit on the screen is cut off.
     sub statusline_draw(^^StatusLine sl) {
         ^^Style style = sl.style
-        fill(0, sl.row, screen_width, SPACE, style.color, true)
-        ubyte col = 1
+        pen_at(0, sl.row)
+        pen_style(style.color, true)
+        out_n(SPACE, screen_width)
+        pen_col = 1
         ^^StatusItem item = sl.items
         repeat sl.count {
             ^^ubyte label = item.label
-            ubyte color = style.hot_color
+            pen_ink(style.hot_color)
             ubyte i = 0
             while label[i] != 0 {
                 if label[i] == ' '
-                    color = style.color
-                put_rev(col, sl.row, screen_char(label[i]), color, true)
-                col++
+                    pen_ink(style.color)
+                out_char(label[i])
                 i++
             }
-            col += 2
+            pen_col += 2
             item++
         }
     }

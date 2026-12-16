@@ -541,10 +541,11 @@ uilib {
         ubyte col = ev.col + 1
         row += ev.row + 1
         ubyte drawn = 0
-        ubyte color = style.color
         uword cursor_col = uilib_store.NONE
         uword after = 0
         uword end = 0
+        pen_at(col, row)
+        pen_style(style.color, false)
         if line != uilib_store.NONE {
             end = uilib_store.line_end(line)
             if cursor >= line and cursor <= end
@@ -563,19 +564,23 @@ uilib {
                 ubyte i = 0
                 while i < drawn {
                     if EDIT_HL
-                        color = (style.color & $f0) | edit_colours[i]
-                    put(col + i, row, screen_char(edit_chars[i]), color)
+                        pen_ink((style.color & $f0) | edit_colours[i])
+                    out_char(edit_chars[i])
                     i++
                 }
             }
         }
-        fill(col + drawn, row, inner - drawn, SPACE, style.color, false)
+        if EDIT_HL
+            pen_ink(style.color)
+        out_n(SPACE, inner - drawn)
         if cursor_col != uilib_store.NONE and cursor_col >= edit_left and cursor_col - edit_left < inner {
             ubyte c = lsb(cursor_col - edit_left)
             ubyte ch = SPACE
             if c < drawn
                 ch = screen_char(edit_chars[c])
-            put_rev(col + c, row, ch, style.color, true)
+            pen_at(col + c, row)
+            pen_style(style.color, true)
+            out(ch)
         }
         ; (and the part right of the window)
         if EDIT_HL and drawn != 0 and after != end

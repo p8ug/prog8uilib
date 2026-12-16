@@ -27,7 +27,9 @@ uilib {
     const ubyte COLOR_LIGHT_GREY = 0
 
     ; bytes for the screen under menus and dialogs
-    const uword SAVE_SIZE = 2048
+    const uword SAVE_SIZE = 1024
+    ; what the save buffer keeps of a cell's colour: none: the machine has no colours
+    const ubyte SAVE_COLORS = 0
     ; (no extended memory here yet: the screen under menus is in the save
     ; buffer)
     const bool SCREEN_IN_MEMORY = false

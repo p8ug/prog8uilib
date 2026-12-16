@@ -75,12 +75,17 @@ uilib {
                     if not focused
                         color = style.hot_color
                 }
+                pen_at(lb.col + 1, row)
+                pen_style(color, rev)
                 if XMEM and items == list_far_items
-                    draw_text(lb.col + 1, row, list_far(index), inner, color, rev)
+                    out_text(list_far(index), inner)
                 else
-                    draw_text(lb.col + 1, row, items[index], inner, color, rev)
-            } else
-                fill(lb.col + 1, row, inner, SPACE, style.color, false)
+                    out_text(items[index], inner)
+            } else {
+                pen_at(lb.col + 1, row)
+                pen_style(style.color, false)
+                out_n(SPACE, inner)
+            }
             row++
             index++
         }

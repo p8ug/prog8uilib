@@ -29,6 +29,36 @@ key stop
 key c=-p
 expect Settings
 key stop
+# Settings (Options, S): STOP puts back the values the dialog had (the
+# undo on the save stack), Return keeps them
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect [ ] Verbose
+type xy
+key tab tab space
+expect [x] Verbose
+expect helloxy
+key stop
+absent Verbose
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect [ ] Verbose
+expect hello 
+absent helloxy
+# (the dialog opens with the focus where it was: on the check box)
+key space return
+absent Verbose
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect [x] Verbose
+key space return
+absent Verbose
 key c=-t
 wait Target
 key stop

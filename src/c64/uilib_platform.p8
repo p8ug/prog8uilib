@@ -8,7 +8,9 @@ uilib {
     alias text_color = cbm.COLOR
 
     ; bytes for the screen under menus and dialogs
-    const uword SAVE_SIZE = 2048
+    const uword SAVE_SIZE = 1536
+    ; what the save buffer keeps of a cell's colour: 4 bits (two in a byte)
+    const ubyte SAVE_COLORS = 1
     const bool SCREEN_IN_MEMORY = true
     ; the screen and its colours in main memory, for the copies of an
     ; extended memory build (uilib_features.USE_XMEM).  A program that

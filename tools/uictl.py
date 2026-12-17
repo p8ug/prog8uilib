@@ -290,9 +290,12 @@ class Xemu:
 # the Picocomputer: uilib's screen of characters in XRAM (src/rp6502), a
 # character and a colour a cell
 RP_COLUMNS, RP_ROWS = 80, 30
-# xmem's catalog in XRAM, where uilib reserves its "screen": its entries of
-# 32 bytes from $40 (a name of 12 bytes, then the far address)
+# xmem's catalog in XRAM, where uilib reserves its "screen" (xmem.md, "The
+# catalog's layout"): "P8XM" and the layout's version at $10, entries of 32
+# bytes from $40 (a name of 12 bytes, the far address low byte first, and
+# at 26 the kind, 0 for a region that is gone)
 RP_CATALOG, RP_CATALOG_SIZE, RP_ENTRIES, RP_ENTRY = 0x0000, 512, 0x40, 32
+RP_MAGIC, RP_LAYOUT, RP_KIND = b"P8XM", 1, 26
 # the Commodore's key codes as the emulator's key names, and the modifiers
 RP_KEYS = {
     0x0D: "enter", 0x03: "escape", 0x91: "up", 0x11: "down", 0x9D: "left", 0x1D: "right",
@@ -372,9 +375,15 @@ class Rp6502:
     def _screen_address(self):
         """The XRAM address of xmem's region "screen", or None."""
         catalog = self._dump(RP_CATALOG, RP_CATALOG_SIZE)
+        if catalog[0x10:0x14] != RP_MAGIC:
+            return None  # no catalog yet
+        if catalog[0x14] != RP_LAYOUT:
+            raise TestError(
+                f"xmem's catalog has layout {catalog[0x14]}, not {RP_LAYOUT}"
+            )
         for at in range(RP_ENTRIES, RP_CATALOG_SIZE, RP_ENTRY):
             entry = catalog[at : at + RP_ENTRY]
-            if entry[:12].rstrip(b"\0") == b"screen":
+            if entry[RP_KIND] != 0 and entry[:12].rstrip(b"\0") == b"screen":
                 return int.from_bytes(entry[12:16], "little") & 0xFFFF
         return None
 

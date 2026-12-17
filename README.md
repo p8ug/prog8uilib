@@ -506,6 +506,8 @@ left out of the program, code and buffer.
 | `CLIPBOARD_SIZE` | 128, 64 on the VIC-20 | the clipboard's bytes |
 | `USE_LINE_ENDS` | off on the VIC-20 and the PET | the editor reads and writes a file's line ends as they are (about 1 KB) |
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
+| `USE_EDIT_SELECT` | off on the VIC-20 and the PET | the editor's selection: shift with the cursor keys, and calls for the program's clipboard (about 1.1 KB on the C64) |
+| `EDIT_TAB_WIDTH` | 4 | the editor's Tab inserts spaces to the next stop, every this many columns, and shift-Tab deletes them; 0 leaves Tab to the program |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
@@ -743,15 +745,44 @@ program whose editor reads and writes ASCII files with this font sets
 memory after the program.  `edit_run()` takes the cursor keys,
 Home (the start of the line), CLR (the start of the text), End (the end
 of the line), Page Up and Page Down (a window up and down, keeping the
-column), DEL, Return
-and characters, and returns any other key (STOP, a function key, Tab, a
-key with C= or CTRL) for the program to do: open, save, quit.  The next
+column), DEL, Return, Tab and shift-Tab (spaces to the next tab stop,
+and back) and characters, and returns any other key (STOP, a function
+key, a key with C= or CTRL) for the program to do: open, save, quit.  The next
 `edit_run()` draws the window again.  `edit_load(name)` reads a file into
 the text (`uilib.edit_cut` when it did not all fit), `edit_save(name)`
 writes it, `edit_new()` empties it, and `uilib_store.modified` says whether
 it was changed since.  A long line scrolls sideways.  `edit_undo()` undoes
 the last run of typing or of deleting, and redoes it when called again
 (C=-Z in the demo).
+
+### Selecting, and the clipboard
+
+With `uilib_features.USE_EDIT_SELECT` (on but on the VIC-20 and the
+PET), shift with a cursor key, Home, End, Page Up or Page Down selects,
+from where the cursor was, where the platform's `SHIFT_SELECTS` says
+that shift with them can be told: the X16, the C128, the Plus/4, the
+MEGA65, the Picocomputer, and the C64 with its keyboard scanner
+(`USE_KEYBOARD`), left shift (right shift turns the two CRSR keys
+around).  The selection is drawn reversed, a line's end in it as a
+space, and the cursor is not drawn while there is one.  A character,
+Return or Tab takes its place (one change for `edit_undo()`), DEL
+deletes it, left and right end it at its start and end (as on the
+Mac), and another key that moves ends it where it goes.
+
+The clipboard is the program's, so that it can be as big as it likes
+(uilib's, for the input fields, is 128 bytes):
+
+| Call | |
+|---|---|
+| `edit_selection() -> uword, uword` | the selection's start and length (0: none); `uilib_store.copy_out(start, count, buffer)` copies it |
+| `edit_select(start, end)` | selects from start up to end, with the cursor at end: `edit_select(0, uilib_store.length())` is C=-A |
+| `edit_delete_selection() -> bool` | deletes it (C=-X after the copy): false when there is none |
+| `edit_insert(bytes, count) -> bool` | puts count bytes in place of the selection, or at the cursor (C=-V), the cursor after them: false when the text has no room, and nothing changes |
+
+The edit demo has C=-A, C=-C, C=-X and C=-V, with uilib's clipboard: a
+longer selection is copied as far as it fits.  The store keeps a third
+mark (`uilib.EDIT_ANCHOR`) for the selection, which moves with the text
+as the others do.
 
 ### The cursor's position, go to, find
 
@@ -902,16 +933,26 @@ and compares what it wrote.
 ### Keys that come back to the program
 
 `edit_run()` takes these keys, and only these:
-- the cursor keys, Home, CLR, End, Page Up, Page Down, DEL and Return;
+- the cursor keys, Home, CLR, End, Page Up, Page Down, DEL and Return,
+  and with shift the ones that select (see "Selecting, and the
+  clipboard");
+- Tab and back-Tab (CTRL-I and CTRL-X on the machines without them),
+  unless `uilib_features.EDIT_TAB_WIDTH` is 0: Tab inserts spaces up to
+  the next tab stop, every `EDIT_TAB_WIDTH` (4) columns, and back-Tab
+  deletes the spaces before the cursor back to the stop before it
+  (nothing that is not a space).  Undo takes them as typing and
+  deleting.  The text has no tab characters of its own: one that a file
+  has takes one column, as any character;
 - the characters: $20-$7e and $a0-$ff, in PETSCII and in ISO.
 
-It does not take them when C=/Alt or CTRL is held.  `edit_run()` returns
+It does not take them when C=/Alt or CTRL is held (but CTRL-I and CTRL-X
+as Tab and back-Tab).  `edit_run()` returns
 every other key, with `uilib.key_mods` still set as `getkey()` set it:
 - every key with C= (Alt on the X16, MEGA on the MEGA65) or CTRL,
   cursor keys and DEL too; a letter comes back as the letter;
 - STOP (and ESC, both `KEY_ESCAPE`);
 - F1-F8;
-- Tab (CTRL-I on the C64) and back-Tab;
+- Tab (CTRL-I on the C64) and back-Tab, when `EDIT_TAB_WIDTH` is 0;
 - Insert (shift-DEL);
 - shift-Return ($8d), shift-STOP ($83);
 - the X16's other keys: F9-F12, Delete, and so on.

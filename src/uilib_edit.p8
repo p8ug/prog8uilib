@@ -5,7 +5,8 @@
 ; memory as their cache.  uilib_editstore.p8 chooses which.
 ;
 ; edit_run() edits until a key that it does not take, and returns that key:
-; STOP/ESC, a function key, Tab, a key with C= or CTRL.  The program does
+; STOP/ESC, a function key, a key with C= or CTRL (and Tab, when
+; uilib_features.EDIT_TAB_WIDTH is 0).  The program does
 ; what the key stands for (open, save, quit ...) and calls edit_run() again,
 ; which draws the window again over whatever was put on top of it.
 ;
@@ -13,7 +14,11 @@
 ; and CLR (shift-Home) to the start of the text, End to the end of the
 ; line, Page Up and Page Down a window up and down, DEL deletes the character
 ; left of the cursor, Return starts a new line and other characters are
-; inserted at the cursor.  A line longer than the window scrolls sideways.
+; inserted at the cursor.  Tab inserts spaces to the next tab stop, every
+; uilib_features.EDIT_TAB_WIDTH columns, and shift-Tab (CTRL-X on the
+; machines without it) deletes the spaces before the cursor back to the
+; stop before it; the text has no tab characters of its own (one that a
+; file has takes a column, as any character).  A line longer than the window scrolls sideways.
 ;
 ; edit_undo() undoes the last run of typing or of deleting, and redoes it
 ; when it is called again (the program gives it a key: C=-Z in the demo).
@@ -45,7 +50,8 @@ uilib {
     ; the store's marks that the editor uses
     const ubyte EDIT_CURSOR = 0
     const ubyte EDIT_TOP = 1        ; the first line in the window
-    const ubyte EDIT_MARKS = 2
+    const ubyte EDIT_ANCHOR = 2     ; where the selection starts (EDIT_SELECT)
+    const ubyte EDIT_MARKS = if EDIT_SELECT 3 else 2
     const ubyte EDIT_SIDEWAYS = 8   ; the columns a long line scrolls by
 
     Window edit_window
@@ -65,6 +71,17 @@ uilib {
     const ubyte EDIT_TYPED = 1
     const ubyte EDIT_DELETED = 2
     const ubyte EDIT_REPLACED = 3   ; edit_replace()
+    ; ---- the selection (uilib_features.USE_EDIT_SELECT) ----
+    ; From the mark EDIT_ANCHOR to the cursor, when edit_anchored: shift
+    ; with a cursor key (where the platform's SHIFT_SELECTS says so), or
+    ; edit_select().  edit_selection() gives it.
+    const bool EDIT_SELECT = uilib_features.USE_EDIT_SELECT
+    bool edit_anchored
+    ; the selection as the rows are drawn (equal: none)
+    uword edit_sel_start
+    uword edit_sel_end
+    ; Tab's stops: every TABS columns (0: Tab is the program's key)
+    const ubyte TABS = uilib_features.EDIT_TAB_WIDTH
     ; the undo log's size in the gap buffer, which takes it from the top of
     ; its memory (if there is four times as much); 0: no undo.  Set it
     ; before edit_init().  The page store keeps the log in its pages.
@@ -151,6 +168,7 @@ uilib {
         edit_left = 0
         edit_goal = 0
         edit_doing = EDIT_MOVED
+        edit_anchored = false
         edit_known_at = uilib_store.NONE
         edit_moved = true
         edit_cut = false
@@ -163,6 +181,7 @@ uilib {
     sub edit_undo() -> bool {
         uword at = uilib_store.undo()
         edit_doing = EDIT_MOVED
+        edit_anchored = false
         if at == uilib_store.NONE
             return false
         uilib_store.set_mark(EDIT_CURSOR, at)
@@ -380,6 +399,11 @@ uilib {
             edit_show(ev)
             uword cursor = uilib_store.get_mark(EDIT_CURSOR)
             uword line = uilib_store.line_start(cursor)
+            if EDIT_SELECT {
+                uword selected
+                edit_sel_start, selected = edit_selection()
+                edit_sel_end = edit_sel_start + selected
+            }
             if edit_full {
                 edit_draw(ev, style)
                 edit_full = false
@@ -406,12 +430,27 @@ uilib {
     ; does what a key does to the text; false for a key that is not for
     ; editing
     sub edit_key(ubyte key) -> bool {
-        if key_mods & MOD_COMMAND != 0
-            return false        ; a command: the program's
+        ; a command is the program's (CTRL-I and CTRL-X are Tab and
+        ; shift-Tab on the machines without them)
+        if key_mods & MOD_COMMAND != 0 and (TABS == 0 or (key != KEY_TAB and key != KEY_BACKTAB))
+            return false
+        if EDIT_SELECT {
+            if edit_select_key(key)
+                return true
+            key = edit_select_moving
+        }
         uword cursor = uilib_store.get_mark(EDIT_CURSOR)
         uword line = uilib_store.line_start(cursor)
         when key {
             KEY_DELETE -> edit_doing_now(EDIT_DELETED)
+            KEY_BACKTAB -> {
+                if TABS != 0
+                    edit_doing_now(EDIT_DELETED)
+            }
+            KEY_TAB -> {
+                if TABS != 0
+                    edit_doing_now(EDIT_TYPED)
+            }
             KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN -> edit_doing_now(EDIT_MOVED)
             else -> {
                 if key == KEY_ENTER or is_printable(key)
@@ -458,6 +497,31 @@ uilib {
                     edit_full = true        ; two lines become one
                 void uilib_store.delete_char(cursor)
             }
+            KEY_TAB -> {
+                if TABS == 0
+                    return false
+                ; spaces to the next stop
+                repeat TABS - lsb(cursor - line) % TABS {
+                    if not uilib_store.insert_char(' ', cursor)
+                        break               ; full
+                    cursor++
+                }
+            }
+            KEY_BACKTAB -> {
+                if TABS == 0
+                    return false
+                ; the spaces back to the stop before
+                ubyte back = lsb(cursor - line) % TABS
+                if back == 0
+                    back = TABS
+                while back != 0 and cursor != line {
+                    if uilib_store.get(cursor - 1) != ' '
+                        break
+                    cursor--
+                    void uilib_store.delete_char(cursor)
+                    back--
+                }
+            }
             KEY_ENTER -> {
                 if not uilib_store.insert_char(uilib_store.eol, cursor)
                     return true             ; full
@@ -475,6 +539,51 @@ uilib {
         uilib_store.set_mark(EDIT_CURSOR, cursor)
         edit_goal = cursor - uilib_store.line_start(cursor)
         return true
+    }
+
+    ; (edit_key()) the selection's part of a key: shift with a cursor key
+    ; starts or moves it (edit_select_moving is the key without the shift,
+    ; as shift_cursor() gives it); another key that moves ends it (left and
+    ; right at its start and end, as on the Mac); a character, Return, Tab
+    ; or DEL deletes it, as one change with the character.  True when that
+    ; was all the key does.
+    ubyte edit_select_moving
+    sub edit_select_key(ubyte key) -> bool {
+        edit_select_moving = key
+        if SHIFT_SELECTS and key_mods & MOD_SHIFT != 0 {
+            ubyte moving = shift_cursor(key)
+            when moving {
+                KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN -> {
+                    edit_select_moving = moving
+                    if not edit_anchored {
+                        uilib_store.set_mark(EDIT_ANCHOR, uilib_store.get_mark(EDIT_CURSOR))
+                        edit_anchored = true
+                    }
+                    ; (the rows between the two: the others move a line at most,
+                    ; and edit_run() draws the row the cursor left and its own)
+                    if moving == KEY_PAGE_UP or moving == KEY_PAGE_DOWN
+                        edit_full = true
+                    return false
+                }
+            }
+        }
+        uword start, selected = edit_selection()
+        if selected == 0
+            return false
+        if key == KEY_LEFT or key == KEY_RIGHT {
+            if key == KEY_RIGHT
+                start += selected
+            edit_place(start)
+            return true
+        }
+        if key == KEY_DELETE or key == KEY_ENTER or (TABS != 0 and key == KEY_TAB) or is_printable(key) {
+            ; (with a character: the deleting and the typing are one change)
+            void edit_cut_selection(if key == KEY_DELETE EDIT_DELETED else EDIT_TYPED)
+            return key == KEY_DELETE
+        }
+        edit_anchored = false
+        edit_full = true
+        return false
     }
 
     ; Page Up and Page Down: the cursor and the window's first line go as
@@ -627,6 +736,23 @@ uilib {
         if EDIT_HL
             pen_ink(style.color)
         out_n(SPACE, inner - drawn)
+        if EDIT_SELECT and edit_sel_start != edit_sel_end {
+            ; the selection over it, reversed: its columns in the window
+            ; (and the line's end as a space)
+            cursor_col = uilib_store.NONE       ; (the selection shows where it is)
+            uword first = line + edit_left
+            uword last = end + 1
+            if line != uilib_store.NONE and first < last and edit_sel_start < last and edit_sel_end > first {
+                ubyte sel_from = lsb(min(max(edit_sel_start, first) - first, inner as uword))
+                ubyte sel_to = lsb(min(min(edit_sel_end, last) - first, inner as uword))
+                pen_at(col + sel_from, row)
+                pen_style(style.color, true)
+                while sel_from < sel_to {
+                    out_char(if sel_from < drawn edit_chars[sel_from] else ' ')
+                    sel_from++
+                }
+            }
+        }
         if cursor_col != uilib_store.NONE and cursor_col >= edit_left and cursor_col - edit_left < inner {
             ubyte c = lsb(cursor_col - edit_left)
             ubyte ch = SPACE
@@ -775,6 +901,7 @@ uilib {
     ; before it
     sub edit_place(uword position) {
         edit_doing_now(EDIT_MOVED)
+        edit_anchored = false
         uilib_store.set_mark(EDIT_CURSOR, position)
         uword at = uilib_store.line_start(position)
         edit_goal = position - at
@@ -920,6 +1047,70 @@ uilib {
         at += count
         uilib_store.set_mark(EDIT_CURSOR, at)
         edit_goal = at - uilib_store.line_start(at)
+        edit_full = true
+        edit_anchored = false
+        return true
+    }
+
+    ; ---- the selection (uilib_features.USE_EDIT_SELECT) ----
+
+    ; the selection's start and its length (0: there is none)
+    sub edit_selection() -> uword, uword {
+        if not EDIT_SELECT or not edit_anchored
+            return 0, 0
+        uword anchor = uilib_store.get_mark(EDIT_ANCHOR)
+        uword cursor = uilib_store.get_mark(EDIT_CURSOR)
+        if anchor < cursor
+            return anchor, cursor - anchor
+        return cursor, anchor - cursor
+    }
+
+    ; selects the text from start up to end, with the cursor at end (C=-A:
+    ; edit_select(0, uilib_store.length())); start and end the same: no
+    ; selection, the cursor there
+    sub edit_select(uword start, uword end) {
+        if not EDIT_SELECT
+            return
+        edit_place(end)
+        uilib_store.set_mark(EDIT_ANCHOR, start)
+        edit_anchored = start != end
+    }
+
+    ; deletes the selection (C=-X, after the program copied it with
+    ; uilib_store.copy_out()): one change for edit_undo().  False when
+    ; there is none.
+    sub edit_delete_selection() -> bool {
+        return edit_cut_selection(EDIT_DELETED)
+    }
+
+    ; puts count bytes in place of the selection, or at the cursor, with
+    ; the cursor after them (C=-V): one change for edit_undo().  False when
+    ; the text has no room: nothing changes then.
+    sub edit_insert(^^ubyte bytes, uword count) -> bool {
+        uword start, selected = edit_selection()
+        if selected == 0
+            start = uilib_store.get_mark(EDIT_CURSOR)
+        edit_doing_now(EDIT_REPLACED)
+        ; (inserted after it first: when it does not fit, the selection is
+        ; still there; the marks at its ends stay where they are)
+        if not uilib_store.insert_bytes(bytes, count, start + selected)
+            return false
+        void edit_cut_selection(EDIT_REPLACED)
+        edit_place(start + count)
+        return true
+    }
+
+    ; (edit_key()) deletes the selection, in the undo group `doing`; the
+    ; cursor goes to where it was.  False when there is none.
+    sub edit_cut_selection(ubyte doing) -> bool {
+        uword start, selected = edit_selection()
+        edit_anchored = false
+        if selected == 0
+            return false
+        edit_doing_now(doing)
+        void uilib_store.delete_range(start, start + selected)
+        uilib_store.set_mark(EDIT_CURSOR, start)
+        edit_goal = start - uilib_store.line_start(start)
         edit_full = true
         return true
     }

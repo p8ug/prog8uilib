@@ -12,7 +12,10 @@
 ; C=-G finds the next, C=-H the one before, C=-R replaces (it asks at
 ; each place), C=-L goes to a line; the
 ; cursor's line and column are on the right of the message row
-; (uilib.edit_on_move).
+; (uilib.edit_on_move).  Shift with the cursor keys selects; C=-A selects
+; all, C=-C copies, C=-X cuts and C=-V pastes, with uilib's clipboard (the
+; one the input fields share: 128 bytes, so a longer selection is copied
+; as far as it fits).
 ;
 ; The REU build (build/edit-c64reu.prg, edit-c128reu.prg) keeps the text
 ; in the page store, in the REU (demo/xmem/uilib_editstore.p8), and has
@@ -38,6 +41,12 @@ main {
     const ubyte CMD_FIND_PREV = 9
     const ubyte CMD_GOTO = 10
     const ubyte CMD_REPLACE = 11
+    const ubyte CMD_CUT = 12
+    const ubyte CMD_COPY = 13
+    const ubyte CMD_PASTE = 14
+    const ubyte CMD_SELECT_ALL = 15
+    ; the selection and the clipboard
+    const bool CLIP = uilib.EDIT_SELECT and uilib_features.USE_CLIPBOARD
     ; (the VIC-20 has no room for undo's code, nor it and the PET for find
     ; and the position)
     const bool UNDO = sys.target != 20
@@ -68,6 +77,12 @@ main {
         ['g', uilib.MENU_MODS, CMD_FIND_NEXT],
         ['h', uilib.MENU_MODS, CMD_FIND_PREV],
         ['l', uilib.MENU_MODS, CMD_GOTO]
+    ]
+    uilib.KeyCommand[4] clip_commands = [
+        ['x', uilib.MENU_MODS, CMD_CUT],
+        ['c', uilib.MENU_MODS, CMD_COPY],
+        ['v', uilib.MENU_MODS, CMD_PASTE],
+        ['a', uilib.MENU_MODS, CMD_SELECT_ALL]
     ]
 
     str name = "?" * 16             ; the file's name; empty for a new text
@@ -105,6 +120,8 @@ main {
                 command = uilib.key_command(&&key_commands[0], len(key_commands), key)
             if FIND and command == 0
                 command = uilib.key_command(&&find_commands[0], len(find_commands), key)
+            if CLIP and command == 0
+                command = uilib.key_command(&&clip_commands[0], len(clip_commands), key)
             if key == uilib.KEY_ESCAPE
                 command = CMD_QUIT
             when command {
@@ -135,6 +152,18 @@ main {
                     if FIND
                         search.go_to()
                 }
+                CMD_CUT, CMD_COPY -> {
+                    if CLIP
+                        copy(command == CMD_CUT)
+                }
+                CMD_PASTE -> {
+                    if CLIP and not uilib.edit_insert(uilib.clipboard, strings.length(uilib.clipboard))
+                        message("no room")
+                }
+                CMD_SELECT_ALL -> {
+                    if CLIP
+                        uilib.edit_select(0, uilib_store.length())
+                }
                 CMD_NEW -> {
                     if files.may_lose() {
                         uilib.edit_new()
@@ -149,6 +178,21 @@ main {
             }
         }
         txt.cls()
+    }
+
+    ; C=-C and C=-X: the selection to the clipboard (as much as fits), and
+    ; for C=-X out of the text
+    sub copy(bool cut) {
+        uword start, count = uilib.edit_selection()
+        if count == 0 {
+            message("nothing selected")
+            return
+        }
+        count = min(count, uilib.CLIPBOARD_SIZE - 1)
+        void uilib_store.copy_out(start, count, uilib.clipboard)
+        uilib.clipboard[lsb(count)] = 0
+        if cut
+            void uilib.edit_delete_selection()
     }
 
     ; the message row, above the status line (but for the position on

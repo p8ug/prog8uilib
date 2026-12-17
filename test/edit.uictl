@@ -1,5 +1,5 @@
 # make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), the
-# position, find (C=-F, C=-G, C=-H), replace (C=-R), go to line (C=-L), a new text
+# position, Tab and shift-Tab, selecting and the clipboard, find (C=-F, C=-G, C=-H), replace (C=-R), go to line (C=-L), a new text
 # (F7), and C=-Q with
 # changes, which asks before it ends
 wait f1 open
@@ -19,6 +19,59 @@ absent second lin
 # the cursor's line and column, on the right of the message row
 # (uilib.edit_on_move, edit_line(), edit_col())
 key clr
+expect 1:1 
+key down right right
+expect 2:3 
+# Tab inserts spaces to the next stop (every 4 columns), shift-Tab
+# deletes them back to the stop before, but not other characters
+key tab
+expect 2:5 
+expect |se  cond li 
+key tab
+expect 2:9 
+key backtab
+expect 2:5 
+key backtab
+expect 2:3 
+expect |second li 
+key backtab
+expect 2:3 
+# shift with the cursor keys selects (left shift on the C64, with its
+# keyboard scanner); a character replaces the selection, as one change
+# for undo; C=-C copies it, C=-V pastes, C=-X cuts, and DEL deletes a
+# selection over a line's end
+key clr
+key shift-right shift-right shift-right shift-right shift-right
+expect 1:6 
+key c=-c
+type j
+expect |j world
+key c=-z
+expect |Hello world
+key clr c=-v
+expect |HelloHello world
+key c=-z
+expect |Hello world
+key clr shift-down
+expect 2:1 
+key del
+expect |second li 
+absent Hello
+key c=-z
+expect |Hello world
+key clr shift-right shift-right c=-x
+expect |llo world
+key c=-z
+expect |Hello world
+key clr right c=-v
+expect |HHeello world
+key c=-z
+expect |Hello world
+# C=-A selects everything; a key that moves ends the selection, left at
+# its start and right at its end
+key c=-a right
+expect 2:10
+key c=-a left
 expect 1:1 
 key down right right
 expect 2:3 

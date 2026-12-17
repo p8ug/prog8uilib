@@ -67,6 +67,18 @@ uilib_features {
     ; only, not _ | ~ into the PETSCII codes typed for them ($a4 $dd $de)
     const bool CHARSET_OSCII = false
 
+    ; the editor's Tab inserts spaces to the next stop, every this many
+    ; columns, and shift-Tab deletes them back to the stop before
+    ; (uilib_edit); 0 leaves Tab to the program (edit_run() returns it)
+    const ubyte EDIT_TAB_WIDTH = 4
+
+    ; the editor's selection: shift with the cursor keys selects (where
+    ; the platform's SHIFT_SELECTS: on the C64 with USE_KEYBOARD, left
+    ; shift), typing or DEL replaces it, and the program has
+    ; edit_selection(), edit_select(), edit_delete_selection() and
+    ; edit_insert() for its clipboard (uilib_edit)
+    const bool USE_EDIT_SELECT = sys.target != 20 and sys.target != 32
+
     ; getkey() calls the program's uilib.idle_routine while it waits
     ; for a key (a program that reads the keys itself uses pollkey()):
     ; about 60 bytes of code

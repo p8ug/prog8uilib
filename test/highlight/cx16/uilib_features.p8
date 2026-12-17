@@ -1,7 +1,8 @@
 ; Switches for optional features of uilib: the copy for the X16's
 ; highlight build (build/edit-cx16hl.prg), whose demo, highlighter and
 ; editor do not fit in the X16's main memory with the line ends and the
-; character set: those two are off.  Otherwise the library's defaults
+; character set: those two are off, and the save stack is 3 KB, which the
+; editor's dialogs and the file picker need no more than.  Otherwise the library's defaults
 ; (src/uilib_features.p8): keep every constant the same as there.
 ;
 ; These are the defaults.  A program that wants others puts its own
@@ -72,6 +73,18 @@ uilib_features {
     ; only, not _ | ~ into the PETSCII codes typed for them ($a4 $dd $de)
     const bool CHARSET_OSCII = false
 
+    ; the editor's Tab inserts spaces to the next stop, every this many
+    ; columns, and shift-Tab deletes them back to the stop before
+    ; (uilib_edit); 0 leaves Tab to the program (edit_run() returns it)
+    const ubyte EDIT_TAB_WIDTH = 4
+
+    ; the editor's selection: shift with the cursor keys selects (where
+    ; the platform's SHIFT_SELECTS: on the C64 with USE_KEYBOARD, left
+    ; shift), typing or DEL replaces it, and the program has
+    ; edit_selection(), edit_select(), edit_delete_selection() and
+    ; edit_insert() for its clipboard (uilib_edit)
+    const bool USE_EDIT_SELECT = sys.target != 20 and sys.target != 32
+
     ; getkey() calls the program's uilib.idle_routine while it waits
     ; for a key (a program that reads the keys itself uses pollkey()):
     ; about 60 bytes of code
@@ -90,7 +103,7 @@ uilib_features {
     ; none of them can give 1: a window that does not fit still opens, but
     ; what was under it is not put back when it closes (the program draws
     ; it again).  Not used with USE_XMEM (XMEM_SAVE_SIZE).
-    const uword SAVE_SIZE = uilib.SAVE_SIZE
+    const uword SAVE_SIZE = 3072
 
     ; an input field's text as it was when it was started, for STOP and
     ; C=-Z: a field of more bytes (InputField.size) than this has no undo

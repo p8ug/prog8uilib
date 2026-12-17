@@ -147,6 +147,9 @@ uilib {
     ; End, Page Up and Page Down: not mapped yet
     const bool PC_KEYS = false
 
+    ; the screen is not in extended memory: uilib uses it only when asked
+    const bool XMEM_ALWAYS = false
+
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr
     alias get_color = txt.getclr

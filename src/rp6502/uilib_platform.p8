@@ -4,9 +4,13 @@
 ; draws on a screen of its own: the video's characters (mode 1) on a
 ; canvas of 640 by 480, 80 columns of 30 rows in the font of 8 by 16, with
 ; a byte of two colours a cell (the foreground in its low four bits).
-; The cells are in XRAM from SCREEN_XRAM, the mode's config at
-; CONFIG_XRAM and its sixteen colours, the C64's, at PALETTE_XRAM: a
-; program that uses XRAM too keeps out of them.  The font is the machine's
+; The cells, the mode's config and its sixteen colours (the C64's) are in
+; XRAM, in regions that init() reserves from xmem: "screen" for the cells
+; and "screen.conf" for the config, with the palette 16 bytes after it.
+; A program that uses XRAM too asks xmem for it, and finds them by name.
+; xmem is the library's extended memory here in every build (XMEM_ALWAYS):
+; the screen under menus and the file picker's names are in XRAM too.
+; The font is the machine's
 ; own, code page 437, which has box lines, so the themes have them; a
 ; string's ISO characters are drawn as the font has them (screen_char()).
 ;
@@ -21,6 +25,7 @@
 %import rp6502_vga
 %import rp6502_xram
 %import p8c_build
+%import xmem
 
 uilib {
 %option merge
@@ -28,9 +33,15 @@ uilib {
     ; ---- the screen ----
     const ubyte COLUMNS = 80
     const ubyte ROWS = 30
-    const uword SCREEN_XRAM = $0000         ; 80 * 30 cells of two bytes
-    const uword CONFIG_XRAM = $ff00         ; the mode's config, 16 bytes
-    const uword PALETTE_XRAM = $ff10        ; 16 colours of two bytes
+    const uword SCREEN_SIZE = COLUMNS as uword * ROWS * 2  ; cells of two bytes
+    const uword CONFIG_SIZE = 16 + 16 * 2   ; the mode's config, then the palette
+    ; their XRAM addresses, from xmem (init_platform())
+    uword screen_xram
+    uword config_xram
+    uword palette_xram
+
+    ; the screen and its config are in XRAM, which xmem gives out
+    const bool XMEM_ALWAYS = true
 
     ; the C64's colours (its palette is set up so)
     const ubyte COLOR_BLACK = 0
@@ -118,7 +129,7 @@ uilib {
     ; points the RIA's portal 0 at a cell, a byte at a time forward
     sub cell_at(ubyte col, ubyte row) {
         rp6502.ria_step0 = 1
-        rp6502.ria_addr0 = SCREEN_XRAM + ((row as uword) * COLUMNS + col) * 2
+        rp6502.ria_addr0 = screen_xram + ((row as uword) * COLUMNS + col) * 2
     }
 
     ; puts a character and a colour (as put() has them) on the screen: the
@@ -334,18 +345,23 @@ uilib {
         if screen_up
             return
         screen_up = true
+        if not xmem.present()
+            void xmem.init()
+        screen_xram = lsw(xmem.reserve("screen", SCREEN_SIZE))
+        config_xram = lsw(xmem.reserve("screen.conf", CONFIG_SIZE))
+        palette_xram = config_xram + 16
         void rp6502_vga.canvas(rp6502_vga.CANVAS_640X480)
         ubyte i
         for i in 0 to 15
-            rp6502_vga.palette_set(PALETTE_XRAM, i, rp6502_vga.color(palette_rgb[i * 3], palette_rgb[i * 3 + 1], palette_rgb[i * 3 + 2]))
+            rp6502_vga.palette_set(palette_xram, i, rp6502_vga.color(palette_rgb[i * 3], palette_rgb[i * 3 + 1], palette_rgb[i * 3 + 2]))
         cell_at(0, 0)
         ubyte both = (background << 4) | text_color
         repeat COLUMNS as uword * ROWS {
             rp6502.ria_rw0 = SPACE
             rp6502.ria_rw0 = both
         }
-        rp6502_vga.chars_config(CONFIG_XRAM, COLUMNS, ROWS, SCREEN_XRAM, PALETTE_XRAM, rp6502_vga.BUILTIN)
-        void rp6502_vga.chars(rp6502_vga.BPP4 | rp6502_vga.CHARS_8X16, CONFIG_XRAM, 0, 0, 0)
+        rp6502_vga.chars_config(config_xram, COLUMNS, ROWS, screen_xram, palette_xram, rp6502_vga.BUILTIN)
+        void rp6502_vga.chars(rp6502_vga.BPP4 | rp6502_vga.CHARS_8X16, config_xram, 0, 0, 0)
     }
 
     ; what the machine needs when the program is done with the library:

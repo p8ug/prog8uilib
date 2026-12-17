@@ -20,11 +20,13 @@ uilib_features {
     ; MEGA65's, through the compiler's xmem) instead of the SAVE_SIZE buffer in main memory, and the text
     ; buffers opened with textbuf_open().  The default is on when the
     ; program has overlays in extended memory (xmem.OVERLAYS): it needs the
-    ; REU then anyway, and has xmem's code already.  Set it to true to use
+    ; REU then anyway, and has xmem's code already.  It is on too where
+    ; the screen is in extended memory (the platform's XMEM_ALWAYS: the
+    ; Picocomputer's XRAM, which xmem gives out).  Set it to true to use
     ; the REU without overlays; then the program checks with xmem.require()
     ; after uilib.init() and stops when it says no.  On a machine whose
     ; library has no extended memory (xmem.AVAILABLE false) it does nothing.
-    const bool USE_XMEM = xmem.OVERLAYS
+    const bool USE_XMEM = xmem.OVERLAYS or uilib.XMEM_ALWAYS
 
     ; bytes of extended memory for the screen under menus and dialogs:
     ; two for each character cell, and 12 more for each window

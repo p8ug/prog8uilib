@@ -289,7 +289,10 @@ class Xemu:
 
 # the Picocomputer: uilib's screen of characters in XRAM (src/rp6502), a
 # character and a colour a cell
-RP_SCREEN, RP_COLUMNS, RP_ROWS = 0x0000, 80, 30
+RP_COLUMNS, RP_ROWS = 80, 30
+# xmem's catalog in XRAM, where uilib reserves its "screen": its entries of
+# 32 bytes from $40 (a name of 12 bytes, then the far address)
+RP_CATALOG, RP_CATALOG_SIZE, RP_ENTRIES, RP_ENTRY = 0x0000, 512, 0x40, 32
 # the Commodore's key codes as the emulator's key names, and the modifiers
 RP_KEYS = {
     0x0D: "enter", 0x03: "escape", 0x91: "up", 0x11: "down", 0x9D: "left", 0x1D: "right",
@@ -363,11 +366,23 @@ class Rp6502:
             if line.startswith("fail"):
                 raise TestError(f"the emulator: {line.strip()}")
 
+    def _dump(self, address, count):
+        return bytes(int(b, 16) for b in self._command(f"dump xram:{address} {count}"))
+
+    def _screen_address(self):
+        """The XRAM address of xmem's region "screen", or None."""
+        catalog = self._dump(RP_CATALOG, RP_CATALOG_SIZE)
+        for at in range(RP_ENTRIES, RP_CATALOG_SIZE, RP_ENTRY):
+            entry = catalog[at : at + RP_ENTRY]
+            if entry[:12].rstrip(b"\0") == b"screen":
+                return int.from_bytes(entry[12:16], "little") & 0xFFFF
+        return None
+
     def screen(self):
-        data = bytes(
-            int(b, 16)
-            for b in self._command(f"dump xram:{RP_SCREEN} {RP_COLUMNS * RP_ROWS * 2}")
-        )
+        address = self._screen_address()
+        if address is None:
+            return [" " * RP_COLUMNS] * RP_ROWS
+        data = self._dump(address, RP_COLUMNS * RP_ROWS * 2)
         rows = []
         for row in range(RP_ROWS):
             cells = data[row * RP_COLUMNS * 2 : (row + 1) * RP_COLUMNS * 2 : 2]
@@ -409,6 +424,9 @@ class Rp6502:
     def wait(self, text):
         for _ in range(int(self.timeout * 60 / self.FRAMES)):
             if self.has(text):
+                # the rest of what the key does (a message comes before the
+                # redraw under it)
+                self.settle()
                 return
             self._command(f"run {self.FRAMES}")
         raise TestError(f"the screen did not show {text!r} in {self.timeout} seconds")

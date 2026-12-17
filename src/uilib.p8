@@ -61,6 +61,9 @@
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   PC_KEYS                           true where the keyboard has End, Page
 ;                                     Up and Page Down (KEY_END ...)
+;   XMEM_ALWAYS                       true where the screen is in extended
+;                                     memory, so xmem is in every build
+;                                     (the default of USE_XMEM)
 ;   init_platform()                   what the machine needs, run by init()
 ;   done_platform()                   and when it is done with it, by done()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
@@ -287,7 +290,8 @@ uilib {
         if XMEM {
             if not save_open {
                 save_open = true
-                void xmem.init()
+                if not xmem.present()
+                    void xmem.init()
                 if SAVE_XMEM
                     void xrects.open(&save_xrects, "uilib_save", uilib_features.XMEM_SAVE_SIZE)
                 else {

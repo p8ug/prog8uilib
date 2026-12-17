@@ -498,7 +498,7 @@ left out of the program, code and buffer.
 
 | Constant | Default | What it is |
 |---|---|---|
-| `USE_XMEM` | `xmem.OVERLAYS` | the save stack and text buffers in the REU (below) |
+| `USE_XMEM` | `xmem.OVERLAYS or uilib.XMEM_ALWAYS` | the save stack and text buffers in the REU (below) |
 | `XMEM_SAVE_SIZE` | 16384 | extended memory bytes for the save stack |
 | `USE_KEYBOARD` | `keyboard.AVAILABLE` (the C64, VIC-20, X16) | the keyboard scanner (about 1.5 KB) |
 | `USE_SHORTCUTS` | off on the VIC-20 | menus show key commands (about 300 bytes) |
@@ -548,7 +548,10 @@ so the REU costs it nothing more, and there is nothing to set.  A program
 without overlays stays a main memory build and pays nothing.  One without
 overlays can still set `USE_XMEM = true` in its own copy of the module;
 it then brings in `xmem`'s code (about 5.4 KB, so for now the save stack
-alone does not make such a program smaller) and needs an REU.
+alone does not make such a program smaller) and needs an REU.  It is on
+too where the platform's `XMEM_ALWAYS` says so: on the Picocomputer,
+whose screen is in XRAM, which `xmem` gives out (see "The Picocomputer
+6502").
 
 `uilib.init()` reserves
 `XMEM_SAVE_SIZE` bytes (16 KB) of the REU under the name `uilib_save`; the
@@ -624,14 +627,24 @@ read back, so `uilib.init()` puts up a screen of its own: the video's
 characters (mode 1) on a canvas of 640 by 480, 80 columns of 30 rows in
 the font of 8 by 16, cleared to `uilib.text_color` (white) on
 `uilib.background` (blue).  `uilib.done()` gives the canvas back to the
-console.  The screen is in XRAM, which a program that uses XRAM itself
-keeps out of:
+console.  The screen is in XRAM, in regions that `uilib.init()` reserves
+from `xmem` (`xmem.init()` first, if the program has not called it), so
+a program that uses XRAM itself asks `xmem` for it too, and finds these
+by name:
 
-| | XRAM | |
-|---|---|---|
-| `uilib.SCREEN_XRAM` | `$0000`-`$12bf` | the cells: a character and a byte of two colours each |
-| `uilib.CONFIG_XRAM` | `$ff00`-`$ff0f` | the mode's config |
-| `uilib.PALETTE_XRAM` | `$ff10`-`$ff2f` | sixteen colours: the C64's, so `COLOR_BLUE` is the C64's blue |
+| `xmem` region | bytes | address | |
+|---|---|---|---|
+| `screen` | 4800 | `uilib.screen_xram` | the cells: a character and a byte of two colours each |
+| `screen.conf` | 48 | `uilib.config_xram` | the mode's config |
+| | | `uilib.palette_xram` | its sixteen colours, 16 bytes into `screen.conf`: the C64's, so `COLOR_BLUE` is the C64's blue |
+
+`xmem` is the library's extended memory in every build here
+(`XMEM_ALWAYS`, the default of `USE_XMEM`): the screen under menus (16
+KB of `uilib_save`), the file picker's names and the text buffers are in
+XRAM too, and the 6 KB save buffer of main memory goes.  `xmem.require()`
+is always true on this machine.  A program that turns `USE_XMEM` off in
+its own `uilib_features.p8` keeps the save stack in main memory, but the
+screen is still reserved from `xmem`.
 
 What `txt` prints still goes to the console, which is not seen while
 uilib's screen is up.
@@ -663,7 +676,7 @@ says "Files" without one.  New texts get the machine's line end, LF.
 builds: `tools/uictl.py rp6502 --rom <file>` starts `rp6502-emu` with
 the program in a new directory of its own (its current directory, for
 the file picker), types into the console as a terminal does, and reads
-uilib's screen from XRAM.  The emulator runs only when uictl lets
+uilib's screen from XRAM, where `xmem`'s catalog says `screen` is.  The emulator runs only when uictl lets
 frames pass, so a script takes no longer than it needs.
 
 ## A font of its own: OSCII (C64)

@@ -102,9 +102,18 @@ demos_for = $(DEMOS) $(EXTRA_DEMOS_$(1))
 # are one program.
 PLAIN_ARGS_osciiui := -nooverlays
 PLAIN_ARGS_edit := -nooverlays
+# but the editor's X16 builds keep them, in the banked RAM: with the page
+# store (the X16's store, src/store/cx16/) and xmem it fits in main
+# memory only so (demo/edit-cx16/edit_overlays.p8).  The program is then
+# in build/<build>.non, which its loader, the .prg, reads from the disk
+# it was loaded from.
+OVERLAY_BUILDS := edit-cx16 edit-cx16iso edit-cx16hl
+plain_args = $(if $(filter $(2)-$(1),$(OVERLAY_BUILDS)),,$(PLAIN_ARGS_$(2)))
 # demo/<demo>-<t>, where there is one, comes first in the -srcdirs of the
 # demo's build for that machine: the editor's MEGA65 build has its own
-# uilib_features.p8 there (a smaller save stack, for room for its undo log)
+# uilib_features.p8 there (a smaller save stack, for room for its undo log),
+# and its X16 builds (the ISO and highlight ones too) their own
+# edit_overlays.p8
 demo_srcdirs = $(if $(wildcard demo/$(2)-$(1)),$(CURDIR)/demo/$(2)-$(1):)
 DEMO	?= menus
 # What a build depends on besides its depfile's files (build/<name>.d):
@@ -117,7 +126,7 @@ BUILDDEPS = p8lib.lock p8lib.toml
 # A build of one demo for one machine.
 define DEFINE_DEMO
 build/$(2)-$(1).$(call get_ext,$(1)): demo/$(2).p8 $$(BUILDDEPS) | build
-	$$(PCC) -srcdirs $$(call demo_srcdirs,$(1),$(2))$$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(PLAIN_ARGS_$(2)) $$(DEPARGS) -o $$@ $$<
+	$$(PCC) -srcdirs $$(call demo_srcdirs,$(1),$(2))$$($(1)_SRCDIRS) -target $(call get_ptarget,$(1)) $$(PCCARGS) $$(call plain_args,$(1),$(2)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(2)-$(1).$(call get_ext,$(1))
 endef
 
@@ -181,14 +190,14 @@ check-xmem:
 # uilib.ISO is true (the screen in the ISO character set).
 define DEFINE_ISO_DEMO
 build/$(1)-cx16iso.prg: demo/$(1).p8 $$(BUILDDEPS) | build
-	$$(PCC) -srcdirs $$(cx16_SRCDIRS) -target cx16 -encoding iso $$(PCCARGS) $$(PLAIN_ARGS_$(1)) $$(DEPARGS) -o $$@ $$<
+	$$(PCC) -srcdirs $$(call demo_srcdirs,cx16,$(1))$$(cx16_SRCDIRS) -target cx16 -encoding iso $$(PCCARGS) $$(call plain_args,cx16iso,$(1)) $$(DEPARGS) -o $$@ $$<
 PROGS += build/$(1)-cx16iso.prg
 endef
 
 $(foreach d,$(DEMOS),$(eval $(call DEFINE_ISO_DEMO,$(d))))
 
 check-iso:
-	$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(cx16_SRCDIRS) -target cx16 -encoding iso demo/$(d).p8 &&) true
+	$(foreach d,$(DEMOS),$(PCC) -check -srcdirs $(call demo_srcdirs,cx16,$(d))$(cx16_SRCDIRS) -target cx16 -encoding iso demo/$(d).p8 &&) true
 
 # The editor demo with a highlighter: test/highlight's uilib_highlight.p8
 # in front of the library's (which does nothing), build/edit-c64hl.prg and
@@ -198,7 +207,7 @@ HL_SRCDIR := $(CURDIR)/test/highlight
 build/edit-c64hl.prg: demo/edit.p8 $(BUILDDEPS) | build
 	$(PCC) -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 $(PCCARGS) $(PLAIN_ARGS_edit) $(DEPARGS) -o $@ $<
 build/edit-cx16hl.prg: demo/edit.p8 $(BUILDDEPS) | build
-	$(PCC) -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(PLAIN_ARGS_edit) $(DEPARGS) -o $@ $<
+	$(PCC) -srcdirs $(HL_SRCDIR)/cx16:$(CURDIR)/demo/edit-cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso $(PCCARGS) $(call plain_args,cx16hl,edit) $(DEPARGS) -o $@ $<
 PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
 
 test-files:
@@ -206,10 +215,10 @@ test-files:
 
 check-hl:
 	$(PCC) -check -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 demo/edit.p8 && \
-	$(PCC) -check -srcdirs $(HL_SRCDIR)/cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
+	$(PCC) -check -srcdirs $(HL_SRCDIR)/cx16:$(CURDIR)/demo/edit-cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
 
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
-	x16emu -scale 2 -run -prg $<
+	x16emu -scale 2 -fsroot build -run -prg $<
 
 .PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
@@ -297,7 +306,7 @@ emu-c128reu:	build/$(DEMO)-c128reu.prg
 	x128 $(VICE_KEYMAP) -reu -reusize $(EMU_REUSIZE) -autostartprgmode 1 $<
 
 emu-cx16:	$(PROG_cx16)
-	x16emu -scale 2 -run -prg $<
+	x16emu -scale 2 -fsroot build -run -prg $<
 
 emu-pet32:	$(PROG_pet32)
 	xpet $(VICE_KEYMAP) -model 4032 -autostartprgmode 1 $<

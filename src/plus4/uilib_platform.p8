@@ -67,6 +67,14 @@ uilib {
         return $fc00
     }
 
+    ; no mouse: its routines do nothing (uilib.p8's "the mouse")
+    const bool HAS_MOUSE = false
+    sub mouse_show(bool on) {
+    }
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
+        return 0, 0, 0, 0
+    }
+
 
     sub init_platform() {
         ubyte i

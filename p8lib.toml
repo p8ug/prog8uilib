@@ -12,6 +12,10 @@ docs = ["README.md"]
 # srcdirs -own): which store the editor keeps its text in, the feature
 # switches, and the editor's highlighter
 replaceable = ["uilib_editstore", "uilib_features", "uilib_highlight"]
+# modules that differ for some machines: the text store, which is the page
+# store on the X16 (src/store/cx16/uilib_editstore.p8, in its banked RAM)
+# and the gap buffer on the others (src/store/uilib_editstore.p8)
+variants = ["uilib_editstore"]
 
 [targets]
 c128 = ["src/c128", "src/cbm", "src/cbmdir", "src/store/c128", "src/store"]

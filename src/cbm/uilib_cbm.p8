@@ -46,8 +46,12 @@ uilib {
     ; End, Page Up and Page Down: the X16's PC keyboard has them
     const bool PC_KEYS = sys.target == 16
 
-    ; the screen is not in extended memory: uilib uses it only when asked
-    const bool XMEM_ALWAYS = false
+    ; the X16's banked RAM is always there: the screen under menus, the
+    ; file picker's names and the editor's text (the page store:
+    ; src/store/cx16/uilib_editstore.p8) go there, not in the main memory
+    ; (USE_XMEM's default).  The others' REU is not: uilib uses it only
+    ; when asked.
+    const bool XMEM_ALWAYS = sys.target == 16
 
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr
@@ -87,10 +91,10 @@ uilib {
     ; platform's key_modifiers()), and gives a letter typed with C= or
     ; CTRL as the letter.
     ; While it waits it calls the program's idle_routine
-    ; (uilib_features.USE_IDLE).
+    ; (uilib_features.USE_IDLE), and reads the mouse (MOUSE: KEY_MOUSE).
     sub getkey() -> ubyte {
         ubyte key
-        if uilib_features.USE_IDLE {
+        if uilib_features.USE_IDLE or MOUSE {
             repeat {
                 idle()
                 key = pollkey()
@@ -107,9 +111,15 @@ uilib {
 
     ; a key as getkey() gives it, or 0 when none was typed: it does not wait
     sub pollkey() -> ubyte {
+        ubyte key
+        if MOUSE {
+            key = mouse_key()
+            if key != 0
+                return key
+        }
         if KEYBOARD
             return scanned_poll()
-        ubyte key = cbm.GETIN2()
+        key = cbm.GETIN2()
         if key == 0
             return 0
         key_mods = key_modifiers()

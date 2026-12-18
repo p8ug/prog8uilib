@@ -85,6 +85,30 @@ uilib {
     ^^Theme iso_theme_lines = [$20, $20, $20, $20, $2d, $2d, $7c, $7c, $20, $20, $20, $20, $20]
     ^^Theme iso_theme_nosides = [$20, $20, $20, $20, $2d, $2d, $20, $20, $20, $20, $20, $20, $20]
 
+    ; the mouse: the KERNAL reads it, and shows its pointer (a sprite)
+    ; over the text.  Not shown when the SMC says there is none.
+    const bool HAS_MOUSE = true
+    sub mouse_show(bool on) {
+        if on and not cx16.mouse_present()
+            return
+        ; (the resolution of the screen mode: its pixels, 8 to a cell)
+        byte shape = 0
+        if on
+            shape = 1
+        cx16.mouse_config2(shape)
+    }
+
+    ; the buttons held, the text cell the pointer is on, and the wheel's
+    ; turn since the last read
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
+        ubyte buttons
+        uword x
+        uword y
+        byte wheel
+        buttons, x, y, wheel = cx16.mouse_pos()
+        return buttons, lsb(x >> 3), lsb(y >> 3), wheel
+    }
+
     ; what the machine needs before the library is used: in ISO, the
     ; screen's ISO character set, its background, and the ISO themes in
     ; place of the PETSCII ones.  (Chosen here and not where the themes

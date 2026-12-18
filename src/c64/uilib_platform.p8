@@ -62,6 +62,14 @@ uilib {
     }
 
 
+    ; no mouse: its routines do nothing (uilib.p8's "the mouse")
+    const bool HAS_MOUSE = false
+    sub mouse_show(bool on) {
+    }
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
+        return 0, 0, 0, 0
+    }
+
     ; what the machine needs before the library is used: nothing
     sub init_platform() {
         ; shift and C= must not switch the character set: C= is held for

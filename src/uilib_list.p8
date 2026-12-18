@@ -3,7 +3,8 @@
 ; list_run() is modal: it returns the number of the chosen string when
 ; Return is pressed, or 255 for STOP/ESC.  Keys: up and down move, left and
 ; right move a page, Home goes to the first string, and a character moves
-; to the next string that starts with it.
+; to the next string that starts with it.  A click (uilib.MOUSE) selects
+; a string, and a click on the selected one chooses it.
 ;
 ; A list that stays on the screen (the comment at STEP_USED in uilib.p8):
 ; list_open(), then list_step() for each of its keys, list_draw() when
@@ -91,6 +92,10 @@ uilib {
         }
     }
 
+    ; a click on the string that was selected already (uilib.MOUSE): it is
+    ; chosen, as with Return
+    bool list_chosen
+
     ; moves the selection of a list for a key.  False
     ; for a key that the list does not use (Return, STOP, and up and down
     ; at the first and last string).
@@ -124,6 +129,17 @@ uilib {
                     selected = lb.count - 1
             }
             else -> {
+                if MOUSE and key == KEY_MOUSE {
+                    ; the string clicked; list_chosen when it was selected
+                    if not mouse_in(lb.col + 1, lb.row + 1, lb.width - 2, rows)
+                        return false
+                    ubyte clicked = lb.top + mouse_row - lb.row - 1
+                    if clicked >= lb.count
+                        return false
+                    list_chosen = clicked == selected
+                    lb.selected = clicked
+                    return true
+                }
                 if not is_printable(key)
                     return false
                 ; the next string that starts with this character
@@ -189,6 +205,8 @@ uilib {
         if not list_key(lb, key)
             return STEP_UNUSED
         list_draw(lb, style, true)
+        if MOUSE and key == KEY_MOUSE and list_chosen
+            return STEP_DONE
         return STEP_USED
     }
 

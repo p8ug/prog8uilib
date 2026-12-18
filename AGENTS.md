@@ -48,6 +48,12 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
     and the edit demo with `test/highlight`'s highlighter in front of the
     library's (`build/edit-c64hl.prg`, `build/edit-cx16hl.prg` in ISO;
     `make check-hl`; the README's "Syntax highlighting").
+    The editor's X16 builds (`edit-cx16`, `edit-cx16iso`, `edit-cx16hl`)
+    keep the text in the banked RAM (the X16's store,
+    `src/store/cx16/uilib_editstore.p8`, a variant in `p8lib.toml`) and
+    have overlays (`demo/edit-cx16/edit_overlays.p8`): the `.prg` is a loader that reads
+    `build/<build>.non` from the disk it was loaded from (the README's
+    "The text in banked RAM").
   - `make emu-<target>` builds one machine's demo and runs it in its
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
@@ -94,8 +100,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `lf_start_list()`: its module of that name is in `src/pet32/`.
 - Optional features and buffer sizes are constants in
   `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
-  `USE_XMEM`, which defaults to `xmem.OVERLAYS`:
-  on when the program has overlays in the REU; `USE_SHORTCUTS`,
+  `USE_XMEM`, which defaults to `xmem.OVERLAYS` or the platform's
+  `XMEM_ALWAYS`: on when the program has overlays in the REU, and always
+  on the X16 and the Picocomputer; `USE_MOUSE`, the X16's mouse; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
   for the program's `idle_routine` in `getkey()`, `SAVE_SIZE`,

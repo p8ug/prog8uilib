@@ -176,6 +176,33 @@ come through `cx16.KEYHDL`, which `uilib.init()` has set.  p8c's
 `lib/docs/keyboard.md`, "A program with an interrupt routine of its
 own", has the details.
 
+### The mouse (X16)
+
+With `uilib_features.USE_MOUSE` (on the X16), `uilib.init()` shows the
+KERNAL's mouse pointer, when the SMC says there is a mouse, and
+`uilib.done()` hides it again.  `getkey()` and `pollkey()` give a press
+of a button as `KEY_MOUSE`, with the text cell it was on in
+`uilib.mouse_col` and `uilib.mouse_row` and the buttons pressed in
+`uilib.mouse_buttons` (`MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE`).  The
+wheel comes as `KEY_UP` and `KEY_DOWN`.  `uilib.mouse_in(col, row, width,
+height)` says whether the click was in a rectangle.
+
+The widgets take a click (with any button) as the key they would want
+for it:
+
+| Where | What a click does |
+|-------|-------------------|
+| a title of the menu bar | `menubar_find(bar, KEY_MOUSE)` gives its menu, for `menubar_run()` |
+| an open menu | an item is chosen; another title of the bar moves to its menu; anywhere else closes the menu |
+| a list | selects the string; a click on the selected one chooses it, as Return |
+| a dialog | gives the control the focus; toggles a check box, chooses a radio button, presses a button; a click on a list's selected string presses the first button |
+| the status line | `statusline_command(sl, KEY_MOUSE)` gives the command of the item clicked |
+
+So a program's key loop that already passes its keys to
+`statusline_command()` and `menubar_find()`, as `demo/menus.p8` does,
+works with the mouse as it is.  Input fields, text views and the editor
+do not take clicks yet.
+
 ### Keys from a test (C64, VIC-20)
 
 So a test from outside the machine (a monitor, the C64 Ultimate's
@@ -509,6 +536,7 @@ left out of the program, code and buffer.
 | `USE_EDIT_SELECT` | off on the VIC-20 and the PET | the editor's selection: shift with the cursor keys, and calls for the program's clipboard (about 1.1 KB on the C64) |
 | `EDIT_TAB_WIDTH` | 4 | the editor's Tab inserts spaces to the next stop, every this many columns, and shift-Tab deletes them; 0 leaves Tab to the program |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
+| `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs and the status line, and the wheel (about 1.4 KB) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
@@ -553,7 +581,9 @@ it then brings in `xmem`'s code (about 5.4 KB, so for now the save stack
 alone does not make such a program smaller) and needs an REU.  It is on
 too where the platform's `XMEM_ALWAYS` says so: on the Picocomputer,
 whose screen is in XRAM, which `xmem` gives out (see "The Picocomputer
-6502").
+6502"), and on the X16, whose banked RAM every machine has: there the
+save stack and the file picker's names leave the main memory, for about
+3 KB of `xmem`'s code.
 
 `uilib.init()` reserves
 `XMEM_SAVE_SIZE` bytes (16 KB) of the REU under the name `uilib_save`; the
@@ -1062,7 +1092,7 @@ tried in VICE and x16emu.
 
 The store is one of two, which `uilib_editstore.p8` chooses:
 
-- **The gap buffer** (the default, `src/store/uilib_editstore.p8`): the
+- **The gap buffer** (the default but on the X16, `src/store/uilib_editstore.p8`): the
   text in one block of the main memory given to `edit_init()`.  Small
   (about 3.5 KB of code) and on every machine.  It takes its undo log,
   `uilib.edit_undo_size` bytes (1 KB), from the top of that memory when
@@ -1079,6 +1109,8 @@ The store is one of two, which `uilib_editstore.p8` chooses:
   at most, the default).  `edit_init()` is false when there is no REU or
   no room in it: `xmem.require()` then says what is missing.  It costs
   about 6.5 KB more code than the gap buffer, and 768 bytes of buffers.
+  On the X16 the pages are in its banked RAM and used where they are, in
+  the window at $a000 (`xmem.MAPPED`): no cache in main memory.
 
 A program chooses the page store with a `uilib_editstore.p8` of its own,
 before uilib's in `-srcdirs`, that says `%import uilib_pagestore`, as the
@@ -1117,6 +1149,29 @@ overlay, with the editor's and the store's subroutines that only they
 use (the `%overlay` lines are in `demo/edit_overlays.p8`).  The C128's REU build keeps the gap
 buffer, without overlays: with the page store it does not fit below the
 C128's overlay window at $b000 (`demo/xmem/c128/`).
+
+### The text in banked RAM (X16)
+
+On the X16 the editor keeps the text in the page store, in the banked
+RAM, which every X16 has: `src/store/cx16/uilib_editstore.p8`, which p8lib
+takes for the X16 instead of `src/store/uilib_editstore.p8` (the module
+is in `variants` in `p8lib.toml`).  A program can still choose the gap
+buffer with a `uilib_editstore.p8` of its own.
+
+The editor demo's X16 builds (`edit-cx16`, `edit-cx16iso` and
+`edit-cx16hl`) fit only with overlays, in the banked RAM too (`demo/edit-cx16/edit_overlays.p8`,
+from `p8analyze`): the `.prg` is then a loader, which reads the program
+and its overlays from `build/edit-cx16.non` on the disk it was loaded
+from, so the two files go together (`make emu-cx16 DEMO=edit` runs
+`x16emu` with `-fsroot build`).  An X16 overlay runs where it is, in the
+window at $a000, where the page store also uses its pages: so what reads
+or writes the text's bytes (`uilib_store`, `uilib_charset`, the file's
+bytes, and `edit_load()` and `edit_save()`, which hand a page's address
+from one to the other) has to stay in main memory.  That holds for any
+X16 program with overlays that uses the editor.  The dialogs, the
+file picker, Find and Go to are in the overlays.  Checked in x16emu: the
+62 KB README.md opened with the mouse from the file picker, Go to line
+1100, typing.
 
 The MEGA65's attic RAM build (`make test-mega65xmem DEMO=edit`) keeps
 the text in the page store too.  A MEGA65 program starts at $2001 and its

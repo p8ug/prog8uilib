@@ -75,6 +75,10 @@ uilib_features {
     ; edit_insert() for its clipboard (uilib_edit)
     const bool USE_EDIT_SELECT = sys.target != 20 and sys.target != 32
 
+    ; the mouse, where there is one (the X16): clicks in menus, lists,
+    ; dialogs and the status line (uilib.p8's "the mouse")
+    const bool USE_MOUSE = sys.target == 16
+
     ; getkey() calls the program's uilib.idle_routine while it waits
     ; for a key (a program that reads the keys itself uses pollkey()):
     ; about 60 bytes of code

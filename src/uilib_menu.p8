@@ -18,6 +18,10 @@
 ; items' hotkeys work with or without modifiers, and a menu bar
 ; hotkey with C= moves to that menu, or closes it when it is that menu.
 ;
+; With the mouse (uilib.MOUSE) a click on a title of the menu bar opens
+; its menu (menubar_find() gives it), and a click on an item chooses it.
+; A click outside the menu closes it, and on another title moves to it.
+;
 ; menu_set_shortcuts() gives the menus the program's key commands (unless
 ; uilib_features.USE_SHORTCUTS is off, as on the VIC-20): an
 ; item whose command has a key command shows its key at the right, e.g.
@@ -130,12 +134,24 @@ uilib {
     ; key that getkey() returned last, with the modifiers of menubar_mods
     ; (shift does not count)
     sub menubar_find(^^MenuBar bar, ubyte key) -> ubyte {
+        ubyte i
+        ^^Menu m
+        if MOUSE and key == KEY_MOUSE {
+            ; the title that was clicked
+            if mouse_row == bar.row {
+                for i in 0 to bar.count - 1 {
+                    m = bar.menus + i
+                    if mouse_in(m.col, bar.row, label_length(m.title) + 2, 1)
+                        return i
+                }
+            }
+            return 255
+        }
         if key_mods & MOD_COMMAND != menubar_mods
             return 255
         ubyte hotkey = fold_case(key)
-        ubyte i
         for i in 0 to bar.count - 1 {
-            ^^Menu m = bar.menus + i
+            m = bar.menus + i
             if label_hotkey(m.title) == hotkey
                 return i
         }
@@ -361,6 +377,26 @@ uilib {
                         break
                 }
                 else -> {
+                    if MOUSE and key == KEY_MOUSE {
+                        ; a click on an item chooses it; on another title
+                        ; of the menu bar it moves to that menu, and
+                        ; anywhere else it closes the menu
+                        if mouse_in(col + 1, row + 1, width - 2, m.count) {
+                            ^^MenuItem clicked = menu_item(m, mouse_row - row - 1)
+                            if menu_item_selectable(clicked) {
+                                command = clicked.command
+                                key = KEY_ENTER
+                                break
+                            }
+                            continue
+                        }
+                        ubyte on_title = 255
+                        if bar_keys and menubar_current != NULL
+                            on_title = menubar_find(menubar_current, key)
+                        if on_title == 255 or menubar_current.menus + on_title == m
+                            key = KEY_ESCAPE
+                        break
+                    }
                     ; with C=, a menu bar hotkey moves to its menu, and
                     ; this menu's own closes it
                     if bar_keys and is_command_key() and menubar_current != NULL {

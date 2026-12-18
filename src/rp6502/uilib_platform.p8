@@ -339,6 +339,14 @@ uilib {
 
     bool screen_up
 
+    ; no mouse: its routines do nothing (uilib.p8's "the mouse")
+    const bool HAS_MOUSE = false
+    sub mouse_show(bool on) {
+    }
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
+        return 0, 0, 0, 0
+    }
+
     ; what the machine needs before the library is used: the screen of
     ; characters, cleared to text_color on background (the first time)
     sub init_platform() {

@@ -14,7 +14,9 @@
 ; (a label's hotkey to the control after the label), toggles a check box,
 ; chooses a radio button or presses a button.  While an input field or a
 ; list has the focus the bare letters are for the control; the hotkey
-; with C= (or CTRL) works there too.
+; with C= (or CTRL) works there too.  With the mouse (uilib.MOUSE) a
+; click on a control gives it the focus and does what Space or its hotkey
+; would: dialog_click().
 uilib {
 %option merge
 
@@ -111,7 +113,9 @@ uilib {
                         press = dialog_default(d)
                 }
                 else -> {
-                    if not control_key(d, focus, key) {
+                    if MOUSE and key == KEY_MOUSE
+                        next, press = dialog_click(d, focus)
+                    else if not control_key(d, focus, key) {
                         when key {
                             KEY_DOWN, KEY_RIGHT -> next = dialog_next(d, focus, true)
                             KEY_UP, KEY_LEFT -> next = dialog_next(d, focus, false)
@@ -219,6 +223,46 @@ uilib {
                     ControlKind::check -> c.value ^= 1
                     ControlKind::button -> return i, i
                 }
+                return i, 255
+            }
+        }
+        return 255, 255
+    }
+
+    ; a click (uilib.MOUSE): the control clicked gets the focus, and the
+    ; button clicked is pressed (the numbers of both, or 255).  A check box
+    ; toggles, a radio button is chosen, a label gives the focus to the
+    ; control after it, and a click on a list's selected string presses
+    ; the first button, as Return does.
+    sub dialog_click(^^Dialog d, ubyte focus) -> ubyte, ubyte {
+        ubyte i
+        for i in 0 to d.count - 1 {
+            ^^Control c = control_at(d, i)
+            ubyte kind = c.kind
+            ubyte row = d.row + c.row
+            ; an input field's and a list's width; a label's, a check
+            ; box's or a button's text and four more; a radio button's
+            ; to the frame
+            ubyte width = c.width
+            ubyte height = 1
+            if kind == ControlKind::list
+                height = c.height
+            else if kind == ControlKind::radio {
+                width = d.width - c.col - 1
+                height = radio_count(c)
+            } else if kind != ControlKind::input
+                width = label_length(c.label) + 4
+            if kind != ControlKind::text and mouse_in(d.col + c.col, row, width, height) {
+                if kind == ControlKind::label
+                    return dialog_next(d, i, true), 255
+                if kind == ControlKind::button
+                    return i, i
+                if kind == ControlKind::check
+                    c.value ^= 1
+                else if kind == ControlKind::radio
+                    c.value = mouse_row - row
+                else if kind == ControlKind::list and control_key(d, i, KEY_MOUSE) and list_chosen and i == focus
+                    return i, dialog_default(d)
                 return i, 255
             }
         }

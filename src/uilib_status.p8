@@ -46,11 +46,18 @@ uilib {
         }
     }
 
-    ; the command of the status line's item for a key, or 0
+    ; the command of the status line's item for a key, or 0.  For a click
+    ; (uilib.MOUSE's KEY_MOUSE), the command of the item clicked.
     sub statusline_command(^^StatusLine sl, ubyte key) -> ubyte {
         ^^StatusItem item = sl.items
+        ubyte col = 1
         repeat sl.count {
-            if item.key == key
+            if MOUSE and key == KEY_MOUSE {
+                ubyte width = strings.length(item.label)
+                if mouse_in(col, sl.row, width, 1)
+                    return item.command
+                col += width + 2
+            } else if item.key == key
                 return item.command
             item++
         }

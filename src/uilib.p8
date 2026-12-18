@@ -64,6 +64,12 @@
 ;   XMEM_ALWAYS                       true where the screen is in extended
 ;                                     memory, so xmem is in every build
 ;                                     (the default of USE_XMEM)
+;   HAS_MOUSE                         true where there is a mouse (the X16)
+;   mouse_show(on)                    shows or hides its pointer
+;   mouse_read() -> ubyte, ubyte, ubyte, byte
+;                                     its buttons held (MOUSE_LEFT ...), the
+;                                     text cell it is on (column, row), and
+;                                     the wheel's turn since the last read
 ;   init_platform()                   what the machine needs, run by init()
 ;   done_platform()                   and when it is done with it, by done()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
@@ -303,6 +309,8 @@ uilib {
         }
         if KEYBOARD
             keyboard.on()
+        if MOUSE
+            mouse_show(true)
     }
 
     ; what a program calls before it ends (defer uilib.done() after init()):
@@ -310,6 +318,8 @@ uilib {
     sub done() {
         if KEYBOARD
             keyboard.off()
+        if MOUSE
+            mouse_show(false)
         done_platform()
     }
 
@@ -494,6 +504,56 @@ uilib {
     const bool SAVE_COPY = XMEM and not SCREEN_IN_MEMORY
     ; the keyboard is read by the scanner (uilib_features.USE_KEYBOARD)
     const bool KEYBOARD = keyboard.AVAILABLE and uilib_features.USE_KEYBOARD
+
+    ; ---- the mouse ----
+    ; On a machine with one (the platform's HAS_MOUSE: the X16) and with
+    ; uilib_features.USE_MOUSE, init() shows the pointer, and getkey() and
+    ; pollkey() give a press of a button as KEY_MOUSE, with the text cell
+    ; it was on in mouse_col and mouse_row, and the buttons pressed in
+    ; mouse_buttons; the wheel comes as KEY_UP and KEY_DOWN.  The widgets
+    ; take a click (any button) as the key they would for it: a menu item
+    ; or a button is chosen, a list's string selected (and chosen when it
+    ; already was), a check box toggled, a dialog's control focused.
+    ; menubar_find() gives the menu whose title was clicked, and
+    ; statusline_command() the command of the item clicked.  A program
+    ; that ignores KEY_MOUSE needs nothing more.
+    const bool MOUSE = HAS_MOUSE and uilib_features.USE_MOUSE
+    const ubyte KEY_MOUSE = $80
+    const ubyte MOUSE_LEFT = 1
+    const ubyte MOUSE_RIGHT = 2
+    const ubyte MOUSE_MIDDLE = 4
+    ubyte mouse_col
+    ubyte mouse_row
+    ubyte mouse_buttons
+    ubyte mouse_held        ; the buttons held at the last read
+
+    ; KEY_MOUSE for a button pressed since the last call, KEY_UP or
+    ; KEY_DOWN for the wheel, or 0 (for pollkey())
+    sub mouse_key() -> ubyte {
+        ubyte buttons
+        ubyte col
+        ubyte row
+        byte wheel
+        buttons, col, row, wheel = mouse_read()
+        if wheel < 0
+            return KEY_UP
+        if wheel > 0
+            return KEY_DOWN
+        ubyte pressed = buttons & ~mouse_held
+        mouse_held = buttons
+        if pressed == 0
+            return 0
+        mouse_col = col
+        mouse_row = row
+        mouse_buttons = pressed
+        key_mods = 0
+        return KEY_MOUSE
+    }
+
+    ; true when the last click was in the rectangle
+    sub mouse_in(ubyte col, ubyte row, ubyte width, ubyte height) -> bool {
+        return mouse_col >= col and mouse_col - col < width and mouse_row >= row and mouse_row - row < height
+    }
 
     ; ---- saving and restoring the screen under menus and dialogs ----
     ; A stack: restore_rect() puts back the rectangle of the last

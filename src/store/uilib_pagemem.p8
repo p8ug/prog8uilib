@@ -13,7 +13,8 @@
 ; ending the program, and texts are not recovered after a reset
 ; (persistent is false; the headers' room is kept for when they are), and
 ; page 0 is at xpages.aligned() (a bank's start on the X16, where pages
-; are used in place: the region is a page larger for it).
+; are used in place: the region is a page larger for it, and no main
+; memory is needed for slots).
 ;
 ; The region is shared with whatever else uses xmem: overlays, uilib's
 ; saved screens, the program's own regions.  xpages copies a page into one
@@ -71,10 +72,14 @@ uilib_pagemem {
         in_reu = false
         uword n = min(max_pages, pages_wanted)
         ubyte slots = SLOTS
-        if (top - start) / page_size < SLOTS
-            slots = lsb((top - start) / page_size)
-        if slots == 0
-            return 0
+        ; (where pages are used in place, xmem.MAPPED, xpages has no slots
+        ; in main memory: start and top are not needed)
+        if not xmem.MAPPED {
+            if (top - start) / page_size < SLOTS
+                slots = lsb((top - start) / page_size)
+            if slots == 0
+                return 0
+        }
         if not xmem.present()
             void xmem.init()
         ; where pages are used in place, page 0 may be up to a page further

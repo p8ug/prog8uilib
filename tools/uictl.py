@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-uictl: types keys into a uilib program on a C64 or a MEGA65 and reads
+uictl: types keys into a uilib program on a C64, a Plus/4 or a MEGA65 and reads
 its screen, for tests.  Its scripts are those of nk's nkctl (prog8nkd's nkctl.py), so
 a test reads the same in both projects; but uictl needs nothing in the
 program: it writes the KERNAL's keyboard buffer and SHFLAG from outside
 (the README's "Keys from a test") and reads screen memory.
 
-    uictl.py vice [--port 6502] [--timeout 30] [script]
+    uictl.py vice [--port 6502] [--kind c64|plus4] [--timeout 30] [script]
     uictl.py c64u [--timeout 30] [script]
     uictl.py xemu --socket path [--timeout 30] [script]
     uictl.py rp6502 --rom build/menus-rp6502.rp6502 [--timeout 30] [script]
 
 "vice" talks to VICE's binary monitor (start x64sc with -binarymonitor,
-as "make test-vice" does); "c64u" to a C64 Ultimate through the c64u
+as "make test-vice" does; xplus4 with --kind plus4); "c64u" to a C64 Ultimate through the c64u
 tool (its DMA reads and writes); "xemu" to a MEGA65 in Xemu through its
 UART monitor (start xmega65 with -uartmon path, as tools/m65test.sh
 does); "rp6502" starts the Picocomputer's emulator itself (rp6502-emu
@@ -80,7 +80,11 @@ MODIFIERS = {"shift-": 1, "c=-": 2, "ctrl-": 4}
 KERNALS = {
     "c64": {"keyd": 0x0277, "ndx": 0x00C6, "shflag": 0x028D},
     "mega65": {"keyd": 0x02B0, "ndx": 0x00D0, "shflag": None},
+    "plus4": {"keyd": 0x0527, "ndx": 0x00EF, "shflag": 0x0543},
 }
+
+# the Plus/4's screen: where the KERNAL has it (uilib does not move it)
+PLUS4_SCREEN = 0x0C00
 BUFFER = 10
 
 WIDTH, HEIGHT = 40, 25
@@ -475,6 +479,8 @@ class Machine:
             )
         if self.screen_at is not None:
             return self.screen_at, WIDTH, HEIGHT, WIDTH
+        if self.kind == "plus4":
+            return PLUS4_SCREEN, WIDTH, HEIGHT, WIDTH
         bank = 3 - (self.link.read(0xDD00, 1)[0] & 3)
         return (
             bank * 0x4000 + (self.link.read(0xD018, 1)[0] >> 4) * 0x400,
@@ -615,7 +621,7 @@ def run_line(machine, line, out=sys.stdout):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="type keys into a uilib program on a C64, MEGA65 or Picocomputer and read its screen"
+        description="type keys into a uilib program on a C64, Plus/4, MEGA65 or Picocomputer and read its screen"
     )
     parser.add_argument("machine", choices=["vice", "c64u", "xemu", "rp6502"])
     parser.add_argument("--rom", help="rp6502: the program's ROM file")
@@ -627,6 +633,12 @@ def main():
     )
     parser.add_argument(
         "--port", type=int, default=6502, help="VICE's monitor: its port (6502)"
+    )
+    parser.add_argument(
+        "--kind",
+        choices=["c64", "plus4"],
+        default="c64",
+        help="VICE's machine: c64 (x64sc, x128) or plus4 (xplus4)",
     )
     parser.add_argument(
         "--timeout", type=float, default=30, help="seconds for a wait (30)"
@@ -657,7 +669,7 @@ def main():
                 raise TestError("xemu needs --socket")
             link = Xemu(args.socket, args.timeout)
         if machine is None:
-            kind = "mega65" if args.machine == "xemu" else "c64"
+            kind = "mega65" if args.machine == "xemu" else args.kind
             machine = Machine(link, args.timeout, args.screen, kind)
         for number, line in enumerate(lines, 1):
             if not run_line(machine, line):

@@ -11,11 +11,12 @@ uilib {
     const uword SAVE_SIZE = 2048
     ; what the save buffer keeps of a cell's colour: a byte
     const ubyte SAVE_COLORS = 2
-    ; (no extended memory here yet: the screen under menus is in the save
-    ; buffer)
-    const bool SCREEN_IN_MEMORY = false
-    const uword SCREEN_RAM = 0
-    const uword COLOR_RAM = 0
+    ; the screen and its colours (TED's attributes: luminance and colour)
+    ; are in the CPU's memory, where the KERNAL has them.  (No extended
+    ; memory here yet: the screen under menus is in the save buffer.)
+    const bool SCREEN_IN_MEMORY = true
+    const uword SCREEN_RAM = $0c00
+    const uword COLOR_RAM = $0800
 
     ; The function keys type a string each, "GRAPHIC" for F1 and so on.
     ; Make each string one character, the key's code on the C64, so that
@@ -62,9 +63,14 @@ uilib {
     }
 
     ; the top of the main memory a program may use after its end
-    ; (sys.progend()): the compiler's memtop (the ROM switching code and I/O)
+    ; (sys.progend()): the I/O at $fd00, with the ROMs switched out (the
+    ; library's plus4ram target, which the Makefile builds with); $8000,
+    ; where the ROMs are (the plus4 target).  (TED's $ff13 bit 0: the ROMs
+    ; are read from $8000 up.)
     sub ram_top() -> uword {
-        return $fc00
+        if @($ff13) & 1 != 0
+            return $8000
+        return $fd00
     }
 
     ; no mouse: its routines do nothing (uilib.p8's "the mouse")

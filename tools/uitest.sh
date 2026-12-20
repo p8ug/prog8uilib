@@ -9,7 +9,9 @@
 # against it; the script's "quit" ends VICE.  Exit status: uictl's (0
 # when every wait and expect held).
 #
-# Environment: PORT, TIMEOUT (uictl's seconds for a wait, 30), X64 (x64sc).
+# Environment: PORT, TIMEOUT (uictl's seconds for a wait, 30), X64 (x64sc),
+# MODEL (VICE's -model, ntsc), KIND (uictl's --kind, c64): for the Plus/4
+# X64=xplus4 MODEL=plus4ntsc KIND=plus4.
 #
 PROG=$1
 SCRIPT=$2
@@ -17,12 +19,14 @@ shift 2
 PORT=${PORT:-6502}
 TIMEOUT=${TIMEOUT:-30}
 X64=${X64:-x64sc}
+MODEL=${MODEL:-ntsc}
+KIND=${KIND:-c64}
 HERE=$(dirname "$0")
 
-"$X64" -default -keymap 1 -model ntsc -warp \
+"$X64" -default -keymap 1 -model "$MODEL" -warp \
     -binarymonitor -binarymonitoraddress "ip4://127.0.0.1:$PORT" \
     "$@" -autostartprgmode 1 -autostart "$PROG" > /dev/null 2>&1 &
 VICE=$!
 trap 'kill $VICE 2>/dev/null' EXIT INT TERM
 
-python3 "$HERE/uictl.py" vice --port "$PORT" --timeout "$TIMEOUT" "$SCRIPT"
+python3 "$HERE/uictl.py" vice --kind "$KIND" --port "$PORT" --timeout "$TIMEOUT" "$SCRIPT"

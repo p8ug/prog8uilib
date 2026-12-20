@@ -28,7 +28,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
 ## Prog8 project
 - uilib is a small text user interface library for retro computers.
   The machines it builds for are the `TARGETS` of the `Makefile`:
-  c64, cx16, c128, pet32, vic20 (compiled as `vic20plus24`, the 24 KB expansion), plus4,
+  c64, cx16, c128, pet32, vic20 (compiled as `vic20plus24`, the 24 KB expansion), plus4
+  (compiled as `plus4ram`, the program with the ROMs switched out: the
+  README's "The Plus/4"; `p8lib srcdirs` is given the directory's name),
   mega65, f256 and rp6502 (the Picocomputer 6502: `src/rp6502/`, the
   README's "The Picocomputer 6502").
 - This project uses `make` with instructions written in the `Makefile`.
@@ -245,7 +247,9 @@ without a window (`tools/m65test.sh`, `xmega65 -headless` and its UART
 monitor; `make test-mega65 DEMO=edit` for one).  After a change for
 the Picocomputer 6502 also run `make test-rp6502`: the scripts against
 its builds in `rp6502-emu`, which `tools/uictl.py rp6502` starts itself;
-`make emu-rp6502` runs a demo in its window.  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
+`make emu-rp6502` runs a demo in its window.  After a change for the
+Plus/4 also run `make test-plus4`: the scripts in `xplus4`
+(`tools/uitest.sh` with `X64=xplus4 MODEL=plus4ntsc KIND=plus4`).  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
 the screens of a script's `screen` commands, for writing one.  Then run
 the demos in an emulator (`make emu-c64`, `make emu-cx16`, ...).
 `osciiui` (the C64 only: `EXTRA_DEMOS_c64` in the `Makefile`) shows the

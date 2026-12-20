@@ -28,8 +28,8 @@ C64 and the C128 it can be kept in an REU instead of main memory (see
 "Extended memory").
 
 It builds for the C64, C128, Commander X16, MEGA65, PET, VIC-20 (with the
-24 KB expansion), Plus/4, F256 and the Picocomputer 6502 (see "The
-Picocomputer 6502").  Drawing is clipped to the screen, and the demo lays itself out for the
+24 KB expansion), Plus/4 (see "The Plus/4"), F256 and the Picocomputer
+6502 (see "The Picocomputer 6502").  Drawing is clipped to the screen, and the demo lays itself out for the
 size of the screen (22x23 to 80x60).
 
 ## Building
@@ -244,8 +244,8 @@ modifiers seen.
 
 ### Testing with uictl
 
-`tools/uictl.py` types keys into a uilib program on a C64, a MEGA65 or
-a Picocomputer 6502 and reads its screen, from outside: the program
+`tools/uictl.py` types keys into a uilib program on a C64, a Plus/4, a
+MEGA65 or a Picocomputer 6502 and reads its screen, from outside: the program
 needs nothing for it.  Its scripts
 are those of nk's control program (`nkctl.py` of prog8nkd), so a test
 reads the same in both projects:
@@ -294,6 +294,7 @@ read where the VIC-IV says it is, 80 columns or 40.
     make test                       # every test/<demo>.uictl, C64 and C64 REU, in VICE
     make test-c64 DEMO=edit         # one, showing the screens it prints
     make test-c64reu DEMO=edit      # its REU build (with its .non)
+    make test-plus4                 # every script on the Plus/4, in xplus4
     make test-c64u DEMO=edit        # on a C64 Ultimate (c64u), after loading it
     make test-mega65 DEMO=menus     # in Xemu's MEGA65 (xmega65; XMEGA65=path)
     make test-mega65xmem DEMO=menus # its build with the attic RAM
@@ -719,6 +720,29 @@ strings would stay PETSCII.)  What changes:
 `make check` checks them (`make check-iso`).  The other machines are
 PETSCII (the F256 and the Picocomputer are always ISO: `uilib.ISO` is
 true there).
+
+## The Plus/4
+
+The Plus/4's demos are built for the library's `plus4ram` target
+(`PTARGET_plus4` in the `Makefile`), not `plus4`: the program runs with
+the ROMs switched out, and has the RAM up to the I/O at `$fd00`, where
+`plus4` has to end at `$8000` (the menu demo ends at about `$a100`, the
+editor at `$ae00`, and the editor's text has the rest).  `ram_top()` is
+`$fd00` there, and `$8000` when the ROMs are in (TED's `$ff13`).  At the
+start the library puts a copy of the KERNAL's jump table in the RAM
+under it, each entry switching the ROMs in for the call and out again,
+so the KERNAL is called as on the other machines; the interrupt and
+the library's handlers (the keyboard scanner's) switch the same way.
+The KERNAL reads a file's name from the RAM under the ROMs, so a name
+may be anywhere.  The target's file in p8p8's library
+(`targets/plus4ram/target.properties`) says what does not work so:
+`PRIMM`, `BRK`, and an interrupt handler a program puts in `CINV`
+itself.  A C16 (16 KB) cannot run these programs: they return to BASIC
+at once.
+
+The screen (`$0c00`) and its colours (`$0800`) are in the CPU's memory,
+so `SCREEN_IN_MEMORY` is true, as on the C64.  The test scripts run in
+`xplus4` (`make test-plus4`; uictl's `--kind plus4`).
 
 ## The Picocomputer 6502
 

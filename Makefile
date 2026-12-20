@@ -83,6 +83,9 @@ TARGETS := c64 cx16 c128 pet32 vic20 plus4 mega65 f256 rp6502
 # The compiler's -target, where it is not the directory's name.
 # The VIC-20 demos need the 24 KB expansion (the menu demo is about 10 KB).
 PTARGET_vic20 := vic20plus24
+# The Plus/4's run with the ROMs switched out, in the RAM up to $fd00 (the
+# library's plus4ram: with the plus4 target the ROMs are there from $8000).
+PTARGET_plus4 := plus4ram
 
 get_ptarget = $(if $(PTARGET_$(1)),$(PTARGET_$(1)),$(1))
 
@@ -133,7 +136,7 @@ endef
 # The demos' builds, a check and a variable for the output file (the
 # demo DEMO), for each machine.
 define DEFINE_TARGET
-$(1)_SRCDIRS := $$(shell $$(P8LIB) srcdirs -target $(call get_ptarget,$(1)) --own)
+$(1)_SRCDIRS := $$(shell $$(P8LIB) srcdirs -target $(1) --own)
 ifeq ($$(strip $$($(1)_SRCDIRS)),)
 $$(error Failed to resolve $(1) source directories using $$(P8LIB))
 endif
@@ -220,7 +223,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -fsroot build -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-plus4 test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -267,6 +270,15 @@ test:	$(foreach d,$(TEST_DEMOS),build/$(d)-c64.d64 build/$(d)-c64reu.d64)
 	    tools/uitest.sh build/$$d-c64.d64 test/$$d.uictl > /dev/null && echo "ok: $$d-c64" || { echo "FAILED: $$d-c64"; exit 1; }; \
 	    tools/uitest.sh build/$$d-c64reu.d64 test/$$d.uictl -reu -reusize $(EMU_REUSIZE) > /dev/null \
 	        && echo "ok: $$d-c64reu" || { echo "FAILED: $$d-c64reu"; exit 1; }; \
+	done
+
+# every script against the Plus/4's builds, in xplus4 (the ROMs switched
+# out: the library's plus4ram)
+PLUS4_TEST = X64=xplus4 MODEL=plus4ntsc KIND=plus4 tools/uitest.sh
+test-plus4:	$(foreach d,$(TEST_DEMOS),build/$(d)-plus4.d64)
+	@for d in $(TEST_DEMOS); do \
+	    $(PLUS4_TEST) build/$$d-plus4.d64 test/$$d.uictl > /dev/null \
+	        && echo "ok: $$d-plus4" || { echo "FAILED: $$d-plus4"; exit 1; }; \
 	done
 
 test-c64:	build/$(DEMO)-c64.d64

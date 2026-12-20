@@ -98,15 +98,15 @@ uilib {
         cx16.mouse_config2(shape)
     }
 
-    ; the buttons held, the text cell the pointer is on, and the wheel's
-    ; turn since the last read
-    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
+    ; the buttons held, the text cell the pointer is on, the wheel's turn
+    ; since the last read, and the modifier keys held
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte, ubyte {
         ubyte buttons
         uword x
         uword y
         byte wheel
         buttons, x, y, wheel = cx16.mouse_pos()
-        return buttons, lsb(x >> 3), lsb(y >> 3), wheel
+        return buttons, lsb(x >> 3), lsb(y >> 3), wheel, key_modifiers()
     }
 
     ; what the machine needs before the library is used: in ISO, the

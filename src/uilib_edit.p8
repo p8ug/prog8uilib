@@ -29,6 +29,11 @@
 ; as it is on the disk, or translated from the other character set when
 ; the program says so (edit_foreign).
 ;
+; With the mouse (uilib.MOUSE) a click in the text puts the cursor there,
+; and a drag, or a click with shift, selects (EDIT_SELECT); a click
+; outside the text comes back to the program, as a key the editor does
+; not take.
+;
 ; A program's highlighter (its own uilib_highlight.p8, with ENABLED true)
 ; colours the text: see uilib_highlight.p8 and the README.
 %import uilib_files
@@ -430,6 +435,8 @@ uilib {
     ; does what a key does to the text; false for a key that is not for
     ; editing
     sub edit_key(ubyte key) -> bool {
+        if MOUSE and (key == KEY_MOUSE or key == KEY_MOUSE_DRAG)
+            return edit_click(key)
         ; a command is the program's (CTRL-I and CTRL-X are Tab and
         ; shift-Tab on the machines without them)
         if key_mods & MOD_COMMAND != 0 and (TABS == 0 or (key != KEY_TAB and key != KEY_BACKTAB))
@@ -584,6 +591,49 @@ uilib {
         edit_anchored = false
         edit_full = true
         return false
+    }
+
+    ; (edit_key()) a click in the text puts the cursor there (at the
+    ; line's end when it is right of it), or with shift moves the
+    ; selection's end there; a drag from a click in the text selects
+    ; (beyond the window: to its edge; it does not scroll).  A click
+    ; outside the text is the program's (false); a drag that did not start
+    ; in it is nothing.
+    bool edit_dragging
+    sub edit_click(ubyte key) -> bool {
+        ubyte col = edit_window.start_col + 1
+        ubyte row = edit_window.start_row + 1
+        ubyte inner = edit_window.width - 2
+        if key == KEY_MOUSE {
+            edit_dragging = mouse_in(col, row, inner, edit_rows)
+            if not edit_dragging
+                return false
+        } else if not edit_dragging
+            return true
+        ; the line in the row, and the column, within the window
+        uword line = uilib_store.line_start(uilib_store.get_mark(EDIT_TOP))
+        repeat clamp(mouse_row, row, row + edit_rows - 1) - row {
+            uword next = uilib_store.next_line(line)
+            if next == uilib_store.NONE
+                break
+            line = next
+        }
+        uword cursor = min(line + edit_left + clamp(mouse_col, col, col + inner - 1) - col, uilib_store.line_end(line))
+        if EDIT_SELECT {
+            if key == KEY_MOUSE_DRAG or key_mods & MOD_SHIFT != 0 {
+                if not edit_anchored {
+                    uilib_store.set_mark(EDIT_ANCHOR, uilib_store.get_mark(EDIT_CURSOR))
+                    edit_anchored = true
+                }
+            } else
+                edit_anchored = false
+            ; (the selection's rows)
+            edit_full = true
+        }
+        edit_doing_now(EDIT_MOVED)
+        uilib_store.set_mark(EDIT_CURSOR, cursor)
+        edit_goal = cursor - line
+        return true
     }
 
     ; Page Up and Page Down: the cursor and the window's first line go as

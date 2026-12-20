@@ -183,8 +183,10 @@ KERNAL's mouse pointer, when the SMC says there is a mouse, and
 `uilib.done()` hides it again.  `getkey()` and `pollkey()` give a press
 of a button as `KEY_MOUSE`, with the text cell it was on in
 `uilib.mouse_col` and `uilib.mouse_row` and the buttons pressed in
-`uilib.mouse_buttons` (`MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE`).  The
-wheel comes as `KEY_UP` and `KEY_DOWN`.  `uilib.mouse_in(col, row, width,
+`uilib.mouse_buttons` (`MOUSE_LEFT`, `MOUSE_RIGHT`, `MOUSE_MIDDLE`), and
+the modifier keys held in `key_mods`.  While a button is held, a move to
+another cell comes as `KEY_MOUSE_DRAG`, with the cell in `mouse_col` and
+`mouse_row`.  The wheel comes as `KEY_UP` and `KEY_DOWN`.  `uilib.mouse_in(col, row, width,
 height)` says whether the click was in a rectangle.
 
 The widgets take a click (with any button) as the key they would want
@@ -196,12 +198,15 @@ for it:
 | an open menu | an item is chosen; another title of the bar moves to its menu; anywhere else closes the menu |
 | a list | selects the string; a click on the selected one chooses it, as Return |
 | a dialog | gives the control the focus; toggles a check box, chooses a radio button, presses a button; a click on a list's selected string presses the first button |
+| an input field | puts the cursor there; a drag, or a click with shift, selects |
+| the editor | puts the cursor there (at the line's end right of it); a drag, or a click with shift, selects (`USE_EDIT_SELECT`); a drag beyond the window stops at its edge, it does not scroll; a click outside the text comes back from `edit_run()` |
 | the status line | `statusline_command(sl, KEY_MOUSE)` gives the command of the item clicked |
 
 So a program's key loop that already passes its keys to
 `statusline_command()` and `menubar_find()`, as `demo/menus.p8` does,
-works with the mouse as it is.  Input fields, text views and the editor
-do not take clicks yet.
+works with the mouse as it is.  A widget that does not take
+`KEY_MOUSE_DRAG` ignores it, as a key it does not know, and so can the
+program.  Text views take the wheel, but not clicks.
 
 ### Keys from a test (C64, VIC-20)
 
@@ -536,7 +541,7 @@ left out of the program, code and buffer.
 | `USE_EDIT_SELECT` | off on the VIC-20 and the PET | the editor's selection: shift with the cursor keys, and calls for the program's clipboard (about 1.1 KB on the C64) |
 | `EDIT_TAB_WIDTH` | 4 | the editor's Tab inserts spaces to the next stop, every this many columns, and shift-Tab deletes them; 0 leaves Tab to the program |
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
-| `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs and the status line, and the wheel (about 1.4 KB) |
+| `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs, input fields, the editor and the status line, drags, and the wheel (about 1.7 KB, and 360 bytes more with the editor) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |

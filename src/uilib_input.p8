@@ -16,6 +16,8 @@
 ; VIC-20 and PET, whose two cursor keys use shift for left; a keyboard
 ; scanner will tell left shift from right).  A character or DEL replaces
 ; the selection, and left or right ends it at its start or end.  uilib_features.USE_CLIPBOARD off leaves all of this out.
+; With the mouse (uilib.MOUSE) a click puts the cursor where it is, and a
+; drag, or a click with shift, selects.
 ;
 ; A field that stays on the screen (the comment at STEP_USED in uilib.p8):
 ; input_start() and input_draw(f, input_cursor, false) when it gets the
@@ -263,6 +265,8 @@ uilib {
     sub input_key(^^InputField f, ubyte key) -> bool {
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
+        if MOUSE and (key == KEY_MOUSE or key == KEY_MOUSE_DRAG)
+            return input_click(f, key, length)
         if uilib_features.USE_CLIPBOARD {
             ubyte command = key_command(&&edit_keys[0], len(edit_keys), key)
             if command != 0 {
@@ -323,6 +327,33 @@ uilib {
         }
         if not selecting
             input_anchor = NO_SELECTION
+        return true
+    }
+
+    ; (input_key()) a click in the field puts the cursor there, or with
+    ; shift moves the selection's end there; a drag from a click in the
+    ; field selects (beyond the field's ends: to the characters at its
+    ; ends).  A click outside it is not the field's (false).
+    bool input_dragging
+    sub input_click(^^InputField f, ubyte key, ubyte length) -> bool {
+        if key == KEY_MOUSE {
+            input_dragging = mouse_in(f.col, f.row, f.width, 1)
+            if not input_dragging
+                return false
+        } else if not input_dragging
+            return true
+        ubyte at = input_offset
+        if mouse_col >= f.col
+            at += min(mouse_col - f.col, f.width - 1)
+        at = min(at, length)
+        if uilib_features.USE_CLIPBOARD {
+            if key == KEY_MOUSE_DRAG or key_mods & MOD_SHIFT != 0 {
+                if input_anchor == NO_SELECTION
+                    input_anchor = input_cursor
+            } else
+                input_anchor = at
+        }
+        input_cursor = at
         return true
     }
 

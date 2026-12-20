@@ -140,6 +140,9 @@ uilib {
                 control_draw(d, style, focus, false)
                 focus = next
                 control_focus(d, style, focus)
+                ; (a click in a field that gets the focus: its cursor goes there)
+                if MOUSE and key == KEY_MOUSE and control_at(d, focus).kind == ControlKind::input and control_key(d, focus, key)
+                    control_draw(d, style, focus, true)
             } else
                 control_draw(d, style, focus, true)
         }
@@ -240,7 +243,7 @@ uilib {
             ^^Control c = control_at(d, i)
             ubyte kind = c.kind
             ubyte row = d.row + c.row
-            ; an input field's and a list's width; a label's, a check
+            ; an input field's and a list's width; a label's text; a check
             ; box's or a button's text and four more; a radio button's
             ; to the frame
             ubyte width = c.width
@@ -250,8 +253,11 @@ uilib {
             else if kind == ControlKind::radio {
                 width = d.width - c.col - 1
                 height = radio_count(c)
-            } else if kind != ControlKind::input
-                width = label_length(c.label) + 4
+            } else if kind != ControlKind::input {
+                width = label_length(c.label)
+                if kind != ControlKind::label
+                    width += 4
+            }
             if kind != ControlKind::text and mouse_in(d.col + c.col, row, width, height) {
                 if kind == ControlKind::label
                     return dialog_next(d, i, true), 255
@@ -263,6 +269,8 @@ uilib {
                     c.value = mouse_row - row
                 else if kind == ControlKind::list and control_key(d, i, KEY_MOUSE) and list_chosen and i == focus
                     return i, dialog_default(d)
+                else if kind == ControlKind::input and i == focus
+                    void control_key(d, i, KEY_MOUSE)
                 return i, 255
             }
         }

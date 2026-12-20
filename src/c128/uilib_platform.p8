@@ -61,8 +61,8 @@ uilib {
     const bool HAS_MOUSE = false
     sub mouse_show(bool on) {
     }
-    sub mouse_read() -> ubyte, ubyte, ubyte, byte {
-        return 0, 0, 0, 0
+    sub mouse_read() -> ubyte, ubyte, ubyte, byte, ubyte {
+        return 0, 0, 0, 0, 0
     }
 
     ; what the machine needs before the library is used: nothing

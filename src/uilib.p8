@@ -66,10 +66,11 @@
 ;                                     (the default of USE_XMEM)
 ;   HAS_MOUSE                         true where there is a mouse (the X16)
 ;   mouse_show(on)                    shows or hides its pointer
-;   mouse_read() -> ubyte, ubyte, ubyte, byte
+;   mouse_read() -> ubyte, ubyte, ubyte, byte, ubyte
 ;                                     its buttons held (MOUSE_LEFT ...), the
-;                                     text cell it is on (column, row), and
-;                                     the wheel's turn since the last read
+;                                     text cell it is on (column, row), the
+;                                     wheel's turn since the last read, and
+;                                     the modifier keys held (MOD_ bits)
 ;   init_platform()                   what the machine needs, run by init()
 ;   done_platform()                   and when it is done with it, by done()
 ; and uilib_files_platform.p8 gives list_files() and read_file() for the
@@ -510,15 +511,22 @@ uilib {
     ; uilib_features.USE_MOUSE, init() shows the pointer, and getkey() and
     ; pollkey() give a press of a button as KEY_MOUSE, with the text cell
     ; it was on in mouse_col and mouse_row, and the buttons pressed in
-    ; mouse_buttons; the wheel comes as KEY_UP and KEY_DOWN.  The widgets
-    ; take a click (any button) as the key they would for it: a menu item
-    ; or a button is chosen, a list's string selected (and chosen when it
-    ; already was), a check box toggled, a dialog's control focused.
+    ; mouse_buttons, and the modifier keys held in key_mods; the wheel
+    ; comes as KEY_UP and KEY_DOWN.  While a button is held, a move to
+    ; another cell comes as KEY_MOUSE_DRAG, with the cell in mouse_col and
+    ; mouse_row: a widget that does not take it ignores it, as a key it
+    ; does not know.  The widgets take a click (any button) as the key
+    ; they would for it: a menu item or a button is chosen, a list's
+    ; string selected (and chosen when it already was), a check box
+    ; toggled, a dialog's control focused.  In an input field or the
+    ; editor a click puts the cursor there, and a drag or a click with
+    ; shift selects.
     ; menubar_find() gives the menu whose title was clicked, and
     ; statusline_command() the command of the item clicked.  A program
     ; that ignores KEY_MOUSE needs nothing more.
     const bool MOUSE = HAS_MOUSE and uilib_features.USE_MOUSE
     const ubyte KEY_MOUSE = $80
+    const ubyte KEY_MOUSE_DRAG = $81
     const ubyte MOUSE_LEFT = 1
     const ubyte MOUSE_RIGHT = 2
     const ubyte MOUSE_MIDDLE = 4
@@ -527,27 +535,34 @@ uilib {
     ubyte mouse_buttons
     ubyte mouse_held        ; the buttons held at the last read
 
-    ; KEY_MOUSE for a button pressed since the last call, KEY_UP or
-    ; KEY_DOWN for the wheel, or 0 (for pollkey())
+    ; KEY_MOUSE for a button pressed since the last call, KEY_MOUSE_DRAG
+    ; for a move to another cell with a button held, KEY_UP or KEY_DOWN
+    ; for the wheel, or 0 (for pollkey())
     sub mouse_key() -> ubyte {
         ubyte buttons
         ubyte col
         ubyte row
         byte wheel
-        buttons, col, row, wheel = mouse_read()
+        ubyte mods
+        buttons, col, row, wheel, mods = mouse_read()
         if wheel < 0
             return KEY_UP
         if wheel > 0
             return KEY_DOWN
         ubyte pressed = buttons & ~mouse_held
+        bool held = buttons & mouse_held != 0
         mouse_held = buttons
-        if pressed == 0
+        ubyte key = KEY_MOUSE
+        if pressed != 0
+            mouse_buttons = pressed
+        else if held and (col != mouse_col or row != mouse_row)
+            key = KEY_MOUSE_DRAG
+        else
             return 0
         mouse_col = col
         mouse_row = row
-        mouse_buttons = pressed
-        key_mods = 0
-        return KEY_MOUSE
+        key_mods = mods
+        return key
     }
 
     ; true when the last click was in the rectangle

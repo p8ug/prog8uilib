@@ -1,0 +1,43 @@
+# make test-c64 DEMO=term: a terminal (uilib_term.p8) with what is typed
+# echoed: the ANSI sample (colours, places, characters put in and taken
+# out, a line erased, a line that wraps), the PETSCII sample (the cursor
+# keys and DEL), typing, the switch between the two, and scrolling
+wait f3/f5 samples f7 quit
+key f3
+expect ansi: red green bright blue
+expect reverse normal
+expect at 5,10
+expect line 7: cdef
+expect line 8: 123xyz
+absent erase this
+expect wrap: 01234567890123456789
+expect 56789end
+type hi
+expect hi
+key f5
+expect petscii: red green light blue
+expect    moved
+expect abdef
+type there
+expect there
+# F1: ANSI, the window cleared; Return is CR and the echo's LF
+key f1
+expect f1 ansi
+absent abdef
+line first
+type second
+expect first
+expect second
+# the lines scroll (28 on the Picocomputer, 22 on the others): both go
+# out at the top, and the line typed after them is on the last line
+# (wait: the Picocomputer copies each cell through the RIA, which takes a
+# while)
+key return return return return return return return return return return
+key return return return return return return return return return return
+key return return return return return return return return return return
+absent first
+absent second
+type third
+wait third
+key f7
+quit

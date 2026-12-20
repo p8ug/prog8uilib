@@ -83,8 +83,9 @@
 ; The parts: windows (here), menus (uilib_menu.p8), input fields
 ; (uilib_input.p8), lists (uilib_list.p8), dialogs and message boxes
 ; (uilib_dialog.p8), the status line (uilib_status.p8), text views and
-; buffers (uilib_text.p8), and the file picker (uilib_files.p8, imported
-; on its own because it needs diskio).
+; buffers (uilib_text.p8), the file picker (uilib_files.p8, imported
+; on its own because it needs diskio), and the editor and the terminal
+; (uilib_edit.p8, uilib_term.p8, imported on their own).
 ;
 ; uilib_features.p8 has the switches of optional features, such as
 ; keeping the screen under menus in the REU (USE_XMEM); a program changes

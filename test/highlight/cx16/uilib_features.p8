@@ -95,6 +95,11 @@ uilib_features {
     ; about 60 bytes of code
     const bool USE_IDLE = sys.target != 20
 
+    ; the terminal's character sets (uilib_term.p8): turn one off to leave
+    ; it out of a program that has only the other
+    const bool USE_TERM_ANSI = true
+    const bool USE_TERM_PETSCII = true
+
     ; ---- buffer sizes ----
 
     ; the save stack in main memory, for the screen under menus, dialogs,

@@ -78,7 +78,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib_input.p8`, `src/uilib_list.p8`, `src/uilib_dialog.p8`,
   `src/uilib_status.p8`, `src/uilib_text.p8`, `src/uilib_files.p8` and
   `src/uilib_edit.p8` (the editor, with `src/uilib_highlight.p8`, the
-  highlighter that does nothing, which a program replaces), and the
+  highlighter that does nothing, which a program replaces),
+  `src/uilib_term.p8` (a terminal window, PETSCII and ANSI), and the
   switches of optional features in `src/uilib_features.p8`.  `src/store/`
   is a copy of p8vi's text store (its gap buffer and page store), which
   the editor uses (`uilib_editstore.p8` chooses which; the REU builds take
@@ -105,7 +106,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   on the X16 and the Picocomputer; `USE_MOUSE`, the X16's mouse; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
-  for the program's `idle_routine` in `getkey()`, `SAVE_SIZE`,
+  for the program's `idle_routine` in `getkey()`, `USE_TERM_ANSI` and
+  `USE_TERM_PETSCII` for the terminal's character sets, `SAVE_SIZE`,
   `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
   undo buffers, with
   smaller defaults on the VIC-20).  A copy of the module (such as
@@ -262,7 +264,9 @@ line (F1, F3, F5, F7), the log in a text view (F7) and the file picker
 that stay on the screen"): a list of rooms, a chat text view and an input
 line at once, fed keys from `pollkey()`, Tab between them; F3 and F5 open
 and close a room (`list_set_items()`, `textview_add()`), F1 a message
-box whose `getkey()` calls `idle()`.  `edit` is an editor (F1 open, F3
+box whose `getkey()` calls `idle()`.  `term` is a terminal (`uilib_term`) with what is typed
+echoed: F1 switches between ANSI and PETSCII, F3 and F5 play a sample of
+each, F7 quits.  `edit` is an editor (F1 open, F3
 save, F5 save as, F7 new, C=-Z undo, C=-F find, C=-G and C=-H the next and
 the one before, C=-L go to line, STOP quit; the line:column on the right
 of the message row); its C64 REU build has the page store and overlays

@@ -519,6 +519,71 @@ takes it.
 a loop of `getkey()`.  A dialog runs its lists and fields with the lower
 level `list_key()` and `input_key()`, which only change the widget.
 
+## A terminal
+
+`uilib_term` (imported on its own) is a window that shows what comes
+from the other end as a terminal would: from a BBS, a serial port or
+another program, in PETSCII (the Commodore screen editor's control codes)
+or ANSI (a VT100's escape sequences).  The connection is the program's:
+it hands the terminal the bytes it receives, and sends what the terminal
+makes of a key.  So a test can feed it a file, and `demo/term.p8` has no
+other end at all: what is typed comes back, and F3 and F5 play samples.
+
+    %import uilib_term
+
+    uilib.Terminal term
+    term.title = "BBS"
+    term.col = 0
+    term.row = 0
+    term.width = 40
+    term.height = 24
+    term.mode = uilib.TERM_ANSI         ; or uilib.TERM_PETSCII
+    void uilib.term_open(&&term, &&style, false)    ; false: keep nothing under it
+    repeat {
+        if received()
+            uilib.term_write(&&term, buffer, count)     ; the bytes from the other end
+        ubyte key = uilib.pollkey()
+        if key != 0
+            send(uilib.term_key(&&term, key))           ; a string: "" for none
+    }
+
+| Routine | What it does |
+|---|---|
+| `term_open(&&t, &&style, keep)` | draws the window, empty; false when it is not on the screen as a whole |
+| `term_write(&&t, bytes, count)`, `term_print(&&t, text)` | shows bytes that came from the other end |
+| `term_key(&&t, key)` | the bytes a key sends, in the terminal's character set |
+| `term_focus(&&t, focused)` | shows or hides the cursor, when the focus moves to another widget |
+| `term_clear(&&t)` | clears the window |
+| `term_close(&&t)` | puts back the screen under it, when `keep` kept it |
+
+- **PETSCII**: the colour codes, reverse on and off, the cursor keys,
+  Home, CLR, DEL and INST, and Return (which also ends reverse).  The
+  keys are sent as they are: uilib's `KEY_` codes are PETSCII's.
+- **ANSI**: CR, LF, BS and Tab; `ESC [` with `A`-`G`, `H`, `f`, `d`
+  (the cursor), `J`, `K`, `X` (erasing), `L`, `M` (lines in and out), `@`,
+  `P` (characters in and out), `s`, `u`, `m` (bold, reverse, the eight
+  colours and the bright ones) and `?25h`/`?25l` (the cursor); `ESC 7`,
+  `8`, `D`, `M`, `E` and `c`.  The rest is read and left out: the
+  background's colours (a Commodore screen has none per cell), scrolling
+  regions, the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
+  the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
+  a VT220's sequences, and CTRL with a letter its control code.
+- **The character sets** are converted, whatever the program's is: ANSI's
+  ASCII and PETSCII on a PETSCII screen, and on an ISO screen (the X16's
+  ISO builds, the Picocomputer, the F256), and the letters typed the other
+  way.  PETSCII's graphics show only on a PETSCII screen; ANSI's bytes
+  above `$7f` show as `?` there and as ISO elsewhere (no UTF-8 or code
+  page 437 yet).  A program's own strings for the terminal are `iso:` or
+  `petscii:` strings, with LF as `\x0a` (`p8c` makes `\n` the machine's
+  new line, 13 on a Commodore, in an `iso:` string too).
+- **The cursor** is the cell under it in reverse video.  The window has
+  to be on the screen as a whole, and keeps nothing of what scrolls out
+  of it.  The C64 and C128 scroll it a row at a time in their screen
+  memory; the others a cell at a time, which on the Picocomputer (through
+  the RIA) takes a moment for a whole window.
+- **Sizes** on the C64: about 4 KB, of which ANSI is 1.9 KB and PETSCII
+  340 bytes; `USE_TERM_ANSI` or `USE_TERM_PETSCII` off leaves one out.
+
 ## Features and sizes
 
 uilib's optional features and the sizes of its buffers are constants in
@@ -543,6 +608,7 @@ left out of the program, code and buffer.
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs, input fields, the editor and the status line, drags, and the wheel (about 1.7 KB, and 360 bytes more with the editor) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
+| `USE_TERM_ANSI`, `USE_TERM_PETSCII` | on | the terminal's character sets (`uilib_term`, A terminal): ANSI about 1.9 KB, PETSCII 340 bytes |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |
@@ -1198,7 +1264,8 @@ in Xemu: the editor's script, and a text saved and read back.
   `src/uilib_dialog.p8` (dialogs and message boxes), `src/uilib_status.p8`
   (the status line), `src/uilib_text.p8` (text views and buffers) and
   `src/uilib_files.p8` (the file picker, Save as, drives and reading
-  and writing files) and `src/uilib_edit.p8` (the editor).
+  and writing files), `src/uilib_edit.p8` (the editor) and
+  `src/uilib_term.p8` (the terminal).
 - `src/store/`: p8vi's text store, which the editor uses.
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours); `src/cbmdir/` the file picker's listing into extended
@@ -1208,7 +1275,8 @@ in Xemu: the editor's script, and a text saved and read back.
   `uilib_files_platform.p8`).
 - `src/uilib_features.p8`: the switches of optional features (extended
   memory).
-- `demo/windows.p8`, `demo/menus.p8`, `demo/edit.p8`: the demos; `demo/xmem/` has the
+- `demo/windows.p8`, `demo/menus.p8`, `demo/edit.p8`, `demo/lobby.p8`,
+  `demo/term.p8`: the demos; `demo/xmem/` has the
   features module of their REU builds.
 
 The menu demo has been run on the C64, C128, Commander X16, MEGA65,

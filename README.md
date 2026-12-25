@@ -781,11 +781,13 @@ library's `xmem` gives out, so `xmem` is in every build (the platform's
 `XMEM_ALWAYS`): the save stack (16 KB, `XMEM_SAVE_SIZE`) and the file
 picker's names are there.  `xmem` copies through the window at
 `$a000`-`$bfff`, so such a program ends below `$a000`, and `ram_top()`
-is `$a000`.  The F256 has no overlays, and the editor does not fit below
-`$a000` (with the page store it ends near `$bd00`, with the gap buffer
-near `$a270`): the edit demo is built without `xmem`
-(`demo/edit-f256/uilib_features.p8`, `USE_XMEM = false`), with the text
-in the gap buffer up to `$c000`, as are programs of that size.
+is `$a000`.  The editor keeps its text there too, in the page store
+(`src/store/f256/uilib_editstore.p8`), as on the X16; with it the edit
+demo fits below `$a000` only with overlays
+(`demo/edit-f256/edit_overlays.p8`: the dialogs and file commands, and
+Find and Go to), which are segments of its own `.pgz` and run in the
+same window.  So, as on the X16, what reads or writes the text's bytes
+stays in main memory (see "The text in banked RAM").
 
 `make test-f256` runs the scripts in MAME's F256K without a window: uictl
 starts it (`uictl.py f256`, with the MAME that has the machine, its ROM
@@ -793,7 +795,11 @@ set and an SD card image: `F256_DIR`, `../f256` by default, or
 `F256_MAME`, `F256_ROMS` and `F256_SDCARD`) with the program alone on a
 copy of the card, and a Lua script in MAME (`tools/f256ctl.lua`) presses
 the keys on the keyboard's matrix and reads the screen; the machine runs
-only while uictl lets it, as the Picocomputer's emulator does.
+only while uictl lets it, as the Picocomputer's emulator does.  The
+ROM set is `~/Emulation/F256/roms-kernel-2026-12` where it is there
+(`F256_NEW_ROMS`), with a newer MicroKernel: with the January 2025
+kernel's, MAME can hang when the machine starts again after a program, so
+SuperBASIC does not come back and a script's `ended` fails.
 
 ## The Picocomputer 6502
 

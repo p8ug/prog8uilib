@@ -55,7 +55,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
     `src/store/cx16/uilib_editstore.p8`, a variant in `p8lib.toml`) and
     have overlays (`demo/edit-cx16/edit_overlays.p8`): the `.prg` is a loader that reads
     `build/<build>.non` from the disk it was loaded from (the README's
-    "The text in banked RAM").
+    "The text in banked RAM").  The F256's editor (`edit-f256`) too: the page
+    store (`src/store/f256/`) and overlays
+    (`demo/edit-f256/edit_overlays.p8`), but in its own `.pgz`.
   - `make emu-<target>` builds one machine's demo and runs it in its
     emulator (VICE, x16emu, xmega65); `DEMO=windows` or `DEMO=menus`
     (the default) chooses it.  It does not return until the window is
@@ -108,8 +110,7 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
   `USE_XMEM`, which defaults to `xmem.OVERLAYS` or the platform's
   `XMEM_ALWAYS`: on when the program has overlays in the REU, and always
-  on the X16, the Picocomputer and the F256 (but the F256's editor demo,
-  `demo/edit-f256/`, which would not end below `$a000` with it); `USE_MOUSE`, the X16's mouse; `USE_SHORTCUTS`,
+  on the X16, the Picocomputer and the F256; `USE_MOUSE`, the X16's mouse; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
   for the program's `idle_routine` in `getkey()`, `USE_TERM_ANSI` and

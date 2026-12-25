@@ -110,7 +110,7 @@ PLAIN_ARGS_edit := -nooverlays
 # memory only so (demo/edit-cx16/edit_overlays.p8).  The program is then
 # in build/<build>.non, which its loader, the .prg, reads from the disk
 # it was loaded from.
-OVERLAY_BUILDS := edit-cx16 edit-cx16iso edit-cx16hl
+OVERLAY_BUILDS := edit-cx16 edit-cx16iso edit-cx16hl edit-f256
 plain_args = $(if $(filter $(2)-$(1),$(OVERLAY_BUILDS)),,$(PLAIN_ARGS_$(2)))
 # demo/<demo>-<t>, where there is one, comes first in the -srcdirs of the
 # demo's build for that machine: the editor's MEGA65 build has its own
@@ -312,10 +312,15 @@ test-rp6502:	$(foreach d,$(TEST_DEMOS),build/$(d)-rp6502.rp6502)
 
 # the scripts in MAME's F256K (a MAME that has the machine, its ROM set and
 # an SD card image with a FAT32 partition: the emulator's directory, the
-# one emu-f256 runs; F256_DIR or each of them)
+# one emu-f256 runs; F256_DIR or each of them).  The ROM set is the one
+# with the newer MicroKernel where there is one (F256_NEW_ROMS): with the
+# January 2025 kernel's, MAME can hang in the kernel's interrupt handler
+# when the machine starts again after a program, so SuperBASIC does not
+# come back (the editor's script ends with that).
 F256_DIR ?= ../f256
 F256_MAME ?= $(F256_DIR)/f256
-F256_ROMS ?= $(F256_DIR)/roms
+F256_NEW_ROMS ?= $(HOME)/Emulation/F256/roms-kernel-2026-12
+F256_ROMS ?= $(if $(wildcard $(F256_NEW_ROMS)/f256k.zip),$(F256_NEW_ROMS),$(F256_DIR)/roms)
 F256_SDCARD ?= $(F256_DIR)/sdcard.img
 F256_TEST = python3 tools/uictl.py f256 --mame $(F256_MAME) --roms $(F256_ROMS) --sdcard $(F256_SDCARD)
 test-f256:	$(foreach d,$(TEST_DEMOS),build/$(d)-f256.pgz)
@@ -360,7 +365,7 @@ emu-mega65xmem:	build/$(DEMO)-mega65xmem.prg build/$(DEMO)-mega65xmem.d81
 
 emu-f256:	$(PROG_f256)
 	env MTOOLSRC=../f256/mtools.rc mcopy -n -o $< p:$(DEMO).pgz
-	(cd ../f256 && ./f256 f256k -sound none -window -resolution 1440x900 -harddisk ./sdcard.img)
+	(cd ../f256 && ./f256 f256k -rompath $(abspath $(F256_ROMS)) -sound none -window -resolution 1440x900 -harddisk ./sdcard.img)
 
 emu-rp6502:	$(PROG_rp6502)
 	rp6502-emu $<

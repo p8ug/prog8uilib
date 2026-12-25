@@ -324,13 +324,19 @@ uilib {
         return 0
     }
 
-    ; Home, and with shift or Ctrl CLR, with Alt the end (KEY_BOTTOM)
+    ; Home, and with shift or Ctrl CLR (without Ctrl in key_mods), with Alt
+    ; the end (KEY_BOTTOM)
     sub home_key() -> ubyte {
         if key_mods & MOD_CBM != 0 {
             key_mods &= ~MOD_CBM
             return KEY_BOTTOM
         }
-        if key_mods & (MOD_SHIFT | MOD_CTRL) != 0
+        ; (Ctrl makes it another key: not a command)
+        if key_mods & MOD_CTRL != 0 {
+            key_mods &= ~MOD_CTRL
+            return KEY_CLR
+        }
+        if key_mods & MOD_SHIFT != 0
             return KEY_CLR
         return KEY_HOME
     }

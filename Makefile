@@ -223,7 +223,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -fsroot build -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-plus4 test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-plus4 test-f256 test-f256-one test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 
@@ -309,6 +309,24 @@ test-rp6502:	$(foreach d,$(TEST_DEMOS),build/$(d)-rp6502.rp6502)
 	    python3 tools/uictl.py rp6502 --rom build/$$d-rp6502.rp6502 test/$$d.uictl > /dev/null \
 	        && echo "ok: $$d-rp6502" || { echo "FAILED: $$d-rp6502"; exit 1; }; \
 	done
+
+# the scripts in MAME's F256K (a MAME that has the machine, its ROM set and
+# an SD card image with a FAT32 partition: the emulator's directory, the
+# one emu-f256 runs; F256_DIR or each of them)
+F256_DIR ?= ../f256
+F256_MAME ?= $(F256_DIR)/f256
+F256_ROMS ?= $(F256_DIR)/roms
+F256_SDCARD ?= $(F256_DIR)/sdcard.img
+F256_TEST = python3 tools/uictl.py f256 --mame $(F256_MAME) --roms $(F256_ROMS) --sdcard $(F256_SDCARD)
+test-f256:	$(foreach d,$(TEST_DEMOS),build/$(d)-f256.pgz)
+	@for d in $(TEST_DEMOS); do \
+	    $(F256_TEST) --rom build/$$d-f256.pgz test/$$d.uictl > /dev/null \
+	        && echo "ok: $$d-f256" || { echo "FAILED: $$d-f256"; exit 1; }; \
+	done
+
+# one, showing the screens it prints
+test-f256-one:	build/$(DEMO)-f256.pgz
+	$(F256_TEST) --rom $< test/$(DEMO).uictl
 
 test-c64u:	build/$(DEMO)-c64.prg
 	c64u runners run-prg-upload $<

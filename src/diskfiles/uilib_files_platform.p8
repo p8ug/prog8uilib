@@ -1,7 +1,12 @@
-; uilib files for the Picocomputer 6502: the files of the current
-; directory, through diskio (the system's calls).  A name is a path of
-; the machine ("notes.txt", "MSC0:/src/game.p8"); there are no drive
-; numbers, so drive_choose() finds none.
+; uilib files for the machines whose diskio is the system's own calls,
+; not a Commodore drive's channels: the Picocomputer 6502 and the F256
+; (p8lib.toml puts src/diskfiles behind their own directories).  The
+; files of the current directory; a name is a path of the machine
+; ("notes.txt", "MSC0:/src/game.p8" on the Picocomputer, "dir/notes.txt"
+; on the F256's SD card).  There are no Commodore drive numbers, so
+; drive_choose() finds none.  (diskio.lf_start_list("") lists the
+; current directory on both: on the Picocomputer its argument is a
+; directory, on the F256 a pattern.)
 %import diskio
 %import conv
 
@@ -54,7 +59,8 @@ uilib {
 
     ; is there a file of this name?
     alias file_exists = diskio.exists
-    ; the drive that files are read from and written to: none here
+    ; the drive that files are read from and written to: none here (the
+    ; F256's diskio.drivenumber stays 0, the SD card)
     ubyte current_drive = 0
 
     ; reads a file into buffer, at most size-1 bytes, with a 0 after them.
@@ -129,11 +135,15 @@ uilib {
         if write_ok {
             text_use(tb)
             uword pos = 0
-            ubyte[1] ch
+            ubyte[64] piece
             while pos < tb.length and write_ok {
-                ch[0] = text_byte(pos)
-                write_file_bytes(&ch, 1)
-                pos++
+                ubyte n = 0
+                while n < len(piece) and pos < tb.length {
+                    piece[n] = text_byte(pos)
+                    n++
+                    pos++
+                }
+                write_file_bytes(&piece, n)
             }
         }
         return write_file_close()

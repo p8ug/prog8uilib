@@ -10,6 +10,7 @@ program: it writes the KERNAL's keyboard buffer and SHFLAG from outside
     uictl.py c64u [--timeout 30] [script]
     uictl.py xemu --socket path [--timeout 30] [script]
     uictl.py rp6502 --rom build/menus-rp6502.rp6502 [--timeout 30] [script]
+    uictl.py f256 --rom build/menus-f256.pgz --roms dir --sdcard sd.img [script]
 
 "vice" talks to VICE's binary monitor (start x64sc with -binarymonitor,
 as "make test-vice" does; xplus4 with --kind plus4); "c64u" to a C64 Ultimate through the c64u
@@ -18,7 +19,9 @@ UART monitor (start xmega65 with -uartmon path, as tools/m65test.sh
 does); "rp6502" starts the Picocomputer's emulator itself (rp6502-emu
 with --script from a pipe, which is its only clock: uictl runs its frames)
 and types into its console as a terminal does, reading uilib's screen of
-characters in XRAM.  The script is a file, or the standard
+characters in XRAM; "f256" starts MAME's F256K itself (--mame, the MAME
+that has it), with the program on a copy of an SD card image, and
+presses keys on its keyboard's matrix through tools/f256ctl.lua.  The script is a file, or the standard
 input when none is named, a command a line:
 
     key f1 down return      keys by name (see KEYS), a number ($85, 133; of
@@ -35,7 +38,8 @@ input when none is named, a command a line:
                             keyboard's End, Page Up and Page Down (the
                             Picocomputer); skipped on the others
     ended                   until the program has ended (the C64's
-                            and the MEGA65's "ready.")
+                            and the MEGA65's "ready.", the F256's
+                            SuperBASIC)
     sleep 2                 seconds
     quit                    ends the test; VICE quits, the Ultimate goes on
 
@@ -453,6 +457,169 @@ class Rp6502:
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
+# The F256: its text screen, and uilib's box lines (its themes in
+# src/f256/uilib_platform.p8: the font's thin and thick lines) as text
+F256_COLUMNS, F256_ROWS = 80, 60
+F256_BOX = {0x96: "-", 0xAD: "-", 0x82: "|", 0xAE: "|"}
+F256_BOX.update({code: "+" for code in list(range(0x9A, 0x9F)) + list(range(0xA0, 0xAD))
+                 + list(range(0xBC, 0xC0))})  # fmt: skip
+# uictl's keys (the Commodore's codes) as the F256K's keys, by the names of
+# MAME's matrix ("_" for a space): what uilib reads as that key
+F256_KEYS = {
+    0x0D: "ENTER", 0x03: "RUN/STOP", 0x20: "SPACE", 0x91: "↑", 0x11: "↓",
+    0x9D: "←", 0x1D: "RIGHT", 0x13: "HOME", 0x93: "CTRL+HOME", 0x14: "DEL",
+    0x94: "L_SHIFT+DEL", 0x09: "TAB", 0x18: "L_SHIFT+TAB", 0x85: "F1",
+    0x89: "L_SHIFT+F1", 0x86: "F3", 0x8A: "L_SHIFT+F3", 0x87: "F5",
+    0x8B: "L_SHIFT+F5", 0x88: "F7", 0x8C: "L_SHIFT+F7", 0x04: "L_SHIFT+HOME",
+    0x82: "CTRL+↑", 0x02: "CTRL+↓",
+}  # fmt: skip
+# the signs typed with shift, and the key they are on
+F256_SHIFTED = dict(zip('!@#$%^&*()_+{}:"<>?', "1234567890-=[];',./"))
+F256_MODIFIERS = {1: "L_SHIFT", 2: "ALT", 4: "CTRL"}
+
+
+class F256:
+    """MAME's F256K, started with the program on a copy of an SD card
+    image (by its name, which SuperBASIC's "/-" runs).  MAME's Lua script
+    (tools/f256ctl.lua) takes uictl's commands through two named pipes and
+    runs the machine only when a command lets it, as the Picocomputer's
+    emulator does: a wait runs frames until the screen has the text, a key
+    until the screen stops changing.  The keys are pressed on the
+    keyboard's matrix, so uilib reads them as from the keyboard."""
+
+    FRAMES = 10  # frames between two looks at the screen
+    PC_KEYS = True  # End, Page Up, Page Down (shift-HOME, CTRL with up, down)
+
+    def __init__(self, program, timeout, mame, roms, sdcard):
+        self.timeout = timeout
+        # (MAME runs in a directory of its own)
+        if os.sep in mame:
+            mame = os.path.abspath(mame)
+        program, roms, sdcard = (os.path.abspath(p) for p in (program, roms, sdcard))
+        self.dir = tempfile.mkdtemp(prefix="uictl-f256.")
+        atexit.register(shutil.rmtree, self.dir, True)
+        image = os.path.join(self.dir, "sd.img")
+        shutil.copy(sdcard, image)
+        rc = os.path.join(self.dir, "mtools.rc")
+        with open(rc, "w") as f:
+            f.write(f'drive f: file="{image}" partition=1 exclusive\n')
+        name = os.path.basename(program)
+        # the card's files out of the copy: the program alone, as on a
+        # Commodore's test disk
+        mtools = dict(os.environ, MTOOLSRC=rc)
+        listing = subprocess.run(
+            ["mdir", "-a", "-b", "f:"], env=mtools, capture_output=True, text=True
+        ).stdout.split("\n")
+        for entry in filter(None, listing):
+            deleted = subprocess.run(["mdel", entry], env=mtools, capture_output=True)
+            if deleted.returncode != 0:
+                subprocess.run(["mdeltree", entry], env=mtools, capture_output=True)
+        subprocess.run(
+            ["mcopy", "-n", "-o", program, "f:" + name],
+            env=dict(os.environ, MTOOLSRC=rc),
+            check=True,
+        )
+        cmd = os.path.join(self.dir, "cmd")
+        reply = os.path.join(self.dir, "reply")
+        os.mkfifo(cmd)
+        os.mkfifo(reply)
+        lua = os.path.join(os.path.dirname(os.path.abspath(__file__)), "f256ctl.lua")
+        self.proc = subprocess.Popen(
+            [mame, "f256k", "-rompath", roms, "-cfg_directory", "cfg",
+             "-nvram_directory", "nvram", "-harddisk", image, "-nothrottle",
+             "-video", "none", "-sound", "none", "-skip_gameinfo",
+             "-autoboot_script", lua],
+            cwd=self.dir,
+            env=dict(os.environ, UICTL_CMD=cmd, UICTL_REPLY=reply, SDL_VIDEODRIVER="dummy"),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )  # fmt: skip
+        self.cmd = open(cmd, "w")
+        self.reply = open(reply)
+        self.link = self
+        # the kernel's start, then SuperBASIC's "/- name", which runs the
+        # program (named as it is, so that the file picker finds it, as on
+        # a Commodore's disk)
+        self._command("run 180")
+        stem = os.path.splitext(name)[0]
+        typed = ["/", "-", "SPACE"] + [F256_SHIFTED.get(c, c).upper() for c in stem]
+        self._command("keys " + " ".join(typed) + " ENTER")
+
+    def _command(self, text):
+        """The answer after "ok"."""
+        self.cmd.write(text + "\n")
+        self.cmd.flush()
+        line = self.reply.readline()
+        if not line:
+            raise TestError("the emulator ended")
+        if line.startswith("fail"):
+            raise TestError(f"the emulator: {line[4:].strip()}")
+        return line[2:].strip()
+
+    def screen(self):
+        data = bytes.fromhex(self._command("screen"))
+        rows = []
+        for row in range(F256_ROWS):
+            cells = data[row * F256_COLUMNS : (row + 1) * F256_COLUMNS]
+            rows.append(
+                "".join(
+                    F256_BOX.get(c, chr(c) if 32 <= c < 127 else ".") for c in cells
+                )
+            )
+        return rows
+
+    def keys(self, codes, mods=0):
+        held = [name for bit, name in F256_MODIFIERS.items() if mods & bit]
+        words = []
+        for code in codes:
+            if code in F256_KEYS:
+                combo = held + [F256_KEYS[code]]
+            else:
+                char = ascii_char(code)
+                if char.isupper():
+                    combo = held + ["L_SHIFT", char]
+                elif char in F256_SHIFTED:
+                    combo = held + ["L_SHIFT", F256_SHIFTED[char]]
+                else:
+                    combo = held + [char.upper()]
+            words.append("+".join(combo))
+        self._command("keys " + " ".join(words))
+        self.settle()
+
+    def settle(self):
+        last = None
+        for _ in range(int(self.timeout * 60 / self.FRAMES)):
+            now = self.screen()
+            if now == last:
+                return
+            last = now
+            self._command(f"run {self.FRAMES}")
+
+    def has(self, text):
+        return any(text in row for row in self.screen())
+
+    def wait(self, text):
+        for _ in range(int(self.timeout * 60 / self.FRAMES)):
+            if self.has(text):
+                self.settle()
+                return
+            self._command(f"run {self.FRAMES}")
+        raise TestError(f"the screen did not show {text!r} in {self.timeout} seconds")
+
+    def ended(self):
+        # the kernel starts the machine again: SuperBASIC's screen
+        self.wait("SuperBASIC")
+
+    def quit(self):
+        try:
+            self._command("quit")
+        except (TestError, OSError):
+            pass
+        self.proc.wait()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
 class Machine:
     PC_KEYS = False
 
@@ -621,10 +788,25 @@ def run_line(machine, line, out=sys.stdout):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="type keys into a uilib program on a C64, Plus/4, MEGA65 or Picocomputer and read its screen"
+        description="type keys into a uilib program on a C64, Plus/4, MEGA65, Picocomputer or F256 and read its screen"
     )
-    parser.add_argument("machine", choices=["vice", "c64u", "xemu", "rp6502"])
-    parser.add_argument("--rom", help="rp6502: the program's ROM file")
+    parser.add_argument("machine", choices=["vice", "c64u", "xemu", "rp6502", "f256"])
+    parser.add_argument("--rom", help="rp6502: the program's ROM file; f256: its .pgz")
+    parser.add_argument(
+        "--mame",
+        default=os.environ.get("F256_MAME", "f256"),
+        help="f256: the MAME that has the f256k machine (F256_MAME)",
+    )
+    parser.add_argument(
+        "--roms",
+        default=os.environ.get("F256_ROMS"),
+        help="f256: the directory of its ROM set, f256k.zip (F256_ROMS)",
+    )
+    parser.add_argument(
+        "--sdcard",
+        default=os.environ.get("F256_SDCARD"),
+        help="f256: an SD card image with a FAT32 partition, copied (F256_SDCARD)",
+    )
     parser.add_argument(
         "--socket", help="Xemu's monitor: the path of its socket (-uartmon)"
     )
@@ -660,6 +842,10 @@ def main():
             if not args.rom:
                 raise TestError("rp6502 needs --rom")
             machine = Rp6502(args.rom, args.timeout)
+        elif args.machine == "f256":
+            if not (args.rom and args.roms and args.sdcard):
+                raise TestError("f256 needs --rom, --roms and --sdcard")
+            machine = F256(args.rom, args.timeout, args.mame, args.roms, args.sdcard)
         elif args.machine == "vice":
             link = Vice(args.host, args.port, args.timeout)
         elif args.machine == "c64u":

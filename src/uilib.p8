@@ -212,7 +212,9 @@ uilib {
     ;   C64, C128, VIC-20, Plus/4   C=, CTRL, shift (the KERNAL's SHFLAG)
     ;   Commander X16               Alt counts as C=, Ctrl, shift
     ;   MEGA65                      the MEGA key counts as C=, CTRL, shift
-    ;   PET, F256                   none yet: key_mods is 0
+    ;   F256                        Alt and FOENIX count as C=, CTRL, both
+    ;                               shifts (the kernel's key events)
+    ;   PET                         none: key_mods is 0
     ; Both shift keys are MOD_SHIFT: the KERNAL cannot tell them apart.
     ; MOD_RSHIFT is C64 OS's right shift, for a keyboard scanner that can.
     const ubyte MOD_SHIFT = 1

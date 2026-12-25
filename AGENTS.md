@@ -31,8 +31,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   c64, cx16, c128, pet32, vic20 (compiled as `vic20plus24`, the 24 KB expansion), plus4
   (compiled as `plus4ram`, the program with the ROMs switched out: the
   README's "The Plus/4"; `p8lib srcdirs` is given the directory's name),
-  mega65, f256 and rp6502 (the Picocomputer 6502: `src/rp6502/`, the
-  README's "The Picocomputer 6502").
+  mega65, f256 (the README's "The F256") and rp6502 (the Picocomputer
+  6502: `src/rp6502/`, the README's "The Picocomputer 6502").
 - This project uses `make` with instructions written in the `Makefile`.
   - After changing source code run `make check` to syntax check every
     machine (`make check-c64` for one).
@@ -101,6 +101,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   extended memory, with `diskio.lf_start_list()`) comes after `src/cbm/`
   for every Commodore machine but the PET, whose `diskio` has no
   `lf_start_list()`: its module of that name is in `src/pet32/`.
+  `src/diskfiles/` is the file module (`uilib_files_platform.p8`) of the
+  machines whose `diskio` is the system's own calls, the Picocomputer
+  and the F256, behind their own directories.
 - Optional features and buffer sizes are constants in
   `src/uilib_features.p8` (`USE_KEYBOARD`, the C64's keyboard scanner;
   `USE_XMEM`, which defaults to `xmem.OVERLAYS` or the platform's
@@ -247,7 +250,9 @@ without a window (`tools/m65test.sh`, `xmega65 -headless` and its UART
 monitor; `make test-mega65 DEMO=edit` for one).  After a change for
 the Picocomputer 6502 also run `make test-rp6502`: the scripts against
 its builds in `rp6502-emu`, which `tools/uictl.py rp6502` starts itself;
-`make emu-rp6502` runs a demo in its window.  After a change for the
+`make emu-rp6502` runs a demo in its window.  After a change for the F256
+also run `make test-f256`: the scripts in MAME's F256K
+(`make test-f256-one DEMO=edit` prints the screens of one).  After a change for the
 Plus/4 also run `make test-plus4`: the scripts in `xplus4`
 (`tools/uitest.sh` with `X64=xplus4 MODEL=plus4ntsc KIND=plus4`).  A new feature of a demo gets a few lines in its script; `make test-c64 DEMO=edit` prints
 the screens of a script's `screen` commands, for writing one.  Then run
@@ -310,8 +315,10 @@ with `-reu -reusize 512` to use the REU, and without `-reu` for the
 "needs an reu" message.  With the same `-keybuf`, the plain and REU
 builds should leave the same screen.
 
-The F256 build is only compile tested (`make check-f256`): its program
-does not come up yet.
+The F256 builds run in MAME's F256K (`../f256`, which `make emu-f256`
+starts with a window); `make test-f256` runs the scripts in it without
+one (`uictl.py f256` starts MAME with `tools/f256ctl.lua`, which presses
+the keyboard's matrix keys).  The hardware has not been tried.
 
 The `x16` tools, when there are
 any, can load `build/menus-cx16.prg` (or `menus-cx16iso.prg`) and take a

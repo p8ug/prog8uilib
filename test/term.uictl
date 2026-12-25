@@ -28,10 +28,13 @@ line first
 type second
 expect first
 expect second
-# the lines scroll (28 on the Picocomputer, 22 on the others): both go
-# out at the top, and the line typed after them is on the last line
-# (wait: the Picocomputer copies each cell through the RIA, which takes a
-# while)
+# the lines scroll (56 on the F256, 28 on the Picocomputer, 22 on the
+# others): both go out at the top, and the line typed after them is on the
+# last line (wait: the Picocomputer copies each cell through the RIA,
+# which takes a while)
+key return return return return return return return return return return
+key return return return return return return return return return return
+key return return return return return return return return return return
 key return return return return return return return return return return
 key return return return return return return return return return return
 key return return return return return return return return return return

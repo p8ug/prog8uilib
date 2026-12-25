@@ -28,7 +28,7 @@ C64 and the C128 it can be kept in an REU instead of main memory (see
 "Extended memory").
 
 It builds for the C64, C128, Commander X16, MEGA65, PET, VIC-20 (with the
-24 KB expansion), Plus/4 (see "The Plus/4"), F256 and the Picocomputer
+24 KB expansion), Plus/4 (see "The Plus/4"), F256 (see "The F256") and the Picocomputer
 6502 (see "The Picocomputer 6502").  Drawing is clipped to the screen, and the demo lays itself out for the
 size of the screen (22x23 to 80x60).
 
@@ -125,8 +125,8 @@ is Tab.
 
 The KERNAL cannot tell left from right shift (C64 OS scans the keyboard
 itself for that), so with it both are `MOD_SHIFT`.  The F256's modifiers
-are not read yet.  The Picocomputer's come from its terminal: see "The
-Picocomputer 6502".
+come from the kernel's key events (see "The F256"), the Picocomputer's
+from its terminal: see "The Picocomputer 6502".
 
 ### The keyboard scanner (C64, VIC-20, X16)
 
@@ -245,7 +245,7 @@ modifiers seen.
 ### Testing with uictl
 
 `tools/uictl.py` types keys into a uilib program on a C64, a Plus/4, a
-MEGA65 or a Picocomputer 6502 and reads its screen, from outside: the program
+MEGA65, a Picocomputer 6502 or an F256 and reads its screen, from outside: the program
 needs nothing for it.  Its scripts
 are those of nk's control program (`nkctl.py` of prog8nkd), so a test
 reads the same in both projects:
@@ -299,6 +299,8 @@ read where the VIC-IV says it is, 80 columns or 40.
     make test-mega65 DEMO=menus     # in Xemu's MEGA65 (xmega65; XMEGA65=path)
     make test-mega65xmem DEMO=menus # its build with the attic RAM
     make test-m65                   # every script, both MEGA65 builds
+    make test-f256                  # every script in MAME's F256K (F256_DIR=../f256)
+    make test-f256-one DEMO=edit    # one, showing the screens it prints
 
 VICE runs with its binary monitor (`-binarymonitor`, port 6502), which
 uictl reads and writes through (`tools/uitest.sh` starts it); on the
@@ -320,8 +322,7 @@ status is 0 when every `wait` and `expect` held.
 
 A list's strings are a `uword` array with `@nosplit`.  Its last three
 fields are the list's own (the selected string, the first one shown, and
-whether its screen was kept): give them as 0, 0, false.  The file picker is
-empty on the F256 for now: its diskio has no directory listing.
+whether its screen was kept): give them as 0, 0, false.
 
 ### Saving
 
@@ -350,8 +351,7 @@ A dialog's list can fill an input field the same way: set
 `uilib.dialog_follow` to the field (and `dialog_follow_index` to its
 number) before `dialog_run()`, and back to NULL after it.  The menu demo
 has File, Save log as, and asks to save a changed log when it ends (not on
-the VIC-20 and the PET, whose demos have no room for it).  The F256 cannot
-write files yet.
+the VIC-20 and the PET, whose demos have no room for it).
 
 ### Drives
 
@@ -743,6 +743,45 @@ at once.
 The screen (`$0c00`) and its colours (`$0800`) are in the CPU's memory,
 so `SCREEN_IN_MEMORY` is true, as on the C64.  The test scripts run in
 `xplus4` (`make test-plus4`; uictl's `--kind plus4`).
+
+## The F256
+
+p8c's `f256` target, for the F256K and F256K2 (and the Jr.) under the
+MicroKernel: `make` builds `build/<demo>-f256.pgz`, which SuperBASIC's
+`/- name` runs from the SD card (`make emu-f256` puts it on the card
+image in `../f256` and starts MAME's F256K there).  The screen is 80 by
+60, in ISO, with the font's box lines (`theme1` thin, `theme2` thick,
+`theme5` with round corners), its checkerboard and block for shadows, and
+the C64's colours, which the library loads at the start.
+
+The kernel gives a key as an event, and the modifier keys as events of
+their own; the library's `f256.key_get()` gives each key with its raw
+code (`f256.key_raw`) and the modifiers held (`f256.key_mods`), which
+uilib reads so:
+
+| Keys | uilib |
+|---|---|
+| Alt or FOENIX with a letter | the letter with `MOD_CBM` (Alt-X opens a menu) |
+| CTRL with a letter | the letter with `MOD_CTRL` |
+| shift with a cursor key | the key with `MOD_SHIFT` (it selects) |
+| shift-HOME, CTRL-HOME | `KEY_END`, `KEY_CLR` (the top) |
+| CTRL with up and down | `KEY_PAGE_UP`, `KEY_PAGE_DOWN` |
+| shift-DEL, shift-TAB | `KEY_INSERT`, `KEY_BACKTAB` |
+| RUN/STOP (shift-RUN/STOP is ESC) | `KEY_ESCAPE` |
+
+The files are the SD card's current directory (`diskio.drivenumber` 0),
+through `diskio`, which asks the kernel; a name may be a path (the file
+module is the Picocomputer's: `src/diskfiles/`).  The IEC
+drives (1 and 2) have not been tried, and `drive_choose()` lists none:
+it knows Commodore device numbers.  The mouse is not read yet.
+
+`make test-f256` runs the scripts in MAME's F256K without a window: uictl
+starts it (`uictl.py f256`, with the MAME that has the machine, its ROM
+set and an SD card image: `F256_DIR`, `../f256` by default, or
+`F256_MAME`, `F256_ROMS` and `F256_SDCARD`) with the program alone on a
+copy of the card, and a Lua script in MAME (`tools/f256ctl.lua`) presses
+the keys on the keyboard's matrix and reads the screen; the machine runs
+only while uictl lets it, as the Picocomputer's emulator does.
 
 ## The Picocomputer 6502
 
@@ -1294,9 +1333,9 @@ in Xemu: the editor's script, and a text saved and read back.
 - `src/cbm/`: what the Commodore machines share (PETSCII box characters,
   themes, colours); `src/cbmdir/` the file picker's listing into extended
   memory, for all of them but the PET.
-- `src/<machine>/uilib_platform.p8`: each machine's own part
-  (`src/rp6502/` the Picocomputer's, with its files in
-  `uilib_files_platform.p8`).
+- `src/diskfiles/`: the files of the Picocomputer and the F256, through
+  their `diskio`.
+- `src/<machine>/uilib_platform.p8`: each machine's own part.
 - `src/uilib_features.p8`: the switches of optional features (extended
   memory).
 - `demo/windows.p8`, `demo/menus.p8`, `demo/edit.p8`, `demo/lobby.p8`,
@@ -1304,11 +1343,9 @@ in Xemu: the editor's script, and a text saved and read back.
   features module of their REU builds.
 
 The menu demo has been run on the C64, C128, Commander X16, MEGA65,
-VIC-20, Plus/4 and PET, and in the Picocomputer 6502's emulator
-(`rp6502-emu`; not yet on the machine).  The F256 version is only compile tested: the
-program does not come up yet, which may be the compiler's limited F256
-support.  It draws its boxes with plain ASCII characters, and its colours
-and keys are not yet checked.
+VIC-20, Plus/4 and PET, and in the emulators of the Picocomputer 6502
+(`rp6502-emu`) and the F256 (MAME's F256K); not yet on those two
+machines.
 
 ## Screenshots
 

@@ -78,6 +78,15 @@ uilib {
     const ubyte REVERSE_BIT = if ISO 0 else $80
     const ubyte REVERSED = $80
 
+    ; a colour with its foreground ink (0-15), the background kept: the
+    ; foreground is the low nibble here
+    inline sub ink_color(ubyte color, ubyte ink) -> ubyte {
+        return (color & $f0) | ink
+    }
+    inline sub ink_of(ubyte color) -> ubyte {
+        return color & 15
+    }
+
     inline sub reverse_color(ubyte color) -> ubyte {
         if ISO
             return color | REVERSED
@@ -94,7 +103,7 @@ uilib {
     ; (uilib_features.USE_IDLE), and reads the mouse (MOUSE: KEY_MOUSE).
     sub getkey() -> ubyte {
         ubyte key
-        if uilib_features.USE_IDLE or MOUSE {
+        if uilib_features.USE_IDLE or MOUSE or KEY_ROUTINE {
             repeat {
                 idle()
                 key = pollkey()
@@ -112,6 +121,11 @@ uilib {
     ; a key as getkey() gives it, or 0 when none was typed: it does not wait
     sub pollkey() -> ubyte {
         ubyte key
+        if KEY_ROUTINE {
+            key = routine_key()
+            if key != 0
+                return key
+        }
         if MOUSE {
             key = mouse_key()
             if key != 0

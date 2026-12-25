@@ -113,9 +113,10 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   on the X16, the Picocomputer and the F256; `USE_MOUSE`, the X16's mouse; `USE_SHORTCUTS`,
   `USE_CLIPBOARD`, the clipboard's and the file picker's sizes,
   `USE_FILES_SORT` (its names sorted), `USE_SHIFT_SPACE` (shift-space
-  typed as `$a0`),
+  typed as `$a0`), `USE_SHOW_SPACES` (`$a0` shown reversed),
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
-  for the program's `idle_routine` in `getkey()`, `USE_TERM_ANSI` and
+  for the program's `idle_routine` in `getkey()`, `USE_KEY_ROUTINE` for
+  its `key_routine` (keys before the keyboard, on every machine), `USE_TERM_ANSI` and
   `USE_TERM_PETSCII` for the terminal's character sets, `SAVE_SIZE`,
   `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
   undo buffers, with

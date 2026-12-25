@@ -23,6 +23,10 @@
 ;   text_color                        the colour text is printed in
 ;   screen_char(ch) -> ubyte          a string's character as a screen code
 ;   REVERSE_BIT, reverse_color(c)     how a character is shown in reverse
+;   ink_color(color, ink) -> ubyte    color with its foreground ink (a colour
+;                                     0-15), the background kept, and
+;   ink_of(color) -> ubyte            its foreground: the editor's
+;                                     highlighting
 ;   set_cell(col, row, char, color)   puts a character and a colour (as
 ;                                     put() has them) on the screen
 ;   restore_cell(col, row, char, c)   puts back a character and the colour
@@ -49,7 +53,9 @@
 ;                                     sets key_mods, and gives a letter typed
 ;                                     with C= or CTRL as the letter (below);
 ;                                     with USE_IDLE, calls idle() while it waits
-;   pollkey() -> ubyte                the same, or 0 at once when there is no key
+;   pollkey() -> ubyte                the same, or 0 at once when there is no key;
+;                                     with KEY_ROUTINE, routine_key()'s key first
+;                                     (and getkey() goes through pollkey())
 ;   MENU_MODS                         the modifiers that open a menu by its
 ;                                     hotkey: MOD_CBM, or 0 without a C= key
 ;   MOD_CBM_LABEL                     the C= key's name in a menu: "c=",
@@ -284,6 +290,24 @@ uilib {
             void call(idle_routine)
     }
 
+    ; a routine of the program that hands out keys before the keyboard
+    ; (uilib_features.USE_KEY_ROUTINE): a test's control agent, which
+    ; types keys that it gets over the network or a serial line, on any
+    ; machine.  pollkey() calls it each time (and so getkey(), again and
+    ; again while it waits): it returns a key in A, as getkey() gives one
+    ; (a KEY_ constant or the character typed, in the program's encoding;
+    ; a letter with C= or CTRL as the letter), with uilib.key_mods set to
+    ; its MOD_ bits, or 0 for none, at once.  NULL: none.
+    const bool KEY_ROUTINE = uilib_features.USE_KEY_ROUTINE
+    uword key_routine = NULL
+
+    ; (each platform's pollkey() first) key_routine's key, or 0
+    sub routine_key() -> ubyte {
+        if KEY_ROUTINE and key_routine != NULL
+            return lsb(call(key_routine))
+        return 0
+    }
+
     ; the size of the screen, set by init()
     ubyte screen_width = txt.DEFAULT_WIDTH
     ubyte screen_height = txt.DEFAULT_HEIGHT
@@ -361,6 +385,7 @@ uilib {
     ubyte pen_row
     ubyte pen_color         ; pen_style()'s colour
     ubyte pen_cell_color    ; the colour as set_cell() has it (reversed)
+    ubyte pen_ink_color     ; pen_ink()'s colour, before it is reversed
     ubyte pen_bit           ; REVERSE_BIT when reversed, else 0
     bool pen_rev
 
@@ -380,6 +405,7 @@ uilib {
 
     ; the colour for what follows; pen_style()'s stays pen_color
     sub pen_ink(ubyte color) {
+        pen_ink_color = color
         if pen_rev
             color = reverse_color(color)
         pen_cell_color = color
@@ -394,6 +420,33 @@ uilib {
 
     ; draws a character of a string (screen_char())
     sub out_char(ubyte ch) {
+        out(screen_char(ch))
+    }
+
+    ; is ch one of the characters that look like a space but are not one:
+    ; $a0 (PETSCII's shifted space, ISO's no-break space), and PETSCII's
+    ; $e0, the same character?  Only with uilib_features.USE_SHOW_SPACES.
+    sub hidden_space(ubyte ch) -> bool {
+        if not uilib_features.USE_SHOW_SPACES
+            return false
+        return ch == SHIFT_SPACE or (not ISO and ch == $e0)
+    }
+
+    ; draws a character of a text that is edited (out_char()), with a
+    ; hidden space (hidden_space()) as a space in the other video: reversed,
+    ; or in a reversed selection not
+    sub out_text_char(ubyte ch) {
+        if hidden_space(ch) {
+            ubyte ink = pen_ink_color
+            pen_rev = not pen_rev
+            pen_bit = if pen_rev REVERSE_BIT else 0
+            pen_ink(ink)
+            out(SPACE)
+            pen_rev = not pen_rev
+            pen_bit = if pen_rev REVERSE_BIT else 0
+            pen_ink(ink)
+            return
+        }
         out(screen_char(ch))
     }
 

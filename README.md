@@ -238,6 +238,32 @@ through the vector at $032a, so a routine put there can return its own
 keys (carry clear, the key in A), with no buffer and no limit of 10;
 $028d holds their modifiers as above.  nk's control agent does that.
 
+On every machine (the F256 and the Picocomputer too, which have no
+KERNAL's GETIN) a program can hand out keys through `uilib.key_routine`
+(`USE_KEY_ROUTINE`): the address of a routine that `pollkey()` calls
+before it looks at the keyboard, and so `getkey()` again and again while
+it waits.  It returns a key in A as `getkey()` gives one (a `KEY_`
+constant or the character typed, in the program's encoding; a letter
+typed with C= or CTRL as the letter), with `uilib.key_mods` set to its
+`MOD_` bits, or 0 at once when it has none:
+
+    ubyte[] keys = ['a', uilib.KEY_F1, 'q']
+    ubyte[] mods = [0, 0, uilib.MOD_CBM]
+    ubyte next = 0
+    uilib.key_routine = &feed
+
+    sub feed() -> ubyte {
+        if next == len(keys)
+            return 0
+        uilib.key_mods = mods[next]
+        next++
+        return keys[next - 1]
+    }
+
+So a control agent that gets keys over the network or a serial line
+needs no hook of its own: tried on the C64, in MAME's F256K and on an
+F256K2, where the keys came only from the routine.
+
 `tools/uictl.py` does these steps for a script of keys, in VICE or on
 a C64 Ultimate (next).  The `keys` demo shows each key with the
 modifiers seen.
@@ -331,6 +357,14 @@ way, but `$a0` is not a space to a compiler or in a file name.  A program
 that wants `$a0` typed (a PETSCII drawing, say) sets `USE_SHIFT_SPACE`;
 `getkey()` returns `$a0` either way.  The F256's kernel gives a space for
 shift-space anyway.
+
+An `$a0` already in a text (and PETSCII's `$e0`, the same character) is
+shown as a space in reverse, in input fields and the editor, so that it
+does not hide (in a selection, which is reversed, as a plain space);
+`USE_SHOW_SPACES` off shows it as the font has it.  Those are the only
+characters that are blank: the control codes are reversed letters on the
+Commodores and in the X16's ISO font, glyphs of the F256's font, and `?`
+on the Picocomputer.
 
 The file picker's names are sorted by name, ignoring case (a shifted
 letter in PETSCII, a capital in ISO, sorts with its small one), unless
@@ -623,6 +657,7 @@ left out of the program, code and buffer.
 | `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
 | `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs, input fields, the editor and the status line, drags, and the wheel (about 1.7 KB, and 360 bytes more with the editor) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
+| `USE_KEY_ROUTINE` | true, false on the VIC-20 | `key_routine`: keys from the program before the keyboard (below) |
 | `USE_TERM_ANSI`, `USE_TERM_PETSCII` | on | the terminal's character sets (`uilib_term`, A terminal): ANSI about 1.9 KB, PETSCII 340 bytes |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
@@ -631,6 +666,7 @@ left out of the program, code and buffer.
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 | `USE_FILES_SORT` | true, false on the VIC-20 | the file picker's names sorted by name (370 bytes; 760 with `USE_XMEM`) |
 | `USE_SHIFT_SPACE` | false | shift-space types `$a0` in input fields and the editor (off: a space; see below) |
+| `USE_SHOW_SPACES` | true | `$a0` (and PETSCII's `$e0`) shown as a reversed space in input fields and the editor |
 
 The defaults depend on the machine (`sys.target`) where the VIC-20's 24 KB
 need it; a program's own copy gives plain values.

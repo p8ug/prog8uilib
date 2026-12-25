@@ -65,6 +65,15 @@ uilib {
     ; foreground and background swap
     const ubyte REVERSE_BIT = 0
 
+    ; a colour with its foreground ink (0-15), the background kept: the
+    ; foreground is the high nibble here
+    inline sub ink_color(ubyte color, ubyte ink) -> ubyte {
+        return (ink << 4) | (color & $0f)
+    }
+    inline sub ink_of(ubyte color) -> ubyte {
+        return color >> 4
+    }
+
     sub reverse_color(ubyte color) -> ubyte {
         return (color << 4) | (color >> 4)
     }
@@ -153,6 +162,11 @@ uilib {
     ; a key as getkey() gives it, or 0 when none was typed: it does not wait.
     ; Keys that uilib has no code for (F9 ...) are left out.
     sub pollkey() -> ubyte {
+        if KEY_ROUTINE {
+            ubyte routine = routine_key()
+            if routine != 0
+                return routine
+        }
         repeat {
             ubyte ascii = f256.key_get()
             if ascii == 0

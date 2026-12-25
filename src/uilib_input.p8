@@ -250,11 +250,16 @@ uilib {
         ubyte index = offset
         pen_at(f.col, f.row)
         repeat f.width {
-            ubyte ch = SPACE
-            if index < length
-                ch = screen_char(text[index])
-            pen_style(f.color, rev xor (index >= sel_start and index < sel_end))
-            out(ch)
+            bool marked = index >= sel_start and index < sel_end
+            pen_style(f.color, rev xor marked)
+            if index < length {
+                ; (a hidden space under the cursor is the cursor's space)
+                if index == cursor and sel_end == sel_start + 1 and hidden_space(text[index])
+                    out(SPACE)
+                else
+                    out_text_char(text[index])
+            } else
+                out(SPACE)
             index++
         }
     }

@@ -93,6 +93,11 @@ uilib_features {
     ; about 60 bytes of code
     const bool USE_IDLE = sys.target != 20
 
+    ; uilib.key_routine: a routine of the program (a test's control agent,
+    ; say) that pollkey() and getkey() ask for a key before the keyboard,
+    ; on every machine.  Off on the VIC-20, for its memory.
+    const bool USE_KEY_ROUTINE = sys.target != 20
+
     ; the terminal's character sets (uilib_term.p8): turn one off to leave
     ; it out of a program that has only the other
     const bool USE_TERM_ANSI = true
@@ -137,4 +142,10 @@ uilib_features {
     ; space, so that a space typed with shift still held is one (an $a0
     ; looks the same but is not a space to a compiler, nor in a file name)
     const bool USE_SHIFT_SPACE = false
+
+    ; the characters that look like a space but are not one ($a0, and in
+    ; PETSCII $e0, its other code) shown in input fields and the editor:
+    ; as a space in reverse (in a selection, not reversed).  Off: as the
+    ; font has them (blank on most machines)
+    const bool USE_SHOW_SPACES = true
 }

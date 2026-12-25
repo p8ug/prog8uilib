@@ -117,6 +117,15 @@ uilib {
         return iso_cp437[ch - $a0]
     }
 
+    ; a colour with its foreground ink (0-15), the background kept: the
+    ; foreground is the low nibble here
+    inline sub ink_color(ubyte color, ubyte ink) -> ubyte {
+        return (color & $f0) | ink
+    }
+    inline sub ink_of(ubyte color) -> ubyte {
+        return color & 15
+    }
+
     ; reverse video: the font has no reversed characters, so the colour
     ; gets REVERSED and set_cell() swaps the foreground and the background
     const ubyte REVERSE_BIT = 0
@@ -214,6 +223,11 @@ uilib {
     ; wait (but for the rest of a key's sequence, which comes with it).
     ; Keys that uilib has no code for (Delete, F9 ...) are left out.
     sub pollkey() -> ubyte {
+        if KEY_ROUTINE {
+            ubyte routine = routine_key()
+            if routine != 0
+                return routine
+        }
         if rp6502.ria_ready & rp6502.RX_OK == 0
             return 0
         key_mods = 0

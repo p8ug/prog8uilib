@@ -396,7 +396,7 @@ uilib {
 
         edit_full = true
         edit_rows = ev.height - 2
-        edit_plain = style.color & 15
+        edit_plain = ink_of(style.color)
         edit_seen_cursor = uilib_store.NONE
         ubyte old_row
         uword old_line
@@ -778,8 +778,8 @@ uilib {
                 ubyte i = 0
                 while i < drawn {
                     if EDIT_HL
-                        pen_ink((style.color & $f0) | edit_colours[i])
-                    out_char(edit_chars[i])
+                        pen_ink(ink_color(style.color, edit_colours[i]))
+                    out_text_char(edit_chars[i])
                     i++
                 }
             }
@@ -799,7 +799,7 @@ uilib {
                 pen_at(col + sel_from, row)
                 pen_style(style.color, true)
                 while sel_from < sel_to {
-                    out_char(if sel_from < drawn edit_chars[sel_from] else ' ')
+                    out_text_char(if sel_from < drawn edit_chars[sel_from] else ' ')
                     sel_from++
                 }
             }

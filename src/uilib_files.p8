@@ -2,8 +2,8 @@
 ; read_file() to read one (into a buffer for a text view, say).
 ; Not imported by uilib.p8, because it needs diskio: %import uilib_files.
 ; Each machine's uilib_files_platform.p8 gives list_files() and
-; read_file().  The F256's has no directory listing yet, so there the list
-; is empty and read_file() reads nothing.
+; read_file().  The names are sorted, ignoring case, unless
+; uilib_features.USE_FILES_SORT is off.
 %import uilib
 %import uilib_files_platform
 
@@ -32,7 +32,10 @@ uilib {
                 return 0
             list_far_items = &&files_index
             list_far_region = files_region
-            return list_files_far(pattern, files_region, FILES_BUFFER_SIZE, FILES_MAX)
+            ubyte found = list_files_far(pattern, files_region, FILES_BUFFER_SIZE, FILES_MAX)
+            if FILES_SORT
+                files_sort(found)
+            return found
         }
         ubyte count = list_files(pattern, files_names, FILES_BUFFER_SIZE)
         count = min(count, FILES_MAX)
@@ -46,7 +49,94 @@ uilib {
                 name += strings.length(name) + 1
             }
         }
+        if FILES_SORT
+            files_sort(count)
         return count
+    }
+
+    const bool FILES_SORT = uilib_features.USE_FILES_SORT
+
+    ; files_sort()'s second name, in an extended memory build (the first is
+    ; in list_far_name), and its buffer for moving the index
+    ubyte[if XMEM and FILES_SORT LIST_FAR_NAME + 1 else 1] files_sort_name
+
+    ; sorts the count names by name, ignoring case (fold_case()): an
+    ; insertion sort that finds each name's place by halving, so that
+    ; each name is compared with only a few others.  The index is a word
+    ; for each name: files_index's pointers, or in an extended memory
+    ; build the offsets at the start of files_region, which are moved in
+    ; pieces through files_sort_name.
+    sub files_sort(ubyte count) {
+        if count < 2
+            return
+        ubyte i
+        for i in 1 to count - 1 {
+            uword item
+            ^^ubyte name
+            if XMEM {
+                xmem.fetch(&item, files_region + (i as uword) * 2, 2)
+                name = &files_sort_name
+                xmem.fetch(name, files_region + item, LIST_FAR_NAME)
+                @(name + LIST_FAR_NAME) = 0
+            } else {
+                item = files_index[i]
+                name = item
+            }
+            ; the first place whose name comes after this one (so that
+            ; equal names keep their order)
+            ubyte low = 0
+            ubyte high = i
+            while low < high {
+                ubyte middle = (low + high) / 2
+                ^^ubyte other
+                if XMEM
+                    other = list_far(middle)
+                else
+                    other = files_index[middle]
+                if files_compare(other, name) <= 0
+                    low = middle + 1
+                else
+                    high = middle
+            }
+            if low == i
+                continue
+            if XMEM {
+                ; the words from low to i-1 one place up, the highest
+                ; piece first (files_sort_name is free again: the name is
+                ; not needed any more)
+                uword top = (i as uword) * 2
+                uword bottom = (low as uword) * 2
+                while top > bottom {
+                    uword piece = min(top - bottom, (LIST_FAR_NAME / 2) * 2)
+                    top -= piece
+                    xmem.fetch(&files_sort_name, files_region + top, piece)
+                    xmem.stash(&files_sort_name, files_region + top + 2, piece)
+                }
+                xmem.stash(&item, files_region + bottom, 2)
+            } else {
+                ubyte j = i
+                while j > low {
+                    files_index[j] = files_index[j - 1]
+                    j--
+                }
+                files_index[low] = item
+            }
+        }
+    }
+
+    ; <0, 0 or >0 as name a comes before b, is the same or comes after,
+    ; ignoring case
+    sub files_compare(^^ubyte a, ^^ubyte b) -> byte {
+        repeat {
+            ubyte ca = fold_case(@(a))
+            ubyte cb = fold_case(@(b))
+            if ca != cb
+                return if ca < cb -1 else 1
+            if ca == 0
+                return 0
+            a++
+            b++
+        }
     }
 
     ; lists the files of the disk in drive current_drive that match

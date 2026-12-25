@@ -122,4 +122,9 @@ uilib_features {
     ; the file picker's names (each with a 0), and how many it shows
     const uword FILES_BUFFER_SIZE = if sys.target == 20 768 else 2048
     const ubyte FILES_MAX = if sys.target == 20 48 else 128
+
+    ; the file picker's names sorted by name, ignoring case (off: in the
+    ; order the disk lists them).  Off on the VIC-20, where it would take
+    ; some 370 bytes of its memory (760 in an extended memory build).
+    const bool USE_FILES_SORT = sys.target != 20
 }

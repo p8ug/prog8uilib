@@ -12,8 +12,8 @@ the screen"):
 - one-line input fields that scroll, with STOP putting the text back;
 - scrolling lists to choose a string from, with a letter jumping to the
   next string that starts with it;
-- a file picker: a list of the files on the disk, a "save as" dialog,
-  and a list of the drives to choose one from;
+- a file picker: a list of the files on the disk, sorted by name, a
+  "save as" dialog, and a list of the drives to choose one from;
 - dialogs: a window of labels, input fields, check boxes, radio buttons,
   lists and buttons, with the focus moving between them;
 - message boxes: a few lines of text and a row of buttons;
@@ -324,6 +324,12 @@ A list's strings are a `uword` array with `@nosplit`.  Its last three
 fields are the list's own (the selected string, the first one shown, and
 whether its screen was kept): give them as 0, 0, false.
 
+The file picker's names are sorted by name, ignoring case (a shifted
+letter in PETSCII, a capital in ISO, sorts with its small one), unless
+`USE_FILES_SORT` is off: then they are in the order the disk lists them.
+The listings have no directories yet (the SD card's leave them out, and
+a 1541's disk has none).
+
 ### Saving
 
     str name = "?" * 16                         ; with the name to start with
@@ -615,6 +621,7 @@ left out of the program, code and buffer.
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names (in extended memory with `USE_XMEM`) |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
+| `USE_FILES_SORT` | true, false on the VIC-20 | the file picker's names sorted by name (370 bytes; 760 with `USE_XMEM`) |
 
 The defaults depend on the machine (`sys.target`) where the VIC-20's 24 KB
 need it; a program's own copy gives plain values.

@@ -154,6 +154,17 @@ wait new text
 expect 1:1 
 key c=-z
 wait nothing to undo
+# shift-space ($a0) types a space (uilib_features.USE_SHIFT_SPACE off):
+# Find, with a space, finds "b c"
+type ab
+key shift-$a0
+type cd
+key home
+key c=-f
+wait find:
+key del del del del del del del del del del del del
+line b c
+wait 1:2 
 type x
 # C=-Q asks about the changes; D discards them and the program ends
 key c=-q

@@ -324,6 +324,14 @@ A list's strings are a `uword` array with `@nosplit`.  Its last three
 fields are the list's own (the selected string, the first one shown, and
 whether its screen was kept): give them as 0, 0, false.
 
+Shift-space types a space in input fields and the editor, not `$a0`
+(PETSCII's shifted space, ISO's no-break space): `typed_key()` turns it
+into one.  A space typed with shift still held looks the same either
+way, but `$a0` is not a space to a compiler or in a file name.  A program
+that wants `$a0` typed (a PETSCII drawing, say) sets `USE_SHIFT_SPACE`;
+`getkey()` returns `$a0` either way.  The F256's kernel gives a space for
+shift-space anyway.
+
 The file picker's names are sorted by name, ignoring case (a shifted
 letter in PETSCII, a capital in ISO, sorts with its small one), unless
 `USE_FILES_SORT` is off: then they are in the order the disk lists them.
@@ -622,6 +630,7 @@ left out of the program, code and buffer.
 | `FILES_BUFFER_SIZE` | 2048, 768 on the VIC-20 | the file picker's names (in extended memory with `USE_XMEM`) |
 | `FILES_MAX` | 128, 48 on the VIC-20 | the most files it shows |
 | `USE_FILES_SORT` | true, false on the VIC-20 | the file picker's names sorted by name (370 bytes; 760 with `USE_XMEM`) |
+| `USE_SHIFT_SPACE` | false | shift-space types `$a0` in input fields and the editor (off: a space; see below) |
 
 The defaults depend on the machine (`sys.target`) where the VIC-20's 24 KB
 need it; a program's own copy gives plain values.

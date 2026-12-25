@@ -489,6 +489,16 @@ uilib {
         out_text(text, width)
     }
 
+    ; the character a key types in an input field or the editor:
+    ; shift-space ($a0) is a space, unless uilib_features.USE_SHIFT_SPACE
+    ; is on.  (getkey() still returns $a0, with MOD_SHIFT in key_mods.)
+    const ubyte SHIFT_SPACE = $a0
+    sub typed_key(ubyte key) -> ubyte {
+        if not uilib_features.USE_SHIFT_SPACE and key == SHIFT_SPACE
+            return ' '
+        return key
+    }
+
     ; true for a key that types a character, false for a control key or a
     ; letter typed with C= or CTRL (the last key that getkey() returned)
     sub is_printable(ubyte key) -> bool {

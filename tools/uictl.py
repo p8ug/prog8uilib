@@ -310,7 +310,9 @@ RP_KEYS = {
     0x13: "home", 0x93: "home+shift", 0x14: "backspace", 0x94: "insert", 0x09: "tab",
     0x18: "tab+shift", 0x85: "f1", 0x89: "f2", 0x86: "f3", 0x8A: "f4", 0x87: "f5",
     0x8B: "f6", 0x88: "f7", 0x8C: "f8", 0x20: "space", 0x04: "end", 0x82: "pageup", 0x02: "pagedown",
+    0xA0: "space",
 }  # fmt: skip
+# (shift-$a0, PETSCII's shifted space, is shift with space: what that types here)
 RP_MODIFIERS = {1: "+shift", 2: "+alt", 4: "+ctrl"}
 # code page 437's box lines (uilib's themes) as text
 RP_BOX = {
@@ -471,8 +473,9 @@ F256_KEYS = {
     0x94: "L_SHIFT+DEL", 0x09: "TAB", 0x18: "L_SHIFT+TAB", 0x85: "F1",
     0x89: "L_SHIFT+F1", 0x86: "F3", 0x8A: "L_SHIFT+F3", 0x87: "F5",
     0x8B: "L_SHIFT+F5", 0x88: "F7", 0x8C: "L_SHIFT+F7", 0x04: "L_SHIFT+HOME",
-    0x82: "CTRL+↑", 0x02: "CTRL+↓",
+    0x82: "CTRL+↑", 0x02: "CTRL+↓", 0xA0: "SPACE",
 }  # fmt: skip
+# (shift-$a0, PETSCII's shifted space, is shift with space: the kernel gives $20)
 # the signs typed with shift, and the key they are on
 F256_SHIFTED = dict(zip('!@#$%^&*()_+{}:"<>?', "1234567890-=[];',./"))
 F256_MODIFIERS = {1: "L_SHIFT", 2: "ALT", 4: "CTRL"}

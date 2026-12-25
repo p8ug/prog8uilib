@@ -435,6 +435,7 @@ uilib {
     ; does what a key does to the text; false for a key that is not for
     ; editing
     sub edit_key(ubyte key) -> bool {
+        key = typed_key(key)
         if MOUSE and (key == KEY_MOUSE or key == KEY_MOUSE_DRAG)
             return edit_click(key)
         ; a command is the program's (CTRL-I and CTRL-X are Tab and

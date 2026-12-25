@@ -123,4 +123,10 @@ uilib_features {
     ; order the disk lists them).  Off on the VIC-20, where it would take
     ; some 370 bytes of its memory (760 in an extended memory build).
     const bool USE_FILES_SORT = sys.target != 20
+
+    ; shift-space ($a0: PETSCII's shifted space, ISO's no-break space)
+    ; typed as itself in input fields and the editor.  Off: it types a
+    ; space, so that a space typed with shift still held is one (an $a0
+    ; looks the same but is not a space to a compiler, nor in a file name)
+    const bool USE_SHIFT_SPACE = false
 }

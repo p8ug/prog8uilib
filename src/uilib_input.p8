@@ -263,6 +263,7 @@ uilib {
     ; Returns false for a key that is not for editing, such as Return,
     ; STOP or the cursor up and down keys.
     sub input_key(^^InputField f, ubyte key) -> bool {
+        key = typed_key(key)
         ^^ubyte text = f.text
         ubyte length = strings.length(text)
         if MOUSE and (key == KEY_MOUSE or key == KEY_MOUSE_DRAG)

@@ -61,9 +61,10 @@
 ;   fold_case(ch) -> ubyte            a letter in one case, for hotkeys
 ;   PC_KEYS                           true where the keyboard has End, Page
 ;                                     Up and Page Down (KEY_END ...)
-;   XMEM_ALWAYS                       true where the screen is in extended
-;                                     memory, so xmem is in every build
-;                                     (the default of USE_XMEM)
+;   XMEM_ALWAYS                       true where xmem should be in every
+;                                     build (the default of USE_XMEM): the
+;                                     screen is there, or every machine
+;                                     has the memory
 ;   HAS_MOUSE                         true where there is a mouse (the X16)
 ;   mouse_show(on)                    shows or hides its pointer
 ;   mouse_read() -> ubyte, ubyte, ubyte, byte, ubyte

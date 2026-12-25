@@ -653,9 +653,10 @@ it then brings in `xmem`'s code (about 5.4 KB, so for now the save stack
 alone does not make such a program smaller) and needs an REU.  It is on
 too where the platform's `XMEM_ALWAYS` says so: on the Picocomputer,
 whose screen is in XRAM, which `xmem` gives out (see "The Picocomputer
-6502"), and on the X16, whose banked RAM every machine has: there the
-save stack and the file picker's names leave the main memory, for about
-3 KB of `xmem`'s code.
+6502"), on the X16, whose banked RAM every machine has, and on the
+F256, which has 448 KB beyond the program's 64 KB (see "The F256"):
+there the save stack and the file picker's names leave the main memory,
+for about 3 KB of `xmem`'s code.
 
 `uilib.init()` reserves
 `XMEM_SAVE_SIZE` bytes (16 KB) of the REU under the name `uilib_save`; the
@@ -774,6 +775,17 @@ through `diskio`, which asks the kernel; a name may be a path (the file
 module is the Picocomputer's: `src/diskfiles/`).  The IEC
 drives (1 and 2) have not been tried, and `drive_choose()` lists none:
 it knows Commodore device numbers.  The mouse is not read yet.
+
+Every F256 has 448 KB of RAM beyond the program's 64 KB, which the
+library's `xmem` gives out, so `xmem` is in every build (the platform's
+`XMEM_ALWAYS`): the save stack (16 KB, `XMEM_SAVE_SIZE`) and the file
+picker's names are there.  `xmem` copies through the window at
+`$a000`-`$bfff`, so such a program ends below `$a000`, and `ram_top()`
+is `$a000`.  The F256 has no overlays, and the editor does not fit below
+`$a000` (with the page store it ends near `$bd00`, with the gap buffer
+near `$a270`): the edit demo is built without `xmem`
+(`demo/edit-f256/uilib_features.p8`, `USE_XMEM = false`), with the text
+in the gap buffer up to `$c000`, as are programs of that size.
 
 `make test-f256` runs the scripts in MAME's F256K without a window: uictl
 starts it (`uictl.py f256`, with the MAME that has the machine, its ROM

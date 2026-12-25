@@ -21,8 +21,9 @@ uilib_features {
     ; buffers opened with textbuf_open().  The default is on when the
     ; program has overlays in extended memory (xmem.OVERLAYS): it needs the
     ; REU then anyway, and has xmem's code already.  It is on too where
-    ; the screen is in extended memory (the platform's XMEM_ALWAYS: the
-    ; Picocomputer's XRAM, which xmem gives out).  Set it to true to use
+    ; the platform's XMEM_ALWAYS says so (the Picocomputer's XRAM, where
+    ; the screen is; the X16's banked RAM and the F256's RAM beyond 64 KB,
+    ; which every machine has).  Set it to true to use
     ; the REU without overlays; then the program checks with xmem.require()
     ; after uilib.init() and stops when it says no.  On a machine whose
     ; library has no extended memory (xmem.AVAILABLE false) it does nothing.

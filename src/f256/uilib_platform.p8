@@ -250,13 +250,20 @@ uilib {
     }
 
     ; the top of the main memory a program may use after its end
-    ; (sys.progend()): the compiler's memtop
+    ; (sys.progend()): $a000, where xmem's window is ($a000-$bfff, the
+    ; blocks it copies through and uses in place); the compiler's memtop
+    ; in a build without xmem
     sub ram_top() -> uword {
+        if XMEM
+            return $a000
         return $c000
     }
 
-    ; the screen is not in extended memory: uilib uses it only when asked
-    const bool XMEM_ALWAYS = false
+    ; every F256 has 448 KB beyond the program's 64 KB, which xmem gives
+    ; out: xmem is in every build (USE_XMEM's default), with the save
+    ; stack, the file picker's names and the editor's text there.  The
+    ; program ends below $a000 then.
+    const bool XMEM_ALWAYS = true
 
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr

@@ -301,7 +301,7 @@ uilib {
             'C' -> return KEY_RIGHT
             'D' -> return KEY_LEFT
             'H' -> return home_key()
-            'F' -> return KEY_END
+            'F' -> return end_key()
             'Z' -> return KEY_BACKTAB
             'P' -> return KEY_F1
             'Q' -> return KEY_F2
@@ -311,7 +311,7 @@ uilib {
                 when first {
                     1, 7 -> return home_key()
                     2 -> return KEY_INSERT
-                    4, 8 -> return KEY_END
+                    4, 8 -> return end_key()
                     5 -> return KEY_PAGE_UP
                     6 -> return KEY_PAGE_DOWN
                     15 -> return KEY_F5
@@ -324,11 +324,24 @@ uilib {
         return 0
     }
 
-    ; Home, and with shift or Ctrl CLR
+    ; Home, and with shift or Ctrl CLR, with Alt the end (KEY_BOTTOM)
     sub home_key() -> ubyte {
+        if key_mods & MOD_CBM != 0 {
+            key_mods &= ~MOD_CBM
+            return KEY_BOTTOM
+        }
         if key_mods & (MOD_SHIFT | MOD_CTRL) != 0
             return KEY_CLR
         return KEY_HOME
+    }
+
+    ; End, and with Ctrl the end of the text (KEY_BOTTOM)
+    sub end_key() -> ubyte {
+        if key_mods & MOD_CTRL != 0 {
+            key_mods &= ~MOD_CTRL
+            return KEY_BOTTOM
+        }
+        return KEY_END
     }
 
     ; a letter in the case that a hotkey is compared in: lowercase

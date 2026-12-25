@@ -166,6 +166,14 @@ key del del del del del del del del del del del del
 line b c
 wait 1:2 
 type x
+# CLR goes to the start of the text, C=-Home (KEY_BOTTOM, CTRL-End on
+# the PC keyboards) to its end
+key return
+type yz
+key clr
+wait 1:1 
+key c=-home
+wait 2:7 
 # C=-Q asks about the changes; D discards them and the program ends
 key c=-q
 wait Save the changes

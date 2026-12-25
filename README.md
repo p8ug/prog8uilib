@@ -79,7 +79,10 @@ itself, so C=-X is `'x'` with `MOD_CBM`, and CTRL-S is `'s'` with
 The PC keyboards of the X16 and the Picocomputer have End, Page Up and
 Page Down: `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN` (the X16's codes,
 $04, $82 and $02).  The platform's `uilib.PC_KEYS` says whether it has
-them; on the other machines the widgets' code for them is left out.  A list goes to its last string with End and a
+them; on the other machines the widgets' code for them is left out.
+`KEY_BOTTOM` ($8f, no Commodore key's) is the end of a text, on every
+machine: CTRL-End where there is End, and C= (Alt) with Home everywhere;
+CTRL-Home is `KEY_CLR`, the start, as shift-Home is.  A list goes to its last string with End and a
 window up or down with Page Up and Page Down (as with left and right), a
 menu to its last item, an input field to the end of its text, a text
 view to its last line and a page up or down, and the editor as below.
@@ -487,7 +490,7 @@ The OSCII demo (below) uses C64 OS's.
 
 A text view shows a text buffer: lines that end with `\n`, up to 64 KB.
 In a text view, up and down scroll a line, left and right (and Page Up
-and Page Down) a page, Home and CLR (and End) go to the first and last line, and `<` and `>` scroll sideways.
+and Page Down) a page, Home and CLR (and End, and `KEY_BOTTOM`) go to the first and last line, and `<` and `>` scroll sideways.
 `uilib.read_file_text(name, &&buffer)` (from `uilib_files`) reads a file
 into a buffer, as much of it as fits; `textbuf_append()` adds bytes
 without dropping any.
@@ -818,6 +821,7 @@ uilib reads so:
 | CTRL with a letter | the letter with `MOD_CTRL` |
 | shift with a cursor key | the key with `MOD_SHIFT` (it selects) |
 | shift-HOME, CTRL-HOME | `KEY_END`, `KEY_CLR` (the top) |
+| CTRL-shift-HOME (CTRL-End), Alt-HOME | `KEY_BOTTOM` (the end of the text) |
 | CTRL with up and down | `KEY_PAGE_UP`, `KEY_PAGE_DOWN` |
 | shift-DEL, shift-TAB | `KEY_INSERT`, `KEY_BACKTAB` |
 | RUN/STOP (shift-RUN/STOP is ESC) | `KEY_ESCAPE` |
@@ -896,12 +900,13 @@ swaps a cell's colours, as in the X16's ISO.
 
 **Keys** come from the console as a terminal sends them, and `getkey()`
 turns them into uilib's codes: the cursor keys, Home (with shift or Ctrl
-`KEY_CLR`), Insert, F1 to F8, Tab and shift-Tab, Backspace as
+`KEY_CLR`, with Alt `KEY_BOTTOM`), Insert, F1 to F8, Tab and shift-Tab, Backspace as
 `KEY_DELETE`, and ESC as STOP.  Alt counts as C= (`MENU_MODS`, `"alt-x"`
 in a menu), and Ctrl with a letter is the letter with `MOD_CTRL`
 (Ctrl-C too).  Shift, Alt and Ctrl with the cursor and function keys are
 in `key_mods`, so shift with a cursor key selects.  End, Page Up and
-Page Down are `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN`; Delete has no
+Page Down are `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN` (Ctrl-End
+`KEY_BOTTOM`); Delete has no
 uilib code yet and is left out.
 
 **Files** are the current directory's (`diskio`, the system's calls).
@@ -977,7 +982,8 @@ program whose editor reads and writes ASCII files with this font sets
 (`src/store/`, the block `uilib_store`), in the main memory given to
 `edit_init()`: `sys.progend()` to the platform's `ram_top()` is all the
 memory after the program.  `edit_run()` takes the cursor keys,
-Home (the start of the line), CLR (the start of the text), End (the end
+Home (the start of the line), CLR and CTRL-Home (the start of the text),
+`KEY_BOTTOM`, CTRL-End or C=-Home (the end of the text), End (the end
 of the line), Page Up and Page Down (a window up and down, keeping the
 column), DEL, Return, Tab and shift-Tab (spaces to the next tab stop,
 and back) and characters, and returns any other key (STOP, a function
@@ -1167,7 +1173,7 @@ and compares what it wrote.
 ### Keys that come back to the program
 
 `edit_run()` takes these keys, and only these:
-- the cursor keys, Home, CLR, End, Page Up, Page Down, DEL and Return,
+- the cursor keys, Home, CLR, `KEY_BOTTOM`, End, Page Up, Page Down, DEL and Return,
   and with shift the ones that select (see "Selecting, and the
   clipboard");
 - Tab and back-Tab (CTRL-I and CTRL-X on the machines without them),

@@ -459,7 +459,7 @@ uilib {
                 if TABS != 0
                     edit_doing_now(EDIT_TYPED)
             }
-            KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN -> edit_doing_now(EDIT_MOVED)
+            KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_HOME, KEY_CLR, KEY_BOTTOM, KEY_END, KEY_PAGE_UP, KEY_PAGE_DOWN -> edit_doing_now(EDIT_MOVED)
             else -> {
                 if key == KEY_ENTER or is_printable(key)
                     edit_doing_now(EDIT_TYPED)
@@ -492,6 +492,7 @@ uilib {
                     cursor = uilib_store.line_end(cursor)
             }
             KEY_CLR -> cursor = 0
+            KEY_BOTTOM -> cursor = uilib_store.length()
             KEY_PAGE_UP, KEY_PAGE_DOWN -> {
                 if PC_KEYS
                     edit_page(line, key == KEY_PAGE_DOWN)

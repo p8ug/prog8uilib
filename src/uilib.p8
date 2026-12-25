@@ -184,7 +184,10 @@ uilib {
     const ubyte KEY_LEFT = $9d
     const ubyte KEY_RIGHT = $1d
     const ubyte KEY_HOME = $13
-    const ubyte KEY_CLR = $93           ; shift-Home
+    const ubyte KEY_CLR = $93           ; shift-Home (and CTRL-Home)
+    ; the end of the text: CTRL-End, and C= with Home (or CLR) on every
+    ; machine, for those without End.  No key of the Commodores' own.
+    const ubyte KEY_BOTTOM = $8f
     const ubyte KEY_DELETE = $14
     const ubyte KEY_INSERT = $94
     const ubyte KEY_TAB = $09           ; on the C64 and others without it, CTRL-I

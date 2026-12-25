@@ -312,7 +312,7 @@ uilib {
             KEY_LEFT, KEY_PAGE_UP -> textview_up(rows)
             KEY_RIGHT, KEY_PAGE_DOWN -> textview_down(rows, rows)
             KEY_HOME -> text_top = 0
-            KEY_CLR, KEY_END -> textview_end(rows)
+            KEY_CLR, KEY_BOTTOM, KEY_END -> textview_end(rows)
             '<' -> {
                 if text_left > TEXT_SIDEWAYS
                     text_left -= TEXT_SIDEWAYS

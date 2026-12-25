@@ -103,7 +103,8 @@ uilib {
     ; shift: the modifiers say that shift is held); Alt and the FOENIX key
     ; are uilib's C=, and with a letter give the letter with MOD_CBM; CTRL
     ; and a letter the letter with MOD_CTRL.  Shift-HOME is End, CTRL-HOME
-    ; the top (KEY_CLR), CTRL with up and down Page Up and Page Down;
+    ; the top (KEY_CLR), CTRL-shift-HOME (CTRL-End) and Alt-HOME the end
+    ; (KEY_BOTTOM), CTRL with up and down Page Up and Page Down;
     ; shift-DEL is Insert, RUN/STOP (and shift-RUN/STOP, ESC) KEY_ESCAPE.
 
     ; End, Page Up and Page Down: shift-HOME and CTRL with the cursor keys
@@ -202,6 +203,11 @@ uilib {
             RAW_LEFT -> return KEY_LEFT
             RAW_RIGHT -> return KEY_RIGHT
             RAW_HOME -> {
+                ; (CTRL-shift-HOME is CTRL-End)
+                if key_mods & MOD_CBM != 0 or (ctrl and shift) {
+                    key_mods &= ~(MOD_CBM | MOD_CTRL | MOD_SHIFT | MOD_RSHIFT)
+                    return KEY_BOTTOM
+                }
                 if ctrl {
                     key_mods &= ~MOD_CTRL
                     return KEY_CLR

@@ -144,6 +144,9 @@ uilib {
     sub kernal_key(ubyte key) -> ubyte {
         if key == $1b
             return KEY_ESCAPE
+        ubyte moved = home_end_key(key)
+        if moved != 0
+            return moved
         return command_letter(key)
     }
 
@@ -191,6 +194,11 @@ uilib {
         }
         if mods & keyboard.SHIFT_RIGHT != 0
             key_mods |= MOD_SHIFT
+        ; (CTRL-Home and CTRL-End type nothing in the X16's tables: the key
+        ; itself says which)
+        ubyte moved = home_end_key(key)
+        if moved != 0
+            return moved
         if mods & MOD_COMMAND != 0 {
             ; CTRL-I and CTRL-X stay Tab and back-Tab
             if typed == KEY_TAB or typed == KEY_BACKTAB
@@ -200,6 +208,27 @@ uilib {
         }
         if typed != 0
             return typed
+        return 0
+    }
+
+    ; Home or End with a modifier that makes it another key, without that
+    ; modifier in key_mods: CTRL-Home is CLR, CTRL-End and C=-Home (or
+    ; C=-CLR) the end of the text (KEY_BOTTOM).  0 for any other key.
+    sub home_end_key(ubyte key) -> ubyte {
+        if key == KEY_HOME or key == KEY_CLR {
+            if key_mods & MOD_CBM != 0 {
+                key_mods &= ~MOD_CBM
+                return KEY_BOTTOM
+            }
+            if key == KEY_HOME and key_mods & MOD_CTRL != 0 {
+                key_mods &= ~MOD_CTRL
+                return KEY_CLR
+            }
+        }
+        if PC_KEYS and key == KEY_END and key_mods & MOD_CTRL != 0 {
+            key_mods &= ~MOD_CTRL
+            return KEY_BOTTOM
+        }
         return 0
     }
 

@@ -66,6 +66,13 @@ program that uses uilib does not get).
 The character after `&` is the hotkey.  `uilib.getkey()` returns keys as
 the `uilib.KEY_` constants on every machine; see `demo/menus.p8`.
 
+A program that uses the whole screen (a terminal) can keep the menu bar
+off it until a key brings it up: `uilib.menubar_popup(&&bar, 0)` keeps
+the row under the bar, draws the bar and runs it as `menubar_run()` does,
+and puts the row back, whatever was chosen.  `demo/term.p8` has one on
+C=-M (Alt-M) over the terminal's first row; hide the terminal's cursor
+around it (`term_focus()`).
+
 ## Keys and modifiers
 
 The modifiers follow C64 OS: C= is the command key, as Cmd is on a Mac,
@@ -481,6 +488,26 @@ The OSCII demo (below) uses C64 OS's.
     uilib.StatusLine status_line = [&&items[0], len(items), 24, &&style]
     uilib.statusline_draw(&&status_line)
     ubyte command = uilib.statusline_command(&&status_line, uilib.getkey())
+
+A status item stands for one key with no modifiers: `statusline_command()`
+compares only the key, so an item for `m` answers to a plain `m`.  For a
+key with C= or CTRL, such as C=-M ("alt-m" on the X16), give the item the
+key 0, which no key is (it is only shown), make its label at start from
+the machine's name for C= (`uilib.MOD_CBM_LABEL`: "c=-", "alt-",
+"mega-"), and find the command with `key_command()` and a
+`uilib.KeyCommand` (the key, its `MOD_` bits, the command), as
+`demo/term.p8` does:
+
+    uilib.KeyCommand[1] keys = [['m', uilib.MOD_CBM, CMD_MENU]]
+    str menu_label = "????????????"
+    void strings.copy(uilib.MOD_CBM_LABEL, menu_label)
+    void strings.append(menu_label, "m Menu")       ; "c=-m Menu", "alt-m Menu"
+    items[0].label = menu_label                     ; and items[0].key = 0
+    ...
+    ubyte key = uilib.getkey()
+    ubyte command = uilib.key_command(&&keys[0], len(keys), key)
+    if command == 0
+        command = uilib.statusline_command(&&status_line, key)
 
     uilib.TextBuffer log = [memory("log", 1024, 1), 1024, 0, 0]
     uilib.textbuf_clear(&&log)

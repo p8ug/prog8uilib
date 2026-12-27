@@ -1,8 +1,9 @@
 # make test-c64 DEMO=term: a terminal (uilib_term.p8) with what is typed
 # echoed: the ANSI sample (colours, places, characters put in and taken
 # out, a line erased, a line that wraps), the PETSCII sample (the cursor
-# keys and DEL), typing, the switch between the two, and scrolling
-wait f3/f5 samples f7 quit
+# keys and DEL), typing, the switch between the two, scrolling, and the
+# menu bar that pops up over the terminal (C=-M, menubar_popup())
+wait f3/f5 demo f7 quit
 key f3
 expect ansi: red green bright blue
 expect reverse normal
@@ -42,5 +43,20 @@ absent first
 absent second
 type third
 wait third
+# C=-M: the menu bar over the terminal's first row, while it is used;
+# STOP closes it and the row is the terminal's again
+key c=-m
+wait Session
+wait Petscii
+key stop
+absent Session
+expect Terminal
+expect third
+# Clear, from the menu (its hotkey)
+key c=-m
+wait Petscii
+key c
+absent Petscii
+absent third
 key f7
 quit

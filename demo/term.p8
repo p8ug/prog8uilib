@@ -5,15 +5,33 @@
 ; A terminal (uilib_term.p8) with nothing at the other end: what is typed
 ; comes back, as it would from a computer that echoes it, and F3 and F5
 ; play what a BBS might send, in ANSI and in PETSCII.  F1 switches the
-; terminal between the two, F7 leaves.
+; terminal between the two, F7 leaves.  C=-M (Alt-M) brings up a menu bar
+; over the terminal's first row, which goes away with its menu
+; (menubar_popup()), as a full screen terminal would have it.
 main {
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
     uilib.Terminal term
 
+    const ubyte CMD_MENU = 1
+    const ubyte CMD_ANSI = 2
+    const ubyte CMD_PETSCII = 3
+    const ubyte CMD_CLEAR = 4
+    const ubyte CMD_QUIT = 5
+    uilib.MenuItem[4] session_items = [
+        ["&Ansi", CMD_ANSI, 0],
+        ["&Petscii", CMD_PETSCII, 0],
+        ["&Clear", CMD_CLEAR, 0],
+        ["&Quit", CMD_QUIT, 0]
+    ]
+    uilib.Menu[1] menus = [["&Session", &&session_items[0], len(session_items), 0]]
+    uilib.MenuBar bar = [&&menus[0], len(menus), 0, &&style]
+    ; C=-M: the key and its modifier, as key_command() compares them
+    uilib.KeyCommand[1] keys = [['m', uilib.MOD_CBM, CMD_MENU]]
+    ; "c=-m menu", "alt-m menu": the C= key's name on this machine
+    str menu_label = "????????????"
+
     ; the ANSI sample, in ASCII (iso:): colours, reverse, places, characters
     ; taken out and put in, a line erased, and a line that wraps.  (LF is
-    ; \x0a: p8c makes "\n" the machine's new line, 13 on a Commodore, in
-    ; an iso: string too.).  (LF is
     ; \x0a: p8c makes "\n" the machine's new line, 13 on a Commodore, in
     ; an iso: string too.)
     str ansi_sample = iso:"\x1b[2J\x1b[Hansi: \x1b[31mred \x1b[32mgreen \x1b[1;34mbright blue\x1b[0m\r\x0a" +
@@ -45,10 +63,17 @@ main {
         term.height = h - 1
         term.mode = uilib.TERM_ANSI
         void uilib.term_open(&&term, &&style, false)
+        void strings.copy(uilib.MOD_CBM_LABEL, menu_label)
+        void strings.append(menu_label, "m menu")
         help()
 
         repeat {
             ubyte key = uilib.getkey()
+            if uilib.key_command(&&keys[0], len(keys), key) == CMD_MENU {
+                if not menu()
+                    break
+                continue
+            }
             when key {
                 uilib.KEY_F1 -> {
                     term.mode ^= 1
@@ -91,6 +116,26 @@ main {
         uilib.term_print(&&term, sent)
     }
 
+    ; the menu bar over the terminal's first row, while it is used.  False
+    ; for Quit.
+    sub menu() -> bool {
+        uilib.term_focus(&&term, false)
+        ubyte command = uilib.menubar_popup(&&bar, 0)
+        uilib.term_focus(&&term, true)
+        when command {
+            CMD_ANSI, CMD_PETSCII -> {
+                term.mode = uilib.TERM_ANSI
+                if command == CMD_PETSCII
+                    term.mode = uilib.TERM_PETSCII
+                uilib.term_clear(&&term)
+                help()
+            }
+            CMD_CLEAR -> uilib.term_clear(&&term)
+            CMD_QUIT -> return false
+        }
+        return true
+    }
+
     sub help() {
         ubyte h = uilib.screen_height
         uilib.draw_text(0, h - 1, "f1 ", 3, style.color, false)
@@ -98,6 +143,8 @@ main {
             uilib.draw_text(3, h - 1, "ansi", 8, style.color, false)
         else
             uilib.draw_text(3, h - 1, "petscii", 8, style.color, false)
-        uilib.draw_text(11, h - 1, "f3/f5 samples f7 quit", uilib.screen_width - 11, style.color, false)
+        uilib.draw_text(11, h - 1, "f3/f5 demo f7 quit", 18, style.color, false)
+        if uilib.screen_width > 30
+            uilib.draw_text(30, h - 1, menu_label, uilib.screen_width - 30, style.color, false)
     }
 }

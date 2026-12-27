@@ -123,6 +123,20 @@ uilib {
         }
     }
 
+    ; the menu bar shown only while it is used, for a program that has no
+    ; row for it (a full screen terminal): the row under it kept, the bar
+    ; drawn and run (menubar_run()), and the row put back.  Returns the
+    ; command of the item that was chosen, or 0.  (When the save stack has
+    ; no room for the row, the bar stays on the screen: the program draws
+    ; that row again.)
+    sub menubar_popup(^^MenuBar bar, ubyte first) -> ubyte {
+        bool saved = save_rect(0, bar.row, screen_width, 1)
+        ubyte command = menubar_run(bar, first)
+        if saved
+            restore_rect()
+        return command
+    }
+
     ; the modifiers that open a menu of the bar with its hotkey
     ubyte menubar_mods = MENU_MODS
     ; a key that closes a menu as STOP does (0: none), such as the key

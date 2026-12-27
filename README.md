@@ -664,8 +664,11 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   and `c`.  Bold in the default colour is `t.bright`, which `term_open()`
   makes ANSI's bright white (set it after `term_open()` for another).
   The 256 colours (`38;5;n`) and exact ones (`38;2;r;g;b`, which fish 4
-  sends) are the nearest of the 16: a part of red, green and blue counts
-  when it is more than 5/8 of the largest.  Backgrounds (`40`-`47`,
+  sends) are the nearest of the machine's 16 colours themselves, by the
+  differences of red, green and blue and of their hues (brown and the
+  middle gray too, which ANSI's 16 have not); a clear colour is not made a
+  gray.  It takes some 4 ms on a C64.  Powerline's arrows and branch, in
+  many prompts, are drawn as arrows and a tee.  Backgrounds (`40`-`47`,
   `100`-`107`, `49`, `48;5;n` and `48;2;r;g;b`) are drawn where cells have a background of their
   own (the X16, the F256 and the Picocomputer: `HAS_CELL_BACKGROUND`),
   and erased lines and reversed text take them; the default is the

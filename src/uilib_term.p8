@@ -116,6 +116,7 @@ uilib {
     }
 
     const ubyte TERM_DEFAULT = 255
+    const ubyte TERM_EXACT = 16         ; a colour by its C64 number, not ANSI's
 
     ; Terminal.host
     const ubyte TERM_LATIN1 = 0
@@ -1047,6 +1048,7 @@ uilib {
         }
         if lead < $f0 {
             ; U+0800 to U+FFFF
+            ubyte g
             if uilib_features.USE_TERM_GLYPHS and lead == $e2 {
                 ; U+2000 to U+2FFF: cp is past U+2000
                 uword cp = mkword((term_now.utf8_second & $3f) >> 2, (term_now.utf8_second << 6) | low)
@@ -1054,7 +1056,7 @@ uilib {
                     term_glyph_put(term_u2500[lsb(cp - $500)])
                     return
                 }
-                ubyte g = 0
+                g = 0
                 ubyte ascii = 0
                 when cp {
                     $190, $5c0 -> g = G_LEFTA                   ; ← ◀
@@ -1079,6 +1081,20 @@ uilib {
                 }
                 if ascii != 0 {
                     term_put(ascii)
+                    return
+                }
+            }
+            if uilib_features.USE_TERM_GLYPHS and lead == $ee and term_now.utf8_second == $82 {
+                ; Powerline's, in prompts: U+E0A0 (a branch) and U+E0B0 to
+                ; U+E0B3 (arrows)
+                g = 0
+                when low {
+                    $20 -> g = G_VR
+                    $30, $31 -> g = G_RIGHTA
+                    $32, $33 -> g = G_LEFTA
+                }
+                if g != 0 {
+                    term_cell(term_glyph_code(g))
                     return
                 }
             }
@@ -1361,31 +1377,49 @@ uilib {
         }
     }
 
-    ; the nearest of ANSI's 16 colours to a red, green and blue: a part
-    ; counts when it is more than 5/8 of the largest one
+    ; the sixteen colours' red, green and blue, 0-63, by the C64's numbers
+    ; (as the X16 has them; the others' are much the same)
+    ubyte[16] term_red =   [0, 63, 34, 42, 51,  0,  0, 59, 55, 25, 63, 12, 29, 42,  0, 46]
+    ubyte[16] term_green = [0, 63,  0, 63, 17, 51,  0, 59, 34, 17, 29, 12, 29, 63, 34, 46]
+    ubyte[16] term_blue =  [0, 63,  0, 59, 51, 21, 42, 29, 21,  0, 29, 12, 29, 25, 63, 46]
+    uword term_grays = %1001100000000011        ; black, white and the grays
+
+    ; the nearest of the sixteen to a red, green and blue (TERM_EXACT and
+    ; its C64 number): by the differences of the three and of their hues.
+    ; A clear colour does not become a gray, which is near to all of them.
     sub term_nearest(ubyte r, ubyte g, ubyte b) -> ubyte {
+        r >>= 2
+        g >>= 2
+        b >>= 2
         ubyte most = max(max(r, g), b)
-        if most < 64
-            return 0
-        ubyte enough = most / 2 + most / 8
-        ubyte c = 0
-        if r > enough
-            c = 1
-        if g > enough
-            c |= 2
-        if b > enough
-            c |= 4
-        if c == 7 {
-            ; greys: dark gray, light gray, white
-            if most < 144
-                return 8
-            if most < 224
-                return 7
-            return 15
+        ubyte chroma = most - min(min(r, g), b)
+        bool clear = most >= 20 and chroma > most / 4 + most / 8
+        uword least = $ffff
+        ubyte best = 0
+        uword grays = term_grays
+        ubyte i
+        for i in 0 to 15 {
+            bool gray = lsb(grays) & 1 != 0
+            grays >>= 1
+            if gray and clear
+                continue
+            byte dr = (r - term_red[i]) as byte
+            byte dg = (g - term_green[i]) as byte
+            byte db = (b - term_blue[i]) as byte
+            uword d = abs(dr) as uword + abs(dg) + abs(db) + abs(dr - dg) + abs(dg - db) + abs(db - dr)
+            if d < least {
+                least = d
+                best = i
+            }
         }
-        if most >= 192
-            c |= 8
-        return c
+        return TERM_EXACT | best
+    }
+
+    ; the colour of an ANSI number or of term_nearest()
+    sub term_ink(ubyte c) -> ubyte {
+        if c >= TERM_EXACT
+            return term_colors[c & 15]
+        return term_colors[term_ansi_colors[c]]
     }
 
     ; and to a colour of the 256: the 16, a cube of 6 x 6 x 6, 24 greys
@@ -1459,21 +1493,21 @@ uilib {
         term_now.color = term_now.normal
         if term_now.fg != TERM_DEFAULT {
             ubyte c = term_now.fg
-            if term_now.bold
+            if term_now.bold and c < 8
                 c |= 8
-            term_now.color = term_colors[term_ansi_colors[c]]
+            term_now.color = term_ink(c)
         } else if term_now.bold
             term_now.color = term_now.bright
         term_now.bg_rev = false
         term_now.paper = term_now.default_paper
         if term_now.bg != TERM_DEFAULT {
-            ubyte bg_color = term_colors[term_ansi_colors[term_now.bg]]
+            ubyte bg_color = term_ink(term_now.bg)
             if HAS_CELL_BACKGROUND {
                 term_now.paper = ink_of(bg_color)
                 ; the default colour on itself: in the window's background
                 if term_now.fg == TERM_DEFAULT and ink_of(term_now.color) == term_now.paper
                     term_now.color = ink_color(term_now.color, term_now.default_paper)
-            } else if term_now.fg == 0 {
+            } else if term_now.fg == 0 or term_now.fg == TERM_EXACT {
                 ; black on a colour, which the screen cannot show: reverse
                 ; in that colour (a status bar's ESC [ 30;47 m)
                 term_now.color = bg_color

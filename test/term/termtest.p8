@@ -360,12 +360,19 @@ main {
         ; a line scrolled in, in the background
         uilib.term_print(&&term, iso:"\x1b[45m\x1b[5;1H\x0a\x1b[0m")
         check(iso:"scrolled in the background", uilib.get_color(10, 4) >> 4, uilib.COLOR_PURPLE)
-        ; exact and 256 colours: the nearest of the 16 (yellow, bright:
-        ; ANSI 11; 256's 196 is bright red; a grey of 256's 244, light grey)
-        uilib.term_print(&&term, iso:"\x1b[1;1H\x1b[38;2;255;204;0mg\x1b[48;5;196mh\x1b[48;2;128;128;128mi\x1b[0m")
-        check(iso:"38;2: yellow", uilib.get_color(0, 0) & 15, uilib.term_colors[uilib.term_ansi_colors[11]])
-        check(iso:"48;5;196: bright red", uilib.get_color(1, 0) >> 4, uilib.term_colors[uilib.term_ansi_colors[9]])
-        check(iso:"48;2 grey", uilib.get_color(2, 0) >> 4, uilib.term_colors[uilib.term_ansi_colors[8]])
+        ; exact and 256 colours: the nearest of the machine's 16 (yellow;
+        ; 256's 196, pure red, is red; a grey of 128, the middle gray, which
+        ; ANSI's 16 have not; fish's lime, 173;220;16, light green)
+        uilib.term_print(&&term, iso:"\x1b[1;1H\x1b[38;2;255;204;0mg\x1b[48;5;196mh\x1b[48;2;128;128;128mi\x1b[48;2;173;220;16mj\x1b[0m")
+        check(iso:"38;2: yellow", uilib.get_color(0, 0) & 15, uilib.COLOR_YELLOW)
+        check(iso:"48;5;196: red", uilib.get_color(1, 0) >> 4, uilib.COLOR_RED)
+        check(iso:"48;2 grey", uilib.get_color(2, 0) >> 4, uilib.COLOR_GRAY)
+        check(iso:"48;2 lime", uilib.get_color(3, 0) >> 4, uilib.COLOR_LIGHT_GREEN)
+        ; Powerline's arrow, U+E0B0
+        term.host = uilib.TERM_UTF8
+        uilib.term_print(&&term, iso:"\x1b[1;5H\xee\x82\xb0")
+        check(iso:"powerline arrow", term.last, uilib.term_glyph_code(uilib.G_RIGHTA))
+        term.host = uilib.TERM_LATIN1
         ; text in the window's background's colour, on it: as it is, or the
         ; program's term_instead; the default colour on a background of its
         ; own colour: in the window's background

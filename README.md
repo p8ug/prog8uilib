@@ -672,7 +672,12 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   window's (`t.default_paper`, from `term_open()`).  Elsewhere black text
   on a background shows as reverse in the background's colour, so that a
   status bar (`ESC [ 30 ; 47 m`) can be read, and the other backgrounds
-  are left out.  The rest is read and left out: sequences with `<`
+  are left out.  Where cells have backgrounds, text in the window's
+  background's colour on it (a host's black on a black screen) is
+  `uilib.term_instead`'s colour when the program gives one (a colour byte;
+  `TERM_DEFAULT`, the default, leaves it so), and the default colour on a
+  background of the same colour is in the window's background's colour.
+  The rest is read and left out: sequences with `<`
   `=` `>` `?` other than `h` and `l` (fish 4 asks `ESC [ ? u` and
   `ESC [ > 4 ; 1 m`), and the strings of `ESC P`, `X`, `^` and `_`, to
   their end, as `ESC ]`'s.  Return sends CR, DEL

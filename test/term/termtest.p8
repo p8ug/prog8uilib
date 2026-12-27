@@ -365,7 +365,39 @@ main {
         check(iso:"38;2: yellow", uilib.get_color(0, 0) & 15, uilib.term_colors[uilib.term_ansi_colors[11]])
         check(iso:"48;5;196: bright red", uilib.get_color(1, 0) >> 4, uilib.term_colors[uilib.term_ansi_colors[9]])
         check(iso:"48;2 grey", uilib.get_color(2, 0) >> 4, uilib.term_colors[uilib.term_ansi_colors[8]])
+        ; text in the window's background's colour, on it: as it is, or the
+        ; program's term_instead; the default colour on a background of its
+        ; own colour: in the window's background
+        uilib.term_print(&&term, iso:"\x1b[0m\x1b[2;1H")
+        ; (the ANSI colour that is the window's background's)
+        ubyte same = 0
+        ubyte a
+        for a in 0 to 7 {
+            if uilib.term_colors[uilib.term_ansi_colors[a]] == window
+                same = a
+        }
+        uilib.term_print(&&term, iso:"\x1b[3")
+        print_digit(same)
+        uilib.term_print(&&term, iso:"mj")
+        check(iso:"the background's colour on it", uilib.get_color(0, 1) & 15, window)
+        ; (from the next ESC [ m)
+        uilib.term_instead = uilib.COLOR_DARK_GRAY
+        uilib.term_print(&&term, iso:"\x1b[3")
+        print_digit(same)
+        uilib.term_print(&&term, iso:"mk")
+        check(iso:"term_instead", uilib.get_color(1, 1) & 15, uilib.COLOR_DARK_GRAY)
+        uilib.term_instead = uilib.TERM_DEFAULT
+        uilib.term_print(&&term, iso:"\x1b[0;47ml")
+        check(iso:"the default on its own colour", uilib.get_color(2, 1), (uilib.COLOR_LIGHT_GRAY << 4) | window)
+        uilib.term_print(&&term, iso:"\x1b[0m")
         uilib.term_close(&&term)
+    }
+
+    ; prints a digit to the terminal
+    sub print_digit(ubyte d) {
+        ubyte[2] s = [$30, 0]
+        s[0] = $30 + d
+        uilib.term_print(&&term, &s)
     }
 
     ; a row's first cells, as screen codes

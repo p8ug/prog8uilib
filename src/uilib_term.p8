@@ -234,6 +234,11 @@ uilib {
     ]
     ; ANSI's eight colours and their bright ones, as the C64's numbers
     ; (yellow is orange: on a Commodore screen brown can hardly be read)
+    ; where cells have a background: the colour (a colour byte, as
+    ; term_colors's) for text whose own is the window's background's, on
+    ; that background, where it would not be seen; TERM_DEFAULT for none
+    ; (it stays so).  From the next ESC [ ... m.
+    ubyte term_instead = TERM_DEFAULT
     ubyte[16] term_ansi_colors = [0, 2, 5, 8, 6, 4, 3, 15, 11, 10, 13, 7, 14, 4, 3, 1]
 
     ; draws the terminal's window, empty, with the cursor in its top left
@@ -1463,14 +1468,22 @@ uilib {
         term_now.paper = term_now.default_paper
         if term_now.bg != TERM_DEFAULT {
             ubyte bg_color = term_colors[term_ansi_colors[term_now.bg]]
-            if HAS_CELL_BACKGROUND
+            if HAS_CELL_BACKGROUND {
                 term_now.paper = ink_of(bg_color)
-            else if term_now.fg == 0 {
+                ; the default colour on itself: in the window's background
+                if term_now.fg == TERM_DEFAULT and ink_of(term_now.color) == term_now.paper
+                    term_now.color = ink_color(term_now.color, term_now.default_paper)
+            } else if term_now.fg == 0 {
                 ; black on a colour, which the screen cannot show: reverse
                 ; in that colour (a status bar's ESC [ 30;47 m)
                 term_now.color = bg_color
                 term_now.bg_rev = true
             }
+        } else if HAS_CELL_BACKGROUND {
+            ; the host's colour on the window's background, which is the
+            ; same: the program's instead (a host's black on a black screen)
+            if term_instead != TERM_DEFAULT and term_now.fg != TERM_DEFAULT and ink_of(term_now.color) == term_now.paper
+                term_now.color = term_instead
         }
     }
 }

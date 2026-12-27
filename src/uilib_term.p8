@@ -109,7 +109,7 @@ uilib {
     const ubyte TS_ESC = 1      ; ESC
     const ubyte TS_CSI = 2      ; ESC [, and its parameters
     const ubyte TS_SKIP = 3     ; ESC ( and the like: one more byte
-    const ubyte TS_OSC = 4      ; ESC ]: up to BEL or ESC
+    const ubyte TS_OSC = 4      ; ESC ] (P X ^ _): up to BEL or ESC
 
     ; the terminal that term_write() works on, copied there and back (its
     ; fields at fixed addresses: smaller and quicker code than through the
@@ -808,8 +808,10 @@ uilib {
                 term_now.number0 = 0
                 term_now.private = false
             }
-            $5d -> term_now.state = TS_OSC          ; ]
-            $28, $29, $23 -> term_now.state = TS_SKIP     ; ( ) #
+            ; ] and the other strings, P X ^ _: read up to their end
+            $5d, $50, $58, $5e, $5f -> term_now.state = TS_OSC
+            ; ( ) * + # % and space: one more byte
+            $28, $29, $2a, $2b, $23, $25, $20 -> term_now.state = TS_SKIP
             $37 -> term_save()                      ; 7
             $38 -> term_restore()                   ; 8
             $44 -> term_down()                      ; D
@@ -871,6 +873,10 @@ uilib {
     }
 
     sub term_ansi_command(ubyte final) {
+        ; with < = > or ? only h and l are known: ESC [ ? u and ESC [ > 4;1 m
+        ; are not the cursor's u and the colours' m
+        if term_now.private and final != $68 and final != $6c
+            return
         ubyte n = term_arg(0, 1)
         ubyte x = term_col()
         ubyte y = term_now.y

@@ -662,7 +662,10 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   and `c`.  Bold in the default colour is `t.bright`, which `term_open()`
   makes ANSI's bright white (set it after `term_open()` for another).  The
   rest is read and left out: the background's colours (a Commodore screen
-  has none per cell), the character sets (`ESC (`).  Return sends CR, DEL
+  has none per cell), the character sets (`ESC (`), sequences with `<`
+  `=` `>` `?` other than `h` and `l` (fish 4 asks `ESC [ ? u` and
+  `ESC [ > 4 ; 1 m`), and the strings of `ESC P`, `X`, `^` and `_`, to
+  their end, as `ESC ]`'s.  Return sends CR, DEL
   BS (`$7f` with `t.del_7f`, as `linux`'s terminfo has it), STOP/ESC ESC,
   the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
   a VT220's sequences, and CTRL with a letter its control code.  C= (Alt)

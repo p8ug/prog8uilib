@@ -77,6 +77,7 @@ main {
         smaller()
         other_screen()
         utf8()
+        unknown()
 
         uilib.done()
         if failures == 0
@@ -254,6 +255,24 @@ main {
         row(iso:"utf-8 four bytes", 2, iso:"?z ")
         uilib.term_close(&&term)
         term.host = uilib.TERM_LATIN1
+    }
+
+    ; what fish 4 asks a terminal, which one that does not know it leaves
+    ; out: ESC [ ? u (not u, the cursor back), ESC [ > 4;1 m (not bold),
+    ; and a string, ESC P + q ... ESC \
+    sub unknown() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, iso:"ab\x0d\x0acd\x1b[?u\x1b[>4;1m\x1bP+q61\x1b\\e")
+        row(iso:"private sequences and strings left out", 1, iso:"cde ")
+        row(iso:"the first line as it was", 0, iso:"ab ")
+        check(iso:"not bold", term.bold as ubyte, 0)
+        ; ESC * and the like: one more byte
+        uilib.term_print(&&term, iso:"\x1b*0f\x1b%Gg")
+        row(iso:"esc with a byte after it", 1, iso:"cdefg ")
+        uilib.term_close(&&term)
     }
 
     ; a row's first cells as letters, '?' and spaces ('#' for the others)

@@ -6,7 +6,9 @@
 ;   ASCII a-z ($61-$7a) <-> PETSCII lowercase ($41-$5a)
 ;   ASCII A-Z ($41-$5a) <-> PETSCII uppercase ($c1-$da)
 ;   ASCII $c1-$da       <-> PETSCII $61-$7a (the other uppercase codes)
-;   ASCII _ | ~         <-> PETSCII $a4 $dd $de (the keys typed for them)
+;   ASCII _ ` { | } ~   <-> PETSCII $a4 $c0 $db $a9 $dd $de (C64 OS's keys
+;                           for them: shift left arrow, *, +, pound, -, up
+;                           arrow; uilib's, not p8vi's: src/store/README.md)
 ; everything else stays the same, line endings too.  (p8vi's font build
 ; has a pair table of its own; uilib has p8vi's plain one, and with
 ; uilib_features.CHARSET_OSCII, for a font with ASCII's _ | ~ at their
@@ -98,12 +100,12 @@ _done
 _from       .byte  $41, $61, $c1,  $c1, $41, $61,  $41, $41, $41
 _to         .byte  $c1, $41, $61,  $41, $61, $c1,  $41, $41, $41
             .if  p8b_uilib_features.p8c_CHARSET_OSCII != 0
-_pair_top   .byte  $ff, $ff, 7
+_pair_top   .byte  $ff, $ff, 13
             .else
-_pair_top   .byte  5, 5, 7
+_pair_top   .byte  11, 11, 13
             .endif
-_pair_bottom .byte 0, 0, 6
-_pairs      .byte  $5f, $a4, $7c, $dd, $7e, $de,  $0d, $0a
+_pair_bottom .byte 0, 0, 12
+_pairs      .byte  $5f, $a4, $60, $c0, $7b, $db, $7c, $a9, $7d, $dd, $7e, $de,  $0d, $0a
             ; !notreached! (tables, after the rts)
         }}
     }

@@ -54,17 +54,18 @@ run() {   # run <name> <big fits> <p8c args...>
     fi
     echo "$name: done"
 }
-# the translation of _ { | } ~ in the ASCII file: PETSCII's typed codes
-# for _ | ~, or the same codes with CHARSET_OSCII (the letters only)
+# the translation of _ { | } ~ in the ASCII file: the PETSCII codes typed
+# for them (C64 OS's keys), or the same codes with CHARSET_OSCII (the
+# letters only)
 at12() {
     tr 'A-Z' 'a-z' < "$W/$1.out" | grep -a "ascii.txt" | grep -a -q -F "at12=$2" || { echo "$1: _{|}~ not $2"; status=1; }
 }
 run gap-petscii no -srcdirs "$CX16"
-at12 gap-petscii "a4 7b dd 7d de"
+at12 gap-petscii "a4 db a9 dd de"
 mkdir -p "$W/oscii"
 sed 's/const bool CHARSET_OSCII = false/const bool CHARSET_OSCII = true/' "$ROOT/src/uilib_features.p8" > "$W/oscii/uilib_features.p8"
 run gap-oscii no -srcdirs "$W/oscii:$CX16"
 at12 gap-oscii "5f 7b 7c 7d 7e"
 run page-iso yes -srcdirs "$ROOT/demo/xmem:$CX16" -encoding iso
-at12 page-iso "a4 7b dd 7d de"   # (an ISO program reads the file as PETSCII)
+at12 page-iso "a4 db a9 dd de"   # (an ISO program reads the file as PETSCII)
 exit $status

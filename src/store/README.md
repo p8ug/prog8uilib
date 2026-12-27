@@ -24,7 +24,10 @@ The code is otherwise p8vi's, except:
 - `uilib_charset.p8` (p8vi's `charset.p8`, which the editor's file
   reading and writing use: line ends and the character set) has p8vi's
   plain pair table only, not its font build's, and with
-  `uilib_features.CHARSET_OSCII` no pairs (the letters only);
+  `uilib_features.CHARSET_OSCII` no pairs (the letters only); its pairs
+  are C64 OS's keys for `` _ ` { | } ~ `` ($a4 $c0 $db $a9 $dd $de, as
+  uilib's terminal types them), where p8vi's has `_ | ~` only, with `|`
+  on $dd: copying p8vi's again keeps uilib's table;
 - `uilib_store.usable` (in `uilib_store.p8`): the page store sets it to
   false, and returns from `init()`, when it gets no pages;
 - `uilib_pagemem.p8`, which is p8vi's xmem test build's, works on any

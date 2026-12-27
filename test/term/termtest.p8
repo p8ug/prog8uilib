@@ -73,6 +73,7 @@ main {
 
         regions()
         replies()
+        typed()
 
         uilib.done()
         if failures == 0
@@ -144,6 +145,25 @@ main {
         check(iso:"no bell", term.bell as ubyte, 0)
         uilib.term_print(&&term, iso:"\x07")
         check(iso:"bell", term.bell as ubyte, 1)
+        uilib.term_close(&&term)
+    }
+
+    ; what keys send in ANSI (term_key()): the characters PETSCII has no
+    ; key for on C64 OS's keys, shifted * + pound - and up arrow; and
+    ; nothing changes in PETSCII
+    sub typed() {
+        open(0, 0, 10, 3, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.key_mods = 0
+        check_text(iso:"shift * sends `", uilib.term_key(&&term, $c0), iso:"`")
+        check_text(iso:"shift + sends {", uilib.term_key(&&term, $db), iso:"{")
+        check_text(iso:"shift pound sends |", uilib.term_key(&&term, $a9), iso:"|")
+        check_text(iso:"shift - sends }", uilib.term_key(&&term, $dd), iso:"}")
+        check_text(iso:"shift up arrow sends ~", uilib.term_key(&&term, $de), iso:"~")
+        check_text(iso:"a letter", uilib.term_key(&&term, 'a'), iso:"a")
+        check_text(iso:"an uppercase letter", uilib.term_key(&&term, 'A'), iso:"A")
+        term.mode = uilib.TERM_PETSCII
+        check(iso:"petscii: shift - itself", uilib.term_key(&&term, $dd)[0], $dd)
         uilib.term_close(&&term)
     }
 

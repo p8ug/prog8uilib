@@ -212,7 +212,7 @@ uilib {
         if is_printable(key) {
             if term_ansi(t.mode) {
                 if not ISO
-                    key = term_to_ascii(key)
+                    key = term_typed_ascii(key)
             } else if ISO
                 key = term_to_petscii(key)
             return term_sent1(key)
@@ -420,6 +420,19 @@ uilib {
         if b >= $61 and b <= $7a
             return b & $df
         return b
+    }
+
+    ; a typed key in ASCII: the characters that PETSCII has no key for are
+    ; on the shifted keys that C64 OS has them on
+    sub term_typed_ascii(ubyte key) -> ubyte {
+        when key {
+            $c0 -> return $60       ; shift *: `
+            $db -> return $7b       ; shift +: {
+            $a9 -> return $7c       ; shift pound: |
+            $dd -> return $7d       ; shift -: }
+            $de -> return $7e       ; shift up arrow: ~
+        }
+        return term_to_ascii(key)
     }
 
     ; PETSCII's letters in ASCII; its other characters above $7f are '?'

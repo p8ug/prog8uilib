@@ -653,7 +653,12 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   `E` and `c`.  The rest is read and left out: the background's colours
   (a Commodore screen has none per cell), the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
   the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
-  a VT220's sequences, and CTRL with a letter its control code.
+  a VT220's sequences, and CTRL with a letter its control code.  On a
+  PETSCII keyboard the characters PETSCII has no key for are on C64 OS's
+  keys: shift `*` sends `` ` ``, shift `+` `{`, shift pound `|`, shift
+  `-` `}`, shift up arrow `~` (pound, up arrow and left arrow are `\`,
+  `^` and `_`).  (The X16's PC keyboard types none of `\ | _ { } ~` in
+  PETSCII: its KERNAL has no PETSCII code for them.  Its ISO build does.)
 - **Answers**: `ESC [ 6 n` (where is the cursor?) is answered
   `ESC [ row ; col R` (in the window's inside, from 1), `ESC [ 5 n`
   `ESC [ 0 n`, and `ESC [ c` `ESC [ ? 6 c` (a VT102, as Linux's console
@@ -711,7 +716,7 @@ left out of the program, code and buffer.
 | `USE_CHARSET` | off on the VIC-20 and the PET | the editor translates a file in the other character set (about 210 bytes) |
 | `USE_EDIT_SELECT` | off on the VIC-20 and the PET | the editor's selection: shift with the cursor keys, and calls for the program's clipboard (about 1.1 KB on the C64) |
 | `EDIT_TAB_WIDTH` | 4 | the editor's Tab inserts spaces to the next stop, every this many columns, and shift-Tab deletes them; 0 leaves Tab to the program |
-| `CHARSET_OSCII` | off | the translation changes the letters only (a font with `_ \| ~` at their ASCII codes, such as OSCII) |
+| `CHARSET_OSCII` | off | the translation changes the letters only (a font with `` _ ` { \| } ~ `` at their ASCII codes, such as OSCII) |
 | `USE_MOUSE` | on the X16 (the only machine with a mouse yet) | clicks in menus, lists, dialogs, input fields, the editor and the status line, drags, and the wheel (about 1.7 KB, and 360 bytes more with the editor) |
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `USE_KEY_ROUTINE` | true, false on the VIC-20 | `key_routine`: keys from the program before the keyboard (below) |
@@ -1208,8 +1213,11 @@ file's bytes come back the same.  The program sets it before
 `edit_load()` (from a menu item, a setting) and leaves it for the
 `edit_save()` of that text; nothing in uilib changes it.  The
 translation is p8vi's (`src/store/uilib_charset.p8`): the letters swap
-their cases' codes, and `_ | ~` are the PETSCII codes typed for them
-($a4, $dd, $de).  A PETSCII program with a font that shows `_ | ~` at
+their cases' codes, and `` _ ` { | } ~ `` are the PETSCII codes typed for
+them on C64 OS's keys, as in the terminal: shift left arrow, `*`, `+`,
+pound, `-` and up arrow ($a4, $c0, $db, $a9, $dd, $de).  (With the
+C64's own font those show as its graphics: `|` as a triangle, `}` as a
+line.)  A PETSCII program with a font that shows them at
 their ASCII codes, such as the OSCII font on the C64, sets
 `CHARSET_OSCII` in its `uilib_features`: then only the letters are
 translated, and a typed `_` is saved as `_`.

@@ -131,6 +131,17 @@ uilib {
     const ubyte REVERSE_BIT = 0
     const ubyte REVERSED = $80
 
+    ; a background per cell (the high nibble): the colour byte that
+    ; restore_cell() takes for a foreground ink and a background ink, 0-15
+    const bool HAS_CELL_BACKGROUND = true
+    inline sub cell_color(ubyte ink, ubyte paper) -> ubyte {
+        return (paper << 4) | ink
+    }
+    ; and a colour byte's background ink (get_color()'s)
+    inline sub paper_of(ubyte color) -> ubyte {
+        return color >> 4
+    }
+
     sub reverse_color(ubyte color) -> ubyte {
         return color | REVERSED
     }

@@ -34,8 +34,9 @@
 ; ($0e, $8e ...) are left out.
 ; ANSI: CR, LF, BS, Tab; ESC [ with A-G, H, f, d, J, K, L, M, @, P, X,
 ; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
-; colours and the bright ones; not the background's, which a Commodore
-; screen has not per cell), b (the last character again), I and Z (tab
+; colours and the bright ones, and the backgrounds where cells have them
+; (HAS_CELL_BACKGROUND), elsewhere black on one as reverse in its colour;
+; 38;5 and 48;5 up to 15), b (the last character again), I and Z (tab
 ; stops), h/l with 4 (insert), ?1 (the cursor keys' ESC O), ?7 (wrap),
 ; ?25 (the cursor) and ?47, ?1047, ?1049 (the other screen), and 5 n,
 ; 6 n and c, which are answered (term_reply()); ESC 7, 8, D, M, E and c.
@@ -75,6 +76,10 @@ uilib {
         bool rev
         bool bold
         ubyte fg            ; ANSI's colour, 0-15, or TERM_DEFAULT
+        ubyte bg            ; ANSI's background, 0-15, or TERM_DEFAULT
+        ubyte paper         ; the background's ink, where cells have one
+        ubyte default_paper ; and the window's (term_open())
+        bool bg_rev         ; where they have not: black on it is reverse
         ubyte bright        ; bold in the default colour: term_open() makes it
                             ; ANSI's bright white, the program may change it
         ubyte last          ; the last cell drawn, a screen code (ESC [ b)
@@ -251,6 +256,12 @@ uilib {
             t.saved = widget_open(style, t.title, (t as ^^ubyte) + offsetof(Terminal.col), keep)
         t.shown = false
         t.focused = true
+        ; the window's background: a space's in the normal colour
+        ubyte frame = term_frame(t)
+        pen_at(t.col + frame, t.row + frame)
+        pen_style(t.normal, false)
+        out(SPACE)
+        t.default_paper = paper_of(get_color(t.col + frame, t.row + frame))
         term_load(t)
         term_reset()
         if t.frameless
@@ -539,6 +550,9 @@ uilib {
         term_now.rev = false
         term_now.bold = false
         term_now.fg = TERM_DEFAULT
+        term_now.bg = TERM_DEFAULT
+        term_now.bg_rev = false
+        term_now.paper = term_now.default_paper
         term_now.state = TS_TEXT
         term_now.cursor = true
         term_now.region_top = 0
@@ -627,10 +641,28 @@ uilib {
         }
         if term_now.insert
             term_shift(1, true)
-        pen_at(term_left + term_now.x, term_top + term_now.y)
-        pen_style(term_now.color, term_now.rev)
-        out(code)
+        if term_paper()
+            restore_cell(term_left + term_now.x, term_top + term_now.y, code, term_cell_color(term_now.rev))
+        else {
+            pen_at(term_left + term_now.x, term_top + term_now.y)
+            pen_style(term_now.color, term_now.rev != term_now.bg_rev)
+            out(code)
+        }
         term_now.x++
+    }
+
+    ; on a screen with a background per cell the cells are drawn with both
+    ; colours, ANSI's background or the window's
+    sub term_paper() -> bool {
+        return HAS_CELL_BACKGROUND
+    }
+
+    ; the colour byte of a cell with a background, reversed or not
+    sub term_cell_color(bool rev) -> ubyte {
+        ubyte ink = ink_of(term_now.color)
+        if rev
+            return cell_color(term_now.paper, ink)
+        return cell_color(ink, term_now.paper)
     }
 
     ; ASCII's letters in PETSCII: the capitals are shifted ($c1), the small
@@ -722,6 +754,15 @@ uilib {
     ; count cells of a line cleared, from a column, in the colour of what
     ; comes next
     sub term_erase(ubyte row, ubyte col, ubyte count) {
+        if term_paper() {
+            ; in the background's colour
+            ubyte color = term_cell_color(false)
+            repeat count {
+                restore_cell(term_left + col, term_top + row, SPACE, color)
+                col++
+            }
+            return
+        }
         pen_at(term_left + col, term_top + row)
         pen_style(term_now.color, false)
         out_n(SPACE, count)
@@ -1320,6 +1361,7 @@ uilib {
                     term_now.bold = false
                     term_now.rev = false
                     term_now.fg = TERM_DEFAULT
+                    term_now.bg = TERM_DEFAULT
                 }
                 1 -> term_now.bold = true
                 22 -> term_now.bold = false
@@ -1328,12 +1370,22 @@ uilib {
                 11 -> term_now.cp437 = true                 ; (linux's, ansi's line drawing)
                 27 -> term_now.rev = false
                 39 -> term_now.fg = TERM_DEFAULT
+                49 -> term_now.bg = TERM_DEFAULT
                 38, 48 -> {
-                    ; a colour of 256 (5;n) or of its red, green and blue
-                    ; (2;r;g;b): left out
-                    if term_arg(i + 1, 0) == 5
+                    ; a colour of 256 (5;n): its first 16 are the others;
+                    ; the rest, and red, green and blue (2;r;g;b), are left out
+                    if term_arg(i + 1, 0) == 5 {
+                        ubyte n = 255
+                        if i + 2 <= term_now.param and i + 2 < len(term_now.params)
+                            n = term_now.params[i + 2]
+                        if n < 16 {
+                            if p == 38
+                                term_now.fg = n
+                            else
+                                term_now.bg = n
+                        }
                         i += 2
-                    else
+                    } else
                         i += 4
                 }
                 else -> {
@@ -1341,6 +1393,10 @@ uilib {
                         term_now.fg = p - 30
                     else if p >= 90 and p <= 97
                         term_now.fg = p - 90 + 8
+                    else if p >= 40 and p <= 47
+                        term_now.bg = p - 40
+                    else if p >= 100 and p <= 107
+                        term_now.bg = p - 100 + 8
                 }
             }
             i++
@@ -1353,5 +1409,18 @@ uilib {
             term_now.color = term_colors[term_ansi_colors[c]]
         } else if term_now.bold
             term_now.color = term_now.bright
+        term_now.bg_rev = false
+        term_now.paper = term_now.default_paper
+        if term_now.bg != TERM_DEFAULT {
+            ubyte bg_color = term_colors[term_ansi_colors[term_now.bg]]
+            if HAS_CELL_BACKGROUND
+                term_now.paper = ink_of(bg_color)
+            else if term_now.fg == 0 {
+                ; black on a colour, which the screen cannot show: reverse
+                ; in that colour (a status bar's ESC [ 30;47 m)
+                term_now.color = bg_color
+                term_now.bg_rev = true
+            }
+        }
     }
 }

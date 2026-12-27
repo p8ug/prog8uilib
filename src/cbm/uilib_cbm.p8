@@ -87,6 +87,23 @@ uilib {
         return color & 15
     }
 
+    ; a background per cell: the X16's (the colour byte's high nibble), not
+    ; the others'.  cell_color() is the colour byte that restore_cell()
+    ; takes for a foreground ink and a background (paper) ink, 0-15: the
+    ; ink alone where there is no background per cell.
+    const bool HAS_CELL_BACKGROUND = sys.target == 16
+    inline sub cell_color(ubyte ink, ubyte paper) -> ubyte {
+        if HAS_CELL_BACKGROUND
+            return (paper << 4) | ink
+        return ink
+    }
+    ; and a colour byte's background ink (0 without)
+    inline sub paper_of(ubyte color) -> ubyte {
+        if HAS_CELL_BACKGROUND
+            return color >> 4
+        return 0
+    }
+
     inline sub reverse_color(ubyte color) -> ubyte {
         if ISO
             return color | REVERSED

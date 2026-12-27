@@ -62,7 +62,8 @@ main {
         void uilib.term_open(&&term, &&style, false)
         uilib.term_focus(&&term, false)
         uilib.term_print(&&term, iso:"\x1b[0;1;22;27;7mA\x1b[0m")
-        check(iso:"fifth parameter", uilib.get_char(0, 0), $41 | uilib.REVERSE_BIT)
+        ; (reverse on the X16: the colours swapped, light grey behind)
+        check(iso:"fifth parameter", uilib.get_color(0, 0) >> 4, uilib.COLOR_LIGHT_GRAY)
         uilib.term_print(&&term, iso:"\x1b[38;2;1;2;3;31mB\x1b[0m")
         check(iso:"after 38;2;r;g;b", uilib.get_color(1, 0) & 15, uilib.COLOR_RED & 15)
         uilib.term_print(&&term, iso:"\x1b[1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1mC")
@@ -80,6 +81,7 @@ main {
         unknown()
         glyphs()
         accents()
+        backgrounds()
 
         uilib.done()
         if failures == 0
@@ -326,6 +328,35 @@ main {
         check(iso:"a capital", uilib.get_char(11, 0), $41)
         ; ([ and ] are #s to row())
         row(iso:"no-break space", 0, iso:"cafe naive ## a #")
+        uilib.term_close(&&term)
+    }
+
+    ; ANSI's backgrounds on the X16, whose cells have one each (the colour
+    ; byte's high nibble): drawn, erased in, reversed, and back to the
+    ; window's
+    sub backgrounds() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        ubyte window = uilib.get_color(19, 4) >> 4
+        check(iso:"the window's background", term.default_paper, window)
+        ; blue behind light grey
+        uilib.term_print(&&term, iso:"\x1b[44ma")
+        check(iso:"a background", uilib.get_color(0, 0), $6f)
+        uilib.term_print(&&term, iso:"\x1b[K")
+        check(iso:"erased in the background", uilib.get_color(5, 0), $6f)
+        uilib.term_print(&&term, iso:"\x1b[7mb")
+        check(iso:"reverse on a background", uilib.get_color(1, 0), $f6)
+        uilib.term_print(&&term, iso:"\x1b[27;49mc")
+        check(iso:"the window's again", uilib.get_color(2, 0), (window << 4) | $0f)
+        uilib.term_print(&&term, iso:"\x1b[0;101md\x1b[48;5;2me\x1b[0mf")
+        check(iso:"a bright background", uilib.get_color(3, 0) >> 4, uilib.COLOR_PINK)     ; (light red)
+        check(iso:"48;5;n", uilib.get_color(4, 0) >> 4, uilib.COLOR_GREEN)
+        check(iso:"0 ends it", uilib.get_color(5, 0) >> 4, window)
+        ; a line scrolled in, in the background
+        uilib.term_print(&&term, iso:"\x1b[45m\x1b[5;1H\x0a\x1b[0m")
+        check(iso:"scrolled in the background", uilib.get_color(10, 4) >> 4, uilib.COLOR_PURPLE)
         uilib.term_close(&&term)
     }
 

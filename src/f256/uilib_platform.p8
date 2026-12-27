@@ -74,6 +74,17 @@ uilib {
         return color >> 4
     }
 
+    ; a background per cell (the low nibble): the colour byte that
+    ; restore_cell() takes for a foreground ink and a background ink, 0-15
+    const bool HAS_CELL_BACKGROUND = true
+    inline sub cell_color(ubyte ink, ubyte paper) -> ubyte {
+        return (ink << 4) | paper
+    }
+    ; and a colour byte's background ink
+    inline sub paper_of(ubyte color) -> ubyte {
+        return color & $0f
+    }
+
     sub reverse_color(ubyte color) -> ubyte {
         return (color << 4) | (color >> 4)
     }

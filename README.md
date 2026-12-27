@@ -660,9 +660,15 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   too; a widget opened before it and closed while it is up would take
   that text, as the save stack is a stack); `ESC 7`, `8`, `D`, `M`, `E`
   and `c`.  Bold in the default colour is `t.bright`, which `term_open()`
-  makes ANSI's bright white (set it after `term_open()` for another).  The
-  rest is read and left out: the background's colours (a Commodore screen
-  has none per cell), the character sets (`ESC (`), sequences with `<`
+  makes ANSI's bright white (set it after `term_open()` for another).
+  Backgrounds (`40`-`47`, `100`-`107`, `49`, and `48;5;n` up to 15, as
+  `38;5;n` for the text) are drawn where cells have a background of their
+  own (the X16, the F256 and the Picocomputer: `HAS_CELL_BACKGROUND`),
+  and erased lines and reversed text take them; the default is the
+  window's (`t.default_paper`, from `term_open()`).  Elsewhere black text
+  on a background shows as reverse in the background's colour, so that a
+  status bar (`ESC [ 30 ; 47 m`) can be read, and the other backgrounds
+  are left out.  The rest is read and left out: sequences with `<`
   `=` `>` `?` other than `h` and `l` (fish 4 asks `ESC [ ? u` and
   `ESC [ > 4 ; 1 m`), and the strings of `ESC P`, `X`, `^` and `_`, to
   their end, as `ESC ]`'s.  Return sends CR, DEL

@@ -27,6 +27,13 @@
 ;                                     0-15), the background kept, and
 ;   ink_of(color) -> ubyte            its foreground: the editor's
 ;                                     highlighting
+;   HAS_CELL_BACKGROUND,              whether each cell has a background of
+;   cell_color(ink, paper) -> ubyte   its own, the colour byte that
+;   paper_of(color) -> ubyte          restore_cell() takes for a foreground
+;                                     and a background ink (0-15; the ink
+;                                     alone without), and the background
+;                                     ink of get_color()'s byte: the
+;                                     terminal's ANSI backgrounds
 ;   set_cell(col, row, char, color)   puts a character and a colour (as
 ;                                     put() has them) on the screen
 ;   restore_cell(col, row, char, c)   puts back a character and the colour

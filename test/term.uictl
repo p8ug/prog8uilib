@@ -15,6 +15,7 @@ expect wrap: 01234567890123456789
 expect 56789end
 # a box of DEC line drawing (ESC ( 0), with lines after it in ASCII
 expect lines
+expect status bar   on blue
 type hi
 expect hi
 key f5

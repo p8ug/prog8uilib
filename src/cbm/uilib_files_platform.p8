@@ -42,10 +42,17 @@ uilib {
     const ubyte READ_END = 1        ; the file's last byte was read
     const ubyte READ_ERROR = 2      ; it could not be read (not there ...)
     ubyte read_file_status
+    ; read_file_open() opened the file and made it the input
+    bool read_file_opened
 
     ; reads up to count bytes of the open file into bytes; returns how many
+    ; (0 and READ_ERROR when it could not be opened)
     sub read_file_bytes(^^ubyte bytes, uword count) -> uword {
         uword n = 0
+        if not read_file_opened {
+            read_file_status = READ_ERROR
+            return 0
+        }
         read_file_status = READ_MORE
         while n < count {
             ubyte ch = cbm.CHRIN()
@@ -165,16 +172,28 @@ uilib {
         return file_message
     }
 
+    ; opens a file for read_file_bytes().  The drive is asked whether it
+    ; opened (its status: 0) before it is made the input: told to send a
+    ; file that is not there, a 1541 sometimes never answers, and the
+    ; KERNAL waits for it for ever (TKSA; 1 start in 20 in VICE, with true
+    ; drive emulation).  The PET's CHKIN does not say whether it worked:
+    ; READST does, in read_file_bytes().
     sub read_file_open(str name) {
+        read_file_opened = false
         cbm.SETNAM(strings.length(name), name)
         cbm.SETLFS(READ_FILE_CHANNEL, diskio.drivenumber, 2)
         void cbm.OPEN()
-        ; the PET's CHKIN does not say whether it worked: READST does
+        if_cs
+            return
+        if diskio.status_code() != 0
+            return
         void cbm.CHKIN(READ_FILE_CHANNEL)
+        read_file_opened = true
     }
 
     sub read_file_close() {
         cbm.CLOSE(READ_FILE_CHANNEL)
         cbm.CLRCHN()
+        read_file_opened = false
     }
 }

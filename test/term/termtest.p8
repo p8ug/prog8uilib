@@ -79,6 +79,7 @@ main {
         utf8()
         unknown()
         glyphs()
+        accents()
 
         uilib.done()
         if failures == 0
@@ -246,12 +247,12 @@ main {
         term.host = uilib.TERM_UTF8
         void uilib.term_open(&&term, &&style, false)
         uilib.term_focus(&&term, false)
-        ; a snowman (3 bytes, no glyph), e acute (Latin-1, but a PETSCII
+        ; a snowman (3 bytes, no glyph), e acute (Latin-1: e on a PETSCII
         ; screen), one cut short, one byte alone
         uilib.term_print(&&term, iso:"a\xe2\x98\x83b\xc3\xa9c\xe2\x94x\x80")
-        row(iso:"utf-8 a cell each", 0, iso:"a?b?c?x? ")
+        row(iso:"utf-8 a cell each", 0, iso:"a?bec?x? ")
         uilib.term_print(&&term, iso:"\x1b[2;1H\xc3\xa9")
-        check(iso:"utf-8 latin-1: ? on a petscii screen", uilib.get_char(0, 1), $3f)
+        check(iso:"utf-8 latin-1: without its accent on a petscii screen", uilib.get_char(0, 1), $05)
         ; an emoji takes two cells, U+10000 one
         uilib.term_print(&&term, iso:"\x1b[3;1H\xf0\x9f\x98\x80z\xf0\x90\x80\x80y")
         row(iso:"utf-8 four bytes", 2, iso:"? z?y ")
@@ -295,15 +296,37 @@ main {
         ; ESC [ 11 m: code page 437's ┌ ─ and ↑, then UTF-8 again
         uilib.term_print(&&term, iso:"\x1b[3;1H\x1b[11m\xda\xc4\x18\x1b[10m\xe2\x94\x80")
         cells(iso:"esc [ 11 m", 2, iso:"\x70\x40\x1e\x40")
-        ; a host of code page 437: ┌ ─ ┐ █ ▀, and é (? on a petscii screen)
+        ; a host of code page 437: ┌ ─ ┐ █ ▀, and é (e on a petscii screen)
         term.host = uilib.TERM_CP437
         uilib.term_print(&&term, iso:"\x1b[4;1H\xda\xc4\xbf\xdb\xdf\x82")
-        cells(iso:"code page 437", 3, iso:"\x70\x40\x6e\xa0\xe2\x3f")
+        cells(iso:"code page 437", 3, iso:"\x70\x40\x6e\xa0\xe2\x05")
         ; ESC [ b repeats a glyph
         uilib.term_print(&&term, iso:"\x1b[5;1H\xc4\x1b[2b")
         cells(iso:"repeat a glyph", 4, iso:"\x40\x40\x40\x20")
+        ; the program's own table (a font of its own): every glyph an x
+        term.glyphs = &program_glyphs
+        uilib.term_print(&&term, iso:"\x1b[5;1H\xc4\xdb")
+        cells(iso:"the program's glyphs", 4, iso:"\x18\x18\x40")
+        term.glyphs = uilib.NULL
         uilib.term_close(&&term)
         term.host = uilib.TERM_LATIN1
+    }
+
+    ubyte[uilib.TERM_GLYPHS + 1] program_glyphs = [$18] * (uilib.TERM_GLYPHS + 1)
+
+    ; Latin-1's letters without their accents, on a PETSCII screen; the
+    ; no-break space a space
+    sub accents() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, iso:"caf\xe9 na\xefve \xc0[\xa0a\xa0]")
+        row(iso:"accents", 0, iso:"cafe naive ")
+        check(iso:"a capital", uilib.get_char(11, 0), $41)
+        ; ([ and ] are #s to row())
+        row(iso:"no-break space", 0, iso:"cafe naive ## a #")
+        uilib.term_close(&&term)
     }
 
     ; a row's first cells, as screen codes

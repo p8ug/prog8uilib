@@ -694,9 +694,10 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   UTF-8 (`TERM_UTF8`, what a Linux host sends) or code page 437
   (`TERM_CP437`, a BBS's).  In UTF-8 a character takes a cell, and the
   wide ones (CJK, emoji) two: `?` and a space; a character cut short is a
-  `?`.  Latin-1's characters show as ISO on an ISO screen and as `?` on a
-  PETSCII one (the no-break space as a space); an ISO program's keys
-  above `$7f` are sent in the host's set.
+  `?`.  Latin-1's characters show as ISO on an ISO screen; on a PETSCII
+  one its letters show without their accents (`cafe`), the no-break space
+  as a space and the rest as `?`.  An ISO program's keys above `$7f` are
+  sent in the host's set.
 - **Lines and blocks**: DEC line drawing (`ESC ( 0` and `ESC ( B`, and
   G1's, `ESC ) 0`, with SO and SI), code page 437 (the host's, or
   `ESC [ 11 m` to `ESC [ 10 m`, the `linux` and `ansi` terminfo's), and
@@ -709,7 +710,11 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   corners, triangles for the arrows; the Commodore lowercase set has
   single lines, half blocks and a checkerboard for the shades, ↑ and ←,
   and ncurses's ASCII (`v`, `>`, `+`, `*`) for the others; the X16's ISO
-  font has no lines, so `-`, `|` and `+`.  UTF-8's quotes and dashes are
+  font has no lines, so `-`, `|` and `+`.  A program with a font of its
+  own (OSCII, say) points `t.glyphs` at its table: a screen code for each
+  glyph, `TERM_GLYPHS + 1` of them in the order of the `G_` constants in
+  `uilib_term.p8` (the first for none, `?`); `NULL`, the platform's.  It
+  can change it whenever it changes the font.  UTF-8's quotes and dashes are
   ASCII's, and the other characters `?`.  `USE_TERM_GLYPHS` off (about
   1.1 KB on the C64) makes them all `?`.  A program's own strings for the terminal are `iso:` or
   `petscii:` strings, with LF as `\x0a` (`p8c` makes `\n` the machine's

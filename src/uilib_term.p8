@@ -23,9 +23,11 @@
 ; only where the screen is PETSCII, and ASCII's {|}~ there as PETSCII's
 ; graphics; bytes above $7f in ANSI are Latin-1, UTF-8 or code page 437
 ; (Terminal.host; UTF-8 a character a cell).  Latin-1's characters show as
-; '?' on a PETSCII screen, as ISO elsewhere; lines and blocks of DEC line
-; drawing (ESC ( 0, SO and SI), code page 437 (also ESC [ 11 m) and UTF-8
-; as the platform's glyphs (term_glyph(), uilib_term_platform.p8).
+; ISO on an ISO screen; on a PETSCII one its letters without their
+; accents, the others as '?'.  Lines and blocks of DEC line drawing
+; (ESC ( 0, SO and SI), code page 437 (also ESC [ 11 m) and UTF-8 show as
+; the platform's glyphs (term_glyph(), uilib_term_platform.p8), or as the
+; program's (Terminal.glyphs).
 ;
 ; PETSCII: the colour codes, reverse on and off, the cursor keys, Home,
 ; CLR, DEL and INST, and Return (which also ends reverse).  The others
@@ -61,6 +63,8 @@ uilib {
                             ; TERM_CP437 (code page 437, as BBSes send)
         bool del_7f         ; ANSI: DEL sends $7f (linux's kbs), not BS
         bool meta           ; ANSI: C= (Alt) with a key sends ESC and the key
+        ^^ubyte glyphs      ; the lines' and blocks' screen codes, TERM_GLYPHS + 1
+                            ; of them (G_ order); NULL for the platform's
         ; (the rest is the terminal's: term_open() sets it)
         ubyte cols          ; the inside's size: the window's, less the frame
         ubyte rows
@@ -571,7 +575,9 @@ uilib {
     sub term_put(ubyte b) {
         if term_ansi(term_now.mode) {
             if not ISO {
-                if b < $80
+                if b >= $c0
+                    b = term_latin1_letters[b - $c0]  ; without its accent
+                else if b < $80
                     b = term_to_petscii(b)
                 else if b == $a0
                     b = ' '                 ; (no-break space)
@@ -583,12 +589,28 @@ uilib {
         term_cell(screen_char(b))
     }
 
+    ; a glyph's screen code: the terminal's table's, or the platform's
+    sub term_glyph_code(ubyte g) -> ubyte {
+        if term_now.glyphs != NULL
+            return term_now.glyphs[g]
+        return term_glyph(g)
+    }
+
+    ; Latin-1's letters from U+00C0 without their accents, for a screen
+    ; that has none (× and ÷ as x and /)
+    ubyte[64] term_latin1_letters = [
+        'A', 'A', 'A', 'A', 'A', 'A', 'A', 'C', 'E', 'E', 'E', 'E', 'I', 'I', 'I', 'I',
+        'D', 'N', 'O', 'O', 'O', 'O', 'O', 'x', 'O', 'U', 'U', 'U', 'U', 'Y', 'P', 's',
+        'a', 'a', 'a', 'a', 'a', 'a', 'a', 'c', 'e', 'e', 'e', 'e', 'i', 'i', 'i', 'i',
+        'd', 'n', 'o', 'o', 'o', 'o', 'o', '/', 'o', 'u', 'u', 'u', 'u', 'y', 'p', 'y'
+    ]
+
     ; draws a value of the glyph tables: a glyph, or a Latin-1 character
     sub term_glyph_put(ubyte v) {
         if v >= $80
             term_put(v)
         else
-            term_cell(term_glyph(v))
+            term_cell(term_glyph_code(v))
     }
 
     ; draws a screen code where the cursor is, and moves it on
@@ -906,7 +928,7 @@ uilib {
                 $19 -> g = G_DOWN
             }
             if g != 0 {
-                term_cell(term_glyph(g))
+                term_cell(term_glyph_code(g))
                 return
             }
         }
@@ -966,7 +988,7 @@ uilib {
                     return
                 }
             } else if uilib_features.USE_TERM_GLYPHS and lead == $cf and last == $80 {
-                term_cell(term_glyph(G_PI))                     ; U+03C0
+                term_cell(term_glyph_code(G_PI))                     ; U+03C0
                 return
             }
             term_put($3f)
@@ -1001,7 +1023,7 @@ uilib {
                     $76f, $79c -> ascii = $3e                   ; ❯ ➜ (prompts): >
                 }
                 if g != 0 {
-                    term_cell(term_glyph(g))
+                    term_cell(term_glyph_code(g))
                     return
                 }
                 if ascii != 0 {

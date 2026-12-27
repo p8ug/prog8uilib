@@ -618,6 +618,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
     term.height = 24
     term.mode = uilib.TERM_ANSI         ; or uilib.TERM_PETSCII
     term.frameless = false              ; true: no frame, the text over all of it
+    term.host = uilib.TERM_UTF8         ; ANSI above $7f: UTF-8, or TERM_LATIN1
     void uilib.term_open(&&term, &&style, false)    ; false: keep nothing under it
     repeat {
         if received() {
@@ -649,11 +650,25 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   (the scrolling region: LF, `ESC D`, `ESC E`, `ESC M`, `L`, `M`, `S` and
   `T` scroll only its lines; `ESC [ r` and `ESC c` make it the whole
   window again), `s`, `u`, `m` (bold, reverse, the eight colours and the
-  bright ones) and `?25h`/`?25l` (the cursor); `ESC 7`, `8`, `D`, `M`,
-  `E` and `c`.  The rest is read and left out: the background's colours
-  (a Commodore screen has none per cell), the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
+  bright ones), `b` (the last character again), `I` and `Z` (tab stops
+  on and back, every 8 columns), and `h`/`l` with `4` (insert mode),
+  `?1` (the cursor keys send `ESC O A` to `D`, Home `ESC O H` and End
+  `ESC O F`, as `vt100` and `xterm` want), `?7` (wrapping: off, the last
+  column takes what comes after it), `?25` (the cursor), `?47`, `?1047`
+  and `?1049` (the other screen: cleared, and the first one's text back
+  after it, when the save stack had room for it, on `?1049` its cursor
+  too; a widget opened before it and closed while it is up would take
+  that text, as the save stack is a stack); `ESC 7`, `8`, `D`, `M`, `E`
+  and `c`.  Bold in the default colour is `t.bright`, which `term_open()`
+  makes ANSI's bright white (set it after `term_open()` for another).  The
+  rest is read and left out: the background's colours (a Commodore screen
+  has none per cell), the character sets (`ESC (`).  Return sends CR, DEL
+  BS (`$7f` with `t.del_7f`, as `linux`'s terminfo has it), STOP/ESC ESC,
   the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
-  a VT220's sequences, and CTRL with a letter its control code.  On a
+  a VT220's sequences, and CTRL with a letter its control code.  C= (Alt)
+  with a key sends nothing, or with `t.meta` ESC and the key (Meta, as
+  Emacs and readline take it): the program reads the C= keys it wants
+  for itself first.  On a
   PETSCII keyboard the characters PETSCII has no key for are on C64 OS's
   keys: shift `*` sends `` ` ``, shift `+` `{`, shift pound `|`, shift
   `-` `}`, shift up arrow `~` (pound, up arrow and left arrow are `\`,
@@ -671,9 +686,14 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
 - **The character sets** are converted, whatever the program's is: ANSI's
   ASCII and PETSCII on a PETSCII screen, and on an ISO screen (the X16's
   ISO builds, the Picocomputer, the F256), and the letters typed the other
-  way.  PETSCII's graphics show only on a PETSCII screen; ANSI's bytes
-  above `$7f` show as `?` there and as ISO elsewhere (no UTF-8 or code
-  page 437 yet).  A program's own strings for the terminal are `iso:` or
+  way.  PETSCII's graphics show only on a PETSCII screen.  ANSI's bytes
+  above `$7f` are Latin-1 (`TERM_LATIN1`, the default), or with
+  `t.host = uilib.TERM_UTF8` UTF-8, what a Linux host sends: a character
+  takes a cell (a wide one too), Latin-1's as themselves, the others
+  (lines, blocks) as `?` for now, and a character cut short as `?`.
+  Latin-1's show as ISO on an ISO screen and as `?` on a PETSCII one; an
+  ISO program's keys above `$7f` go in UTF-8 too.  (No code page 437
+  yet.)  A program's own strings for the terminal are `iso:` or
   `petscii:` strings, with LF as `\x0a` (`p8c` makes `\n` the machine's
   new line, 13 on a Commodore, in an `iso:` string too).
 - **Without a frame** (`frameless`) the text fills the window from

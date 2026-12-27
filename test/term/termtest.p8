@@ -74,6 +74,9 @@ main {
         regions()
         replies()
         typed()
+        smaller()
+        other_screen()
+        utf8()
 
         uilib.done()
         if failures == 0
@@ -167,6 +170,110 @@ main {
         uilib.term_close(&&term)
     }
 
+    ; ESC [ n b, insert mode, the tab stops, no wrap, the cursor keys' ESC O,
+    ; DEL's $7f, Meta, and bold in the default colour
+    sub smaller() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, iso:"x\x1b[3b")
+        row(iso:"repeat", 0, iso:"xxxx ")
+        uilib.term_print(&&term, iso:"\x1b[2;1Habc\r\x1b[4hx\x1b[4ly")
+        row(iso:"insert mode", 1, iso:"xybc ")
+        uilib.term_print(&&term, iso:"\x1b[3;1H\x1b[2I")
+        check(iso:"two tab stops", term.x, 16)
+        uilib.term_print(&&term, iso:"\x1b[3;12H\x1b[Z")
+        check(iso:"a tab stop back", term.x, 8)
+        uilib.term_print(&&term, iso:"\x1b[3Z")
+        check(iso:"tab stops back to the first column", term.x, 0)
+        ; without wrap the last column takes what comes after it
+        uilib.term_print(&&term, iso:"\x1b[4;1H\x1b[?7labcdefghijklmnopqrstuv\x1b[?7h")
+        check(iso:"no wrap: the last column", uilib.get_char(19, 3), $16)
+        check(iso:"no wrap: the same line", term.y, 3)
+        uilib.key_mods = 0
+        check_text(iso:"cursor key", uilib.term_key(&&term, uilib.KEY_UP), iso:"\x1b[A")
+        uilib.term_print(&&term, iso:"\x1b[?1h")
+        check_text(iso:"cursor key after ?1h", uilib.term_key(&&term, uilib.KEY_UP), iso:"\x1bOA")
+        check_text(iso:"home after ?1h", uilib.term_key(&&term, uilib.KEY_HOME), iso:"\x1bOH")
+        uilib.term_print(&&term, iso:"\x1b[?1l")
+        check_text(iso:"cursor key after ?1l", uilib.term_key(&&term, uilib.KEY_LEFT), iso:"\x1b[D")
+        check_text(iso:"del sends bs", uilib.term_key(&&term, uilib.KEY_DELETE), iso:"\x08")
+        term.del_7f = true
+        check_text(iso:"del sends 7f", uilib.term_key(&&term, uilib.KEY_DELETE), iso:"\x7f")
+        uilib.key_mods = uilib.MOD_CBM
+        check_text(iso:"c= x sends nothing", uilib.term_key(&&term, 'x'), iso:"")
+        term.meta = true
+        check_text(iso:"meta: c= x sends esc x", uilib.term_key(&&term, 'x'), iso:"\x1bx")
+        uilib.key_mods = 0
+        uilib.term_print(&&term, iso:"\x1b[1m")
+        check(iso:"bold: the bright colour", term.color, term.bright)
+        check(iso:"the bright colour is not the normal one", (term.bright != term.normal) as ubyte, 1)
+        uilib.term_print(&&term, iso:"\x1b[0m")
+        check(iso:"not bold: the normal colour", term.color, term.normal)
+        uilib.term_close(&&term)
+    }
+
+    ; ESC [ ? 1049 h and l: the other screen, and the first one's text and
+    ; cursor back
+    sub other_screen() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        long top = uilib.save_top
+        uilib.term_print(&&term, iso:"main\x1b[1;3H\x1b[?1049h")
+        row(iso:"other screen cleared", 0, iso:"     ")
+        check(iso:"other screen: the text kept", term.alt_saved as ubyte, 1)
+        uilib.term_print(&&term, iso:"\x1b[1;1Halt")
+        row(iso:"other screen", 0, iso:"alt  ")
+        uilib.term_print(&&term, iso:"\x1b[?1049l")
+        row(iso:"first screen back", 0, iso:"main ")
+        check(iso:"its cursor back", term.x, 2)
+        check(iso:"save stack after", (uilib.save_top == top) as ubyte, 1)
+        ; closed on the other screen: its save is dropped
+        uilib.term_print(&&term, iso:"\x1b[?1049h")
+        uilib.term_close(&&term)
+        check(iso:"save stack after a close", (uilib.save_top == top) as ubyte, 1)
+    }
+
+    ; UTF-8 from the other end: a character a cell
+    sub utf8() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        term.host = uilib.TERM_UTF8
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        ; a box line (3 bytes), e acute (Latin-1, but a PETSCII screen),
+        ; one cut short, one byte alone
+        uilib.term_print(&&term, iso:"a\xe2\x94\x80b\xc3\xa9c\xe2\x94x\x80")
+        row(iso:"utf-8 a cell each", 0, iso:"a?b?c?x? ")
+        uilib.term_print(&&term, iso:"\x1b[2;1H\xc3\xa9")
+        check(iso:"utf-8 latin-1", term.last, $e9)
+        uilib.term_print(&&term, iso:"\x1b[3;1H\xf0\x9f\x98\x80z")
+        row(iso:"utf-8 four bytes", 2, iso:"?z ")
+        uilib.term_close(&&term)
+        term.host = uilib.TERM_LATIN1
+    }
+
+    ; a row's first cells as letters, '?' and spaces ('#' for the others)
+    sub row(str name, ubyte r, str wanted) {
+        ubyte[21] got
+        ubyte n = strings.length(wanted)
+        ubyte c
+        for c in 0 to n - 1 {
+            ubyte code = uilib.get_char(c, r)
+            if code >= 1 and code <= 26
+                got[c] = code + $60
+            else if code == $20 or code == $3f
+                got[c] = code
+            else
+                got[c] = $23
+        }
+        got[n] = 0
+        check_text(name, &got, wanted)
+    }
+
     ; the window's first column: lines a to e (with the region kept)
     sub lines() {
         uilib.term_print(&&term, iso:"\x1b[1;1Ha\x1b[2;1Hb\x1b[3;1Hc\x1b[4;1Hd\x1b[5;1He")
@@ -213,6 +320,9 @@ main {
         term.height = height
         term.mode = uilib.TERM_ANSI
         term.frameless = frameless
+        term.host = uilib.TERM_LATIN1
+        term.del_7f = false
+        term.meta = false
     }
 
     ; the wanted cells are screen codes of the lowercase set: a is $01, A $41

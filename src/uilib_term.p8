@@ -20,8 +20,9 @@
 ; whatever the program's is: they are converted for the screen, and the
 ; letters typed for the other end (term_key()).  PETSCII's graphics show
 ; only where the screen is PETSCII, and ASCII's {|}~ there as PETSCII's
-; graphics; bytes above $7f in ANSI show as '?' there, and as ISO
-; elsewhere (no UTF-8).
+; graphics; bytes above $7f in ANSI are Latin-1 or UTF-8 (Terminal.host:
+; a character a cell, '?' for those that are not Latin-1's), and show as
+; '?' on a PETSCII screen, as ISO elsewhere.
 ;
 ; PETSCII: the colour codes, reverse on and off, the cursor keys, Home,
 ; CLR, DEL and INST, and Return (which also ends reverse).  The others
@@ -29,9 +30,11 @@
 ; ANSI: CR, LF, BS, Tab; ESC [ with A-G, H, f, d, J, K, L, M, @, P, X,
 ; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
 ; colours and the bright ones; not the background's, which a Commodore
-; screen has not per cell), ?25 h/l (the cursor), and 5 n, 6 n and c,
-; which are answered (term_reply()); ESC 7, 8, D, M, E and c.  BEL sets
-; the terminal's bell.  The rest is read and left out.
+; screen has not per cell), b (the last character again), I and Z (tab
+; stops), h/l with 4 (insert), ?1 (the cursor keys' ESC O), ?7 (wrap),
+; ?25 (the cursor) and ?47, ?1047, ?1049 (the other screen), and 5 n,
+; 6 n and c, which are answered (term_reply()); ESC 7, 8, D, M, E and c.
+; BEL sets the terminal's bell.  The rest is read and left out.
 ;
 ; The window has to be on the screen, as a whole; it does not keep what
 ; scrolls out of it.  uilib_features.USE_TERM_ANSI and USE_TERM_PETSCII
@@ -50,6 +53,10 @@ uilib {
         ubyte height
         ubyte mode          ; TERM_PETSCII or TERM_ANSI
         bool frameless      ; no frame and no title: the text fills the window
+        ubyte host          ; ANSI: the other end's bytes above $7f, TERM_LATIN1
+                            ; (ISO 8859-1) or TERM_UTF8 (a character a cell)
+        bool del_7f         ; ANSI: DEL sends $7f (linux's kbs), not BS
+        bool meta           ; ANSI: C= (Alt) with a key sends ESC and the key
         ; (the rest is the terminal's: term_open() sets it)
         ubyte cols          ; the inside's size: the window's, less the frame
         ubyte rows
@@ -60,6 +67,16 @@ uilib {
         bool rev
         bool bold
         ubyte fg            ; ANSI's colour, 0-15, or TERM_DEFAULT
+        ubyte bright        ; bold in the default colour: term_open() makes it
+                            ; ANSI's bright white, the program may change it
+        ubyte last          ; the last character drawn (ESC [ b), 0 for none
+        bool insert         ; ESC [ 4 h: characters put in, not over
+        bool nowrap         ; ESC [ ? 7 l: no wrap after the last column
+        bool app_keys       ; ESC [ ? 1 h: the cursor keys send ESC O A ...
+        bool alt_screen     ; ESC [ ? 1049 h (47, 1047): the other screen
+        bool alt_saved      ; and the first one's text kept (save_rect())
+        ubyte utf8_left     ; the bytes still to come of a UTF-8 character
+        ubyte utf8_char     ; its first byte, $c2 or $c3 (Latin-1), or 0
         ubyte region_top    ; the scrolling region (ESC [ t;b r): its first
         ubyte region_bottom ; and last line, in the inside
         ubyte saved_x       ; ESC 7, ESC [ s
@@ -67,6 +84,7 @@ uilib {
         ubyte state         ; the escape sequence read so far (TS_)
         ubyte param         ; ESC [: the parameter being read
         ubyte[TERM_PARAMS] params
+        uword number0       ; the first parameter, up to 65535 (?1049)
         bool private        ; ESC [ ?
         bool cursor         ; the other end shows the cursor (ESC [ ?25 h)
         bool focused        ; term_focus()
@@ -78,6 +96,10 @@ uilib {
     }
 
     const ubyte TERM_DEFAULT = 255
+
+    ; Terminal.host
+    const ubyte TERM_LATIN1 = 0
+    const ubyte TERM_UTF8 = 1
     ; the parameters of an escape sequence that are kept: ESC [ 0;1;5;37;44 m
     ; has five, and a colour of 38;2;r;g;b five by itself.  More are dropped.
     const ubyte TERM_PARAMS = 16
@@ -125,6 +147,7 @@ uilib {
         if t.width < least or t.height < least or t.col + t.width > screen_width or t.row + t.height > screen_height
             return false
         t.normal = style.color
+        t.bright = term_colors[term_ansi_colors[15]]
         if t.frameless {
             t.saved = false
             if keep
@@ -147,6 +170,10 @@ uilib {
     ; puts back the screen under the terminal
     sub term_close(^^Terminal t) {
         term_cursor_hide(t)
+        if t.alt_saved
+            restore_rect()          ; (on the save stack after the window's)
+        t.alt_saved = false
+        t.alt_screen = false
         if t.saved
             restore_rect()
         t.saved = false
@@ -211,14 +238,27 @@ uilib {
             return term_sent1(letter)
         if is_printable(key) {
             if term_ansi(t.mode) {
-                if not ISO
-                    key = term_typed_ascii(key)
+                key = term_ascii_key(key)
+                if ISO and key >= $80 and t.host == TERM_UTF8 {
+                    ; Latin-1's in UTF-8: two bytes
+                    term_sent[0] = $c0 | (key >> 6)
+                    term_sent[1] = $80 | (key & $3f)
+                    term_sent[2] = 0
+                    return term_sent
+                }
             } else if ISO
                 key = term_to_petscii(key)
             return term_sent1(key)
         }
-        if is_command_key()
+        if is_command_key() {
+            ; Meta: ESC and the key, for C= (Alt) and one the program did not take
+            if t.meta and term_ansi(t.mode) and key_mods & MOD_CBM != 0 and (key & $60) != 0 and key != $7f {
+                term_sent[0] = $1b
+                term_sent[1] = term_ascii_key(key)
+                term_sent[2] = 0
+            }
             return term_sent
+        }
         if not term_ansi(t.mode) {
             if key != KEY_END and key != KEY_PAGE_UP and key != KEY_PAGE_DOWN and key != KEY_BOTTOM
                 void term_sent1(key)
@@ -226,15 +266,19 @@ uilib {
         }
         when key {
             KEY_ENTER -> return term_sent1($0d)
-            KEY_DELETE -> return term_sent1($08)
+            KEY_DELETE -> {
+                if t.del_7f
+                    return term_sent1($7f)
+                return term_sent1($08)
+            }
             KEY_ESCAPE -> return term_sent1($1b)
             KEY_TAB -> return term_sent1($09)
-            KEY_UP -> return term_csi($41, 0)       ; A
-            KEY_DOWN -> return term_csi($42, 0)     ; B
-            KEY_RIGHT -> return term_csi($43, 0)    ; C
-            KEY_LEFT -> return term_csi($44, 0)     ; D
-            KEY_HOME -> return term_csi($48, 0)     ; H
-            KEY_END -> return term_csi($46, 0)      ; F
+            KEY_UP -> return term_cursor_key(t, $41)        ; A
+            KEY_DOWN -> return term_cursor_key(t, $42)      ; B
+            KEY_RIGHT -> return term_cursor_key(t, $43)     ; C
+            KEY_LEFT -> return term_cursor_key(t, $44)      ; D
+            KEY_HOME -> return term_cursor_key(t, $48)      ; H
+            KEY_END -> return term_cursor_key(t, $46)       ; F
             KEY_INSERT -> return term_csi($7e, 2)   ; ~
             KEY_PAGE_UP -> return term_csi($7e, 5)
             KEY_PAGE_DOWN -> return term_csi($7e, 6)
@@ -248,6 +292,20 @@ uilib {
             KEY_F8 -> return term_csi($7e, 19)
         }
         return term_sent
+    }
+
+    ; a cursor key: ESC [ and its letter, or ESC O after ESC [ ? 1 h
+    sub term_cursor_key(^^Terminal t, ubyte final) -> str {
+        if t.app_keys
+            return term_ss3(final)
+        return term_csi(final, 0)
+    }
+
+    ; a typed key in the terminal's ASCII (ISO in an ISO program)
+    sub term_ascii_key(ubyte key) -> ubyte {
+        if ISO
+            return key
+        return term_typed_ascii(key)
     }
 
     sub term_sent1(ubyte b) -> str {
@@ -375,6 +433,13 @@ uilib {
         term_now.region_top = 0
         term_now.region_bottom = term_rows - 1
         term_now.bell = false
+        term_now.last = 0
+        term_now.insert = false
+        term_now.nowrap = false
+        term_now.app_keys = false
+        term_now.alt_screen = false
+        term_now.alt_saved = false
+        term_now.utf8_left = 0
     }
 
     sub term_byte(ubyte b) {
@@ -393,6 +458,7 @@ uilib {
     ; is, and moves it on; after the line's last column, the character goes
     ; on the next line
     sub term_put(ubyte b) {
+        term_now.last = b
         if term_ansi(term_now.mode) {
             if not ISO {
                 if b < $80
@@ -403,9 +469,15 @@ uilib {
         } else if ISO
             b = term_to_ascii(b)
         if term_now.x >= term_cols {
-            term_now.x = 0
-            term_down()
+            if term_now.nowrap
+                term_now.x = term_cols - 1
+            else {
+                term_now.x = 0
+                term_down()
+            }
         }
+        if term_now.insert
+            term_shift(1, true)
         pen_at(term_left + term_now.x, term_top + term_now.y)
         pen_style(term_now.color, term_now.rev)
         out_char(b)
@@ -644,6 +716,14 @@ uilib {
             return
         when term_now.state {
             TS_TEXT -> {
+                if b >= $80 and term_now.host == TERM_UTF8 {
+                    term_utf8(b)
+                    return
+                }
+                if term_now.utf8_left != 0 {
+                    term_now.utf8_left = 0
+                    term_put($3f)                       ; a character cut short: ?
+                }
                 if b >= $20 and b != $7f
                     term_put(b)
                 else
@@ -661,6 +741,48 @@ uilib {
         }
     }
 
+    ; a byte of a UTF-8 character: it takes a cell, Latin-1's (U+00A0 to
+    ; U+00FF) as itself, the others as '?'
+    sub term_utf8(ubyte b) {
+        if b < $c0 {
+            ; a byte after the first
+            if term_now.utf8_left == 0 {
+                term_put($3f)
+                return
+            }
+            term_now.utf8_left--
+            if term_now.utf8_left == 0 {
+                ubyte c = $3f
+                if term_now.utf8_char != 0
+                    c = (term_now.utf8_char << 6) | (b & $3f)
+                if c < $a0
+                    c = $3f
+                term_put(c)
+            }
+            return
+        }
+        if term_now.utf8_left != 0
+            term_put($3f)                               ; the one before, cut short
+        term_now.utf8_char = 0
+        if b < $e0 {
+            term_now.utf8_left = 1
+            if b == $c2 or b == $c3
+                term_now.utf8_char = b
+        } else if b < $f0
+            term_now.utf8_left = 2
+        else if b < $f8
+            term_now.utf8_left = 3
+        else {
+            term_now.utf8_left = 0
+            term_put($3f)
+        }
+    }
+
+    ; to the next tab stop (every 8 columns), or the line's last column
+    sub term_tab() {
+        term_now.x = min((term_col() & $f8) + 8, term_cols - 1)
+    }
+
     sub term_ansi_control(ubyte b) {
         when b {
             $07 -> term_now.bell = true
@@ -671,7 +793,7 @@ uilib {
                 if term_now.x != 0
                     term_now.x--
             }
-            $09 -> term_now.x = min((term_col() & $f8) + 8, term_cols - 1)
+            $09 -> term_tab()
             $1b -> term_now.state = TS_ESC
         }
     }
@@ -683,6 +805,7 @@ uilib {
                 term_now.state = TS_CSI
                 term_now.param = 0
                 sys.memset(&term_now.params, TERM_PARAMS, 0)
+                term_now.number0 = 0
                 term_now.private = false
             }
             $5d -> term_now.state = TS_OSC          ; ]
@@ -696,6 +819,7 @@ uilib {
             }
             $4d -> term_up()                        ; M
             $63 -> {                                ; c
+                term_alt(false, false)
                 term_reset()
                 term_erase_rows(0, term_rows)
             }
@@ -715,6 +839,8 @@ uilib {
     sub term_ansi_csi(ubyte b) {
         if b >= $30 and b <= $39 {
             ; a digit: up to 255
+            if term_now.param == 0 and term_now.number0 < 6553
+                term_now.number0 = term_now.number0 * 10 + b - $30
             if term_now.param < len(term_now.params) {
                 ubyte p = term_now.params[term_now.param]
                 if p < 25 or (p == 25 and b <= $35)
@@ -818,9 +944,24 @@ uilib {
             $58 -> term_erase(y, x, min(n, term_cols - x))      ; X: erase characters
             $73 -> term_save()                                  ; s
             $75 -> term_restore()                               ; u
-            $68, $6c -> {                                       ; h l: ?25, the cursor
-                if term_now.private and term_now.params[0] == 25
-                    term_now.cursor = final == $68
+            $68, $6c -> term_modes(final == $68)                ; h l: modes
+            $62 -> {                                            ; b: the last character again
+                if term_now.last != 0 {
+                    repeat n
+                        term_put(term_now.last)
+                }
+            }
+            $49 -> {                                            ; I: tab stops on
+                repeat n
+                    term_tab()
+            }
+            $5a -> {                                            ; Z: tab stops back
+                repeat n {
+                    ubyte col = term_col()
+                    if col == 0
+                        break
+                    term_now.x = (col - 1) & $f8
+                }
             }
             $6d -> term_sgr()                                   ; m
             $6e -> {                                            ; n: status, the cursor's place
@@ -847,6 +988,50 @@ uilib {
                 if not term_now.private and term_arg(0, 0) == 0
                     term_answer(iso:"\x1b[?6c")            ; a VT102
             }
+        }
+    }
+
+    ; ESC [ ... h and l: 4 (insert), ?1 (the cursor keys), ?7 (wrap), ?25
+    ; (the cursor), ?47, ?1047 and ?1049 (the other screen)
+    sub term_modes(bool on) {
+        ubyte i = 0
+        while i <= term_now.param and i < len(term_now.params) {
+            uword m = term_now.params[i]
+            if i == 0
+                m = term_now.number0
+            if term_now.private {
+                when m {
+                    1 -> term_now.app_keys = on
+                    7 -> term_now.nowrap = not on
+                    25 -> term_now.cursor = on
+                    47, 1047, 1049 -> term_alt(on, m == 1049)
+                }
+            } else if m == 4
+                term_now.insert = on
+            i++
+        }
+    }
+
+    ; the other screen on (cleared, with the window's text kept on the save
+    ; stack when it has room) or off (the text back, or cleared); with
+    ; cursor, the cursor kept as by ESC 7 and back as by ESC 8
+    sub term_alt(bool on, bool cursor) {
+        if on == term_now.alt_screen
+            return
+        term_now.alt_screen = on
+        if on {
+            if cursor
+                term_save()
+            term_now.alt_saved = save_rect(term_left, term_top, term_cols, term_rows)
+            term_erase_rows(0, term_rows)
+        } else {
+            if term_now.alt_saved
+                restore_rect()
+            else
+                term_erase_rows(0, term_rows)
+            term_now.alt_saved = false
+            if cursor
+                term_restore()
         }
     }
 
@@ -889,6 +1074,7 @@ uilib {
             if term_now.bold
                 c |= 8
             term_now.color = term_colors[term_ansi_colors[c]]
-        }
+        } else if term_now.bold
+            term_now.color = term_now.bright
     }
 }

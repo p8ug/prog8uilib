@@ -19,13 +19,14 @@ uilib {
     const uword SCREEN_RAM = 0
     const uword COLOR_RAM = 0
 
-    ; the screen's background colour, for the ISO screen: read by init()
+    ; the screen's background colour: read by init()
     ; from the top left corner.  A program that changes the background
     ; after init() sets it too.
     ubyte background = COLOR_BLUE
 
-    ; puts a screen code and colour on the screen.  PETSCII: the colour is
-    ; the foreground, and the background stays.  ISO: the font has no
+    ; puts a screen code and colour on the screen: the colour is the
+    ; foreground, on the screen's background (what was under a menu may have
+    ; another: a terminal's text).  ISO: the font has no
     ; reversed characters, so a cell gets both colours, the background's
     ; and the foreground's, swapped when the colour is REVERSED
     ; (reverse_color()).
@@ -36,7 +37,7 @@ uilib {
                 both = (color << 4) | background
             txt.setcc2(col, row, char, both)
         } else
-            txt.setcc(col, row, char, color)
+            txt.setcc2(col, row, char, (background << 4) | (color & 15))
     }
 
     ; puts back a screen code and the colour byte that txt.getclr() gave,
@@ -154,12 +155,12 @@ uilib {
     ; place of the PETSCII ones.  (Chosen here and not where the themes
     ; are: p8c 0.11.2 crashes on a pointer initialised by an if expression.)
     sub init_platform() {
+        background = txt.getclr(0, 0) >> 4
         if ISO {
             txt.iso()
             ; the keyboard scanner's keys from the KERNAL's ISO tables
             if KEYBOARD
                 kdev.table_set = kdev.TABLES_ISO
-            background = txt.getclr(0, 0) >> 4
             theme1 = iso_theme_ascii
             theme2 = iso_theme_ascii
             theme3 = iso_theme_solid

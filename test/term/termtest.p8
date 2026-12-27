@@ -82,6 +82,7 @@ main {
         glyphs()
         accents()
         backgrounds()
+        cell_background()
 
         uilib.done()
         if failures == 0
@@ -391,6 +392,14 @@ main {
         check(iso:"the default on its own colour", uilib.get_color(2, 1), (uilib.COLOR_LIGHT_GRAY << 4) | window)
         uilib.term_print(&&term, iso:"\x1b[0m")
         uilib.term_close(&&term)
+    }
+
+    ; a cell drawn by set_cell() is on the screen's background, whatever
+    ; was there (a terminal's background, under a menu)
+    sub cell_background() {
+        txt.setcc2(0, 0, $01, $5f)
+        uilib.set_cell(0, 0, $02, uilib.COLOR_WHITE)
+        check(iso:"set_cell's background", txt.getclr(0, 0), (uilib.background << 4) | uilib.COLOR_WHITE)
     }
 
     ; prints a digit to the terminal

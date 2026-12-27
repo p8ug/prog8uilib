@@ -78,6 +78,7 @@ main {
         other_screen()
         utf8()
         unknown()
+        glyphs()
 
         uilib.done()
         if failures == 0
@@ -245,14 +246,15 @@ main {
         term.host = uilib.TERM_UTF8
         void uilib.term_open(&&term, &&style, false)
         uilib.term_focus(&&term, false)
-        ; a box line (3 bytes), e acute (Latin-1, but a PETSCII screen),
-        ; one cut short, one byte alone
-        uilib.term_print(&&term, iso:"a\xe2\x94\x80b\xc3\xa9c\xe2\x94x\x80")
+        ; a snowman (3 bytes, no glyph), e acute (Latin-1, but a PETSCII
+        ; screen), one cut short, one byte alone
+        uilib.term_print(&&term, iso:"a\xe2\x98\x83b\xc3\xa9c\xe2\x94x\x80")
         row(iso:"utf-8 a cell each", 0, iso:"a?b?c?x? ")
         uilib.term_print(&&term, iso:"\x1b[2;1H\xc3\xa9")
-        check(iso:"utf-8 latin-1", term.last, $e9)
-        uilib.term_print(&&term, iso:"\x1b[3;1H\xf0\x9f\x98\x80z")
-        row(iso:"utf-8 four bytes", 2, iso:"?z ")
+        check(iso:"utf-8 latin-1: ? on a petscii screen", uilib.get_char(0, 1), $3f)
+        ; an emoji takes two cells, U+10000 one
+        uilib.term_print(&&term, iso:"\x1b[3;1H\xf0\x9f\x98\x80z\xf0\x90\x80\x80y")
+        row(iso:"utf-8 four bytes", 2, iso:"? z?y ")
         uilib.term_close(&&term)
         term.host = uilib.TERM_LATIN1
     }
@@ -273,6 +275,60 @@ main {
         uilib.term_print(&&term, iso:"\x1b*0f\x1b%Gg")
         row(iso:"esc with a byte after it", 1, iso:"cdefg ")
         uilib.term_close(&&term)
+    }
+
+    ; lines and blocks: from UTF-8, DEC line drawing (ESC ( 0, and ESC ) 0
+    ; with SO and SI), code page 437 (the host's, and ESC [ 11 m's), as the
+    ; X16's PETSCII screen codes
+    sub glyphs() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        term.host = uilib.TERM_UTF8
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        ; ┌─┐ ═ █ π, a quote, and a wide character with a letter after it
+        uilib.term_print(&&term, iso:"\xe2\x94\x8c\xe2\x94\x80\xe2\x94\x90\xe2\x95\x90\xe2\x96\x88\xcf\x80\xe2\x80\x9c\xe4\xb8\x80z")
+        cells(iso:"utf-8 lines", 0, iso:"\x70\x40\x6e\x40\xa0\x2a\x22\x3f\x20\x1a")
+        ; DEC: l q k, then q as itself; G1 with SO, and back with SI
+        uilib.term_print(&&term, iso:"\x1b[2;1H\x1b(0lqk\x1b(Bq\x1b)0\x0eq\x0fq")
+        cells(iso:"dec line drawing", 1, iso:"\x70\x40\x6e\x11\x40\x11")
+        ; ESC [ 11 m: code page 437's ┌ ─ and ↑, then UTF-8 again
+        uilib.term_print(&&term, iso:"\x1b[3;1H\x1b[11m\xda\xc4\x18\x1b[10m\xe2\x94\x80")
+        cells(iso:"esc [ 11 m", 2, iso:"\x70\x40\x1e\x40")
+        ; a host of code page 437: ┌ ─ ┐ █ ▀, and é (? on a petscii screen)
+        term.host = uilib.TERM_CP437
+        uilib.term_print(&&term, iso:"\x1b[4;1H\xda\xc4\xbf\xdb\xdf\x82")
+        cells(iso:"code page 437", 3, iso:"\x70\x40\x6e\xa0\xe2\x3f")
+        ; ESC [ b repeats a glyph
+        uilib.term_print(&&term, iso:"\x1b[5;1H\xc4\x1b[2b")
+        cells(iso:"repeat a glyph", 4, iso:"\x40\x40\x40\x20")
+        uilib.term_close(&&term)
+        term.host = uilib.TERM_LATIN1
+    }
+
+    ; a row's first cells, as screen codes
+    sub cells(str name, ubyte r, str wanted) {
+        ubyte[21] got
+        ubyte n = strings.length(wanted)
+        ubyte c
+        for c in 0 to n - 1
+            got[c] = uilib.get_char(c, r)
+        got[n] = 0
+        bool same = strings.compare(&got, wanted) == 0
+        if same
+            emudbg.console_write(iso:"ok ")
+        else {
+            emudbg.console_write(iso:"fail ")
+            failures++
+        }
+        emudbg.console_write(name)
+        if not same {
+            for c in 0 to n - 1 {
+                emudbg.console_write(iso:" ")
+                emudbg.console_write(conv.str_ubhex(got[c]))
+            }
+        }
+        emudbg.console_nl()
     }
 
     ; a row's first cells as letters, '?' and spaces ('#' for the others)

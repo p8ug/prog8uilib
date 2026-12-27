@@ -41,6 +41,8 @@ main {
         iso:"\x1b[8;1Hline 8: xyz\x1b[8;9H\x1b[3@123" +
         iso:"\x1b[9;1Herase this\x1b[9;6H\x1b[K" +
         iso:"\x1b[10;1Hwrap: 0123456789012345678901234567890123456789end\r\x0a"
+    ; and after it (a string is up to 255 bytes) a box of DEC line drawing
+    str ansi_box = iso:"\x1b7\x1b[14;1H\x1b(0lqwqk\x1b[15;1Hx x x\x1b[16;1Hmqvqj\x1b(B lines\x1b8"
 
     ; the PETSCII sample: colours, reverse, the cursor keys and DEL
     str petscii_sample = petscii:"\x93petscii: \x1cred \x1egreen \x9alight blue\x05\r" +
@@ -83,6 +85,7 @@ main {
                 uilib.KEY_F3 -> {
                     term.mode = uilib.TERM_ANSI
                     uilib.term_print(&&term, ansi_sample)
+                    uilib.term_print(&&term, ansi_box)
                     help()
                 }
                 uilib.KEY_F5 -> {

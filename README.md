@@ -618,7 +618,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
     term.height = 24
     term.mode = uilib.TERM_ANSI         ; or uilib.TERM_PETSCII
     term.frameless = false              ; true: no frame, the text over all of it
-    term.host = uilib.TERM_UTF8         ; ANSI above $7f: UTF-8, or TERM_LATIN1
+    term.host = uilib.TERM_UTF8         ; ANSI above $7f: UTF-8, TERM_LATIN1 or TERM_CP437
     void uilib.term_open(&&term, &&style, false)    ; false: keep nothing under it
     repeat {
         if received() {
@@ -690,13 +690,28 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   ASCII and PETSCII on a PETSCII screen, and on an ISO screen (the X16's
   ISO builds, the Picocomputer, the F256), and the letters typed the other
   way.  PETSCII's graphics show only on a PETSCII screen.  ANSI's bytes
-  above `$7f` are Latin-1 (`TERM_LATIN1`, the default), or with
-  `t.host = uilib.TERM_UTF8` UTF-8, what a Linux host sends: a character
-  takes a cell (a wide one too), Latin-1's as themselves, the others
-  (lines, blocks) as `?` for now, and a character cut short as `?`.
-  Latin-1's show as ISO on an ISO screen and as `?` on a PETSCII one; an
-  ISO program's keys above `$7f` go in UTF-8 too.  (No code page 437
-  yet.)  A program's own strings for the terminal are `iso:` or
+  above `$7f` are `t.host`'s: Latin-1 (`TERM_LATIN1`, the default),
+  UTF-8 (`TERM_UTF8`, what a Linux host sends) or code page 437
+  (`TERM_CP437`, a BBS's).  In UTF-8 a character takes a cell, and the
+  wide ones (CJK, emoji) two: `?` and a space; a character cut short is a
+  `?`.  Latin-1's characters show as ISO on an ISO screen and as `?` on a
+  PETSCII one (the no-break space as a space); an ISO program's keys
+  above `$7f` are sent in the host's set.
+- **Lines and blocks**: DEC line drawing (`ESC ( 0` and `ESC ( B`, and
+  G1's, `ESC ) 0`, with SO and SI), code page 437 (the host's, or
+  `ESC [ 11 m` to `ESC [ 10 m`, the `linux` and `ansi` terminfo's), and
+  UTF-8's (U+2500 to U+259F, arrows, `•`, `◆`, `π`, `≤`, `≥`, `≠`) are
+  drawn as the screen's own glyphs: single and double lines, corners,
+  tees, shades, blocks and half blocks, round corners, arrows.  Each
+  platform has the nearest of its font (`term_glyph()`, in its
+  `uilib_term_platform.p8`): the Picocomputer's font is code page 437 and
+  has nearly all; the F256's has thick lines for the double ones, round
+  corners, triangles for the arrows; the Commodore lowercase set has
+  single lines, half blocks and a checkerboard for the shades, ↑ and ←,
+  and ncurses's ASCII (`v`, `>`, `+`, `*`) for the others; the X16's ISO
+  font has no lines, so `-`, `|` and `+`.  UTF-8's quotes and dashes are
+  ASCII's, and the other characters `?`.  `USE_TERM_GLYPHS` off (about
+  1.1 KB on the C64) makes them all `?`.  A program's own strings for the terminal are `iso:` or
   `petscii:` strings, with LF as `\x0a` (`p8c` makes `\n` the machine's
   new line, 13 on a Commodore, in an `iso:` string too).
 - **Without a frame** (`frameless`) the text fills the window from
@@ -744,6 +759,7 @@ left out of the program, code and buffer.
 | `USE_IDLE` | off on the VIC-20 | `getkey()` calls `uilib.idle_routine` while it waits (about 60 bytes) |
 | `USE_KEY_ROUTINE` | true, false on the VIC-20 | `key_routine`: keys from the program before the keyboard (below) |
 | `USE_TERM_ANSI`, `USE_TERM_PETSCII` | on | the terminal's character sets (`uilib_term`, A terminal): ANSI about 1.9 KB, PETSCII 340 bytes |
+| `USE_TERM_GLYPHS` | on | the terminal's lines and blocks (DEC line drawing, code page 437, UTF-8's) as the screen's glyphs, about 1.1 KB; off, `?` |
 | `SAVE_SIZE` | the machine's: 6144 on the Picocomputer, 4096 on the X16, MEGA65 and F256, 2048 on the Plus/4, 1536 on the C64 and C128, 1024 on the PET, 768 on the VIC-20: each holds a whole screen | the save stack in main memory, for the screen under menus, dialogs and kept windows (not used with `USE_XMEM`): a cell's character and its colour, which takes 4 bits on the C64, C128 and VIC-20 and nothing on the PET |
 | `INPUT_UNDO_SIZE` | 256 | an input field's text as it was, for STOP and C=-Z: a field of more bytes has no undo |
 | `DIALOG_UNDO_SIZE` | 256 | a dialog's values as they were, for Cancel: the controls that do not fit keep their changes |

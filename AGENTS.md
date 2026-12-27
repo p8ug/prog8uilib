@@ -117,7 +117,8 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   `USE_LINE_ENDS` and `USE_CHARSET` for the editor's files, `USE_IDLE`
   for the program's `idle_routine` in `getkey()`, `USE_KEY_ROUTINE` for
   its `key_routine` (keys before the keyboard, on every machine), `USE_TERM_ANSI` and
-  `USE_TERM_PETSCII` for the terminal's character sets, `SAVE_SIZE`,
+  `USE_TERM_PETSCII` for the terminal's character sets, `USE_TERM_GLYPHS`
+  for its lines and blocks, `SAVE_SIZE`,
   `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
   undo buffers, with
   smaller defaults on the VIC-20).  A copy of the module (such as

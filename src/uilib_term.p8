@@ -1,4 +1,5 @@
 %import uilib
+%import uilib_term_platform
 
 ; uilib terminals: a window that shows what a program receives as a
 ; terminal would, from a BBS, a serial port or another program: text with
@@ -20,9 +21,11 @@
 ; whatever the program's is: they are converted for the screen, and the
 ; letters typed for the other end (term_key()).  PETSCII's graphics show
 ; only where the screen is PETSCII, and ASCII's {|}~ there as PETSCII's
-; graphics; bytes above $7f in ANSI are Latin-1 or UTF-8 (Terminal.host:
-; a character a cell, '?' for those that are not Latin-1's), and show as
-; '?' on a PETSCII screen, as ISO elsewhere.
+; graphics; bytes above $7f in ANSI are Latin-1, UTF-8 or code page 437
+; (Terminal.host; UTF-8 a character a cell).  Latin-1's characters show as
+; '?' on a PETSCII screen, as ISO elsewhere; lines and blocks of DEC line
+; drawing (ESC ( 0, SO and SI), code page 437 (also ESC [ 11 m) and UTF-8
+; as the platform's glyphs (term_glyph(), uilib_term_platform.p8).
 ;
 ; PETSCII: the colour codes, reverse on and off, the cursor keys, Home,
 ; CLR, DEL and INST, and Return (which also ends reverse).  The others
@@ -54,7 +57,8 @@ uilib {
         ubyte mode          ; TERM_PETSCII or TERM_ANSI
         bool frameless      ; no frame and no title: the text fills the window
         ubyte host          ; ANSI: the other end's bytes above $7f, TERM_LATIN1
-                            ; (ISO 8859-1) or TERM_UTF8 (a character a cell)
+                            ; (ISO 8859-1), TERM_UTF8 (a character a cell) or
+                            ; TERM_CP437 (code page 437, as BBSes send)
         bool del_7f         ; ANSI: DEL sends $7f (linux's kbs), not BS
         bool meta           ; ANSI: C= (Alt) with a key sends ESC and the key
         ; (the rest is the terminal's: term_open() sets it)
@@ -69,14 +73,20 @@ uilib {
         ubyte fg            ; ANSI's colour, 0-15, or TERM_DEFAULT
         ubyte bright        ; bold in the default colour: term_open() makes it
                             ; ANSI's bright white, the program may change it
-        ubyte last          ; the last character drawn (ESC [ b), 0 for none
+        ubyte last          ; the last cell drawn, a screen code (ESC [ b)
+        bool has_last       ; and whether there is one
+        bool g0_dec         ; ESC ( 0: G0 is DEC line drawing
+        bool g1_dec         ; ESC ) 0: G1 is
+        bool shift_out      ; SO: G1 is used, SI: G0
+        bool cp437          ; ESC [ 11 m: the bytes above $7f are code page 437
         bool insert         ; ESC [ 4 h: characters put in, not over
         bool nowrap         ; ESC [ ? 7 l: no wrap after the last column
         bool app_keys       ; ESC [ ? 1 h: the cursor keys send ESC O A ...
         bool alt_screen     ; ESC [ ? 1049 h (47, 1047): the other screen
         bool alt_saved      ; and the first one's text kept (save_rect())
         ubyte utf8_left     ; the bytes still to come of a UTF-8 character
-        ubyte utf8_char     ; its first byte, $c2 or $c3 (Latin-1), or 0
+        ubyte utf8_lead     ; its first byte
+        ubyte utf8_second   ; and its second, once there is one (0 before)
         ubyte region_top    ; the scrolling region (ESC [ t;b r): its first
         ubyte region_bottom ; and last line, in the inside
         ubyte saved_x       ; ESC 7, ESC [ s
@@ -100,6 +110,85 @@ uilib {
     ; Terminal.host
     const ubyte TERM_LATIN1 = 0
     const ubyte TERM_UTF8 = 1
+    const ubyte TERM_CP437 = 2
+
+    ; the glyphs that DEC line drawing, code page 437 and UTF-8 have and the
+    ; platform draws (term_glyph(), uilib_term_platform.p8): their numbers
+    ; in the tables below, in which a value below $80 is a glyph (0 for
+    ; none: '?') and one from $a0 a Latin-1 character (tools/termglyphs.py
+    ; makes them)
+    const ubyte G_H = 1
+    const ubyte G_V = 2
+    const ubyte G_DR = 3
+    const ubyte G_DL = 4
+    const ubyte G_UR = 5
+    const ubyte G_UL = 6
+    const ubyte G_VR = 7
+    const ubyte G_VL = 8
+    const ubyte G_HD = 9
+    const ubyte G_HU = 10
+    const ubyte G_VH = 11
+    const ubyte G_DH = 12
+    const ubyte G_DV = 13
+    const ubyte G_DDR = 14
+    const ubyte G_DDL = 15
+    const ubyte G_DUR = 16
+    const ubyte G_DUL = 17
+    const ubyte G_DVR = 18
+    const ubyte G_DVL = 19
+    const ubyte G_DHD = 20
+    const ubyte G_DHU = 21
+    const ubyte G_DVH = 22
+    const ubyte G_LIGHT = 23
+    const ubyte G_MEDIUM = 24
+    const ubyte G_DARK = 25
+    const ubyte G_FULL = 26
+    const ubyte G_UPPER = 27
+    const ubyte G_LOWER = 28
+    const ubyte G_LEFT = 29
+    const ubyte G_RIGHT = 30
+    const ubyte G_UP = 31
+    const ubyte G_DOWN = 32
+    const ubyte G_RIGHTA = 33
+    const ubyte G_LEFTA = 34
+    const ubyte G_DIAMOND = 35
+    const ubyte G_BULLET = 36
+    const ubyte G_PI = 37
+    const ubyte G_LE = 38
+    const ubyte G_GE = 39
+    const ubyte G_NE = 40
+    const ubyte G_SQUARE = 41
+    const ubyte G_RDR = 42
+    const ubyte G_RDL = 43
+    const ubyte G_RUR = 44
+    const ubyte G_RUL = 45
+    const ubyte TERM_GLYPHS = 45
+    ubyte[31] term_dec = [
+        $23, $18, $00, $00, $00, $00, $b0, $b1, $00, $00, $06, $04, $03, $05, $0b, $01,
+        $01, $01, $01, $01, $07, $08, $0a, $09, $02, $26, $27, $25, $28, $a3, $b7
+    ]
+    ubyte[128] term_cp437 = [
+        $c7, $fc, $e9, $e2, $e4, $e0, $e5, $e7, $ea, $eb, $e8, $ef, $ee, $ec, $c4, $c5,
+        $c9, $e6, $c6, $f4, $f6, $f2, $fb, $f9, $ff, $d6, $dc, $a2, $a3, $a5, $00, $00,
+        $e1, $ed, $f3, $fa, $f1, $d1, $aa, $ba, $bf, $00, $ac, $bd, $bc, $a1, $ab, $bb,
+        $17, $18, $19, $02, $08, $13, $13, $0f, $0f, $13, $0d, $0f, $11, $11, $11, $04,
+        $05, $0a, $09, $07, $01, $0b, $12, $12, $10, $0e, $15, $14, $12, $0c, $16, $15,
+        $15, $14, $14, $10, $10, $0e, $0e, $16, $16, $06, $03, $1a, $1c, $1d, $1e, $1b,
+        $00, $df, $00, $25, $00, $00, $b5, $00, $00, $00, $00, $00, $00, $00, $00, $00,
+        $00, $b1, $27, $26, $00, $00, $f7, $00, $b0, $00, $b7, $00, $00, $b2, $29, $a0
+    ]
+    ubyte[160] term_u2500 = [
+        $01, $01, $02, $02, $01, $01, $02, $02, $01, $01, $02, $02, $03, $03, $03, $03,
+        $04, $04, $04, $04, $05, $05, $05, $05, $06, $06, $06, $06, $07, $07, $07, $07,
+        $07, $07, $07, $07, $08, $08, $08, $08, $08, $08, $08, $08, $09, $09, $09, $09,
+        $09, $09, $09, $09, $0a, $0a, $0a, $0a, $0a, $0a, $0a, $0a, $0b, $0b, $0b, $0b,
+        $0b, $0b, $0b, $0b, $0b, $0b, $0b, $0b, $0b, $0b, $0b, $0b, $01, $01, $02, $02,
+        $0c, $0d, $0e, $0e, $0e, $0f, $0f, $0f, $10, $10, $10, $11, $11, $11, $12, $12,
+        $12, $13, $13, $13, $14, $14, $14, $15, $15, $15, $16, $16, $16, $2a, $2b, $2d,
+        $2c, $00, $00, $00, $01, $02, $01, $02, $01, $02, $01, $02, $01, $02, $01, $02,
+        $1b, $1c, $1c, $1c, $1c, $1c, $1a, $1a, $1a, $1a, $1a, $1d, $1d, $1d, $1d, $1d,
+        $1e, $17, $18, $19, $1b, $1e, $1c, $1c, $1b, $1a, $18, $1a, $1a, $1b, $18, $1a
+    ]
     ; the parameters of an escape sequence that are kept: ESC [ 0;1;5;37;44 m
     ; has five, and a colour of 38;2;r;g;b five by itself.  More are dropped.
     const ubyte TERM_PARAMS = 16
@@ -110,6 +199,8 @@ uilib {
     const ubyte TS_CSI = 2      ; ESC [, and its parameters
     const ubyte TS_SKIP = 3     ; ESC ( and the like: one more byte
     const ubyte TS_OSC = 4      ; ESC ] (P X ^ _): up to BEL or ESC
+    const ubyte TS_G0 = 5       ; ESC (: G0's character set
+    const ubyte TS_G1 = 6       ; ESC ): G1's
 
     ; the terminal that term_write() works on, copied there and back (its
     ; fields at fixed addresses: smaller and quicker code than through the
@@ -239,12 +330,16 @@ uilib {
         if is_printable(key) {
             if term_ansi(t.mode) {
                 key = term_ascii_key(key)
-                if ISO and key >= $80 and t.host == TERM_UTF8 {
-                    ; Latin-1's in UTF-8: two bytes
-                    term_sent[0] = $c0 | (key >> 6)
-                    term_sent[1] = $80 | (key & $3f)
-                    term_sent[2] = 0
-                    return term_sent
+                if ISO and key >= $80 {
+                    if t.host == TERM_UTF8 {
+                        ; Latin-1's in UTF-8: two bytes
+                        term_sent[0] = $c0 | (key >> 6)
+                        term_sent[1] = $80 | (key & $3f)
+                        term_sent[2] = 0
+                        return term_sent
+                    }
+                    if t.host == TERM_CP437
+                        key = term_to_cp437(key)
                 }
             } else if ISO
                 key = term_to_petscii(key)
@@ -299,6 +394,18 @@ uilib {
         if t.app_keys
             return term_ss3(final)
         return term_csi(final, 0)
+    }
+
+    ; a Latin-1 character in code page 437, '?' where it has none
+    sub term_to_cp437(ubyte c) -> ubyte {
+        if uilib_features.USE_TERM_GLYPHS {
+            ubyte i
+            for i in 0 to len(term_cp437) - 1 {
+                if term_cp437[i] == c
+                    return i + $80
+            }
+        }
+        return $3f
     }
 
     ; a typed key in the terminal's ASCII (ISO in an ISO program)
@@ -433,7 +540,11 @@ uilib {
         term_now.region_top = 0
         term_now.region_bottom = term_rows - 1
         term_now.bell = false
-        term_now.last = 0
+        term_now.has_last = false
+        term_now.g0_dec = false
+        term_now.g1_dec = false
+        term_now.shift_out = false
+        term_now.cp437 = false
         term_now.insert = false
         term_now.nowrap = false
         term_now.app_keys = false
@@ -458,16 +569,32 @@ uilib {
     ; is, and moves it on; after the line's last column, the character goes
     ; on the next line
     sub term_put(ubyte b) {
-        term_now.last = b
         if term_ansi(term_now.mode) {
             if not ISO {
                 if b < $80
                     b = term_to_petscii(b)
+                else if b == $a0
+                    b = ' '                 ; (no-break space)
                 else
                     b = '?'
             }
         } else if ISO
             b = term_to_ascii(b)
+        term_cell(screen_char(b))
+    }
+
+    ; draws a value of the glyph tables: a glyph, or a Latin-1 character
+    sub term_glyph_put(ubyte v) {
+        if v >= $80
+            term_put(v)
+        else
+            term_cell(term_glyph(v))
+    }
+
+    ; draws a screen code where the cursor is, and moves it on
+    sub term_cell(ubyte code) {
+        term_now.last = code
+        term_now.has_last = true
         if term_now.x >= term_cols {
             if term_now.nowrap
                 term_now.x = term_cols - 1
@@ -480,7 +607,7 @@ uilib {
             term_shift(1, true)
         pen_at(term_left + term_now.x, term_top + term_now.y)
         pen_style(term_now.color, term_now.rev)
-        out_char(b)
+        out(code)
         term_now.x++
     }
 
@@ -715,23 +842,18 @@ uilib {
         if not uilib_features.USE_TERM_ANSI
             return
         when term_now.state {
-            TS_TEXT -> {
-                if b >= $80 and term_now.host == TERM_UTF8 {
-                    term_utf8(b)
-                    return
-                }
-                if term_now.utf8_left != 0 {
-                    term_now.utf8_left = 0
-                    term_put($3f)                       ; a character cut short: ?
-                }
-                if b >= $20 and b != $7f
-                    term_put(b)
-                else
-                    term_ansi_control(b)
-            }
+            TS_TEXT -> term_ansi_text(b)
             TS_ESC -> term_ansi_esc(b)
             TS_CSI -> term_ansi_csi(b)
             TS_SKIP -> term_now.state = TS_TEXT
+            TS_G0, TS_G1 -> {
+                ; 0 is DEC line drawing, the others (B ...) ASCII
+                if term_now.state == TS_G0
+                    term_now.g0_dec = b == $30
+                else
+                    term_now.g1_dec = b == $30
+                term_now.state = TS_TEXT
+            }
             TS_OSC -> {
                 if b == $07
                     term_now.state = TS_TEXT
@@ -741,8 +863,67 @@ uilib {
         }
     }
 
-    ; a byte of a UTF-8 character: it takes a cell, Latin-1's (U+00A0 to
-    ; U+00FF) as itself, the others as '?'
+    ; a byte in the text, not in an escape sequence
+    sub term_ansi_text(ubyte b) {
+        if b >= $80 {
+            if term_now.cp437 or term_now.host == TERM_CP437 {
+                term_utf8_cut()
+                if uilib_features.USE_TERM_GLYPHS
+                    term_glyph_put(term_cp437[b - $80])
+                else
+                    term_put($3f)
+                return
+            }
+            if term_now.host == TERM_UTF8 {
+                term_utf8(b)
+                return
+            }
+        }
+        term_utf8_cut()
+        if b >= $20 and b != $7f {
+            if uilib_features.USE_TERM_GLYPHS and b >= $60 and b < $7f {
+                ; DEC line drawing in G0, or in G1 after SO
+                bool dec = term_now.g0_dec
+                if term_now.shift_out
+                    dec = term_now.g1_dec
+                if dec {
+                    term_glyph_put(term_dec[b - $60])
+                    return
+                }
+            }
+            term_put(b)
+            return
+        }
+        if uilib_features.USE_TERM_GLYPHS and term_now.cp437 {
+            ; ESC [ 11 m: a few control codes are code page 437's glyphs
+            ; (the ansi terminfo's arrows and diamond)
+            ubyte g = 0
+            when b {
+                $04 -> g = G_DIAMOND
+                $10 -> g = G_RIGHTA
+                $11 -> g = G_LEFTA
+                $18 -> g = G_UP
+                $19 -> g = G_DOWN
+            }
+            if g != 0 {
+                term_cell(term_glyph(g))
+                return
+            }
+        }
+        term_ansi_control(b)
+    }
+
+    ; a UTF-8 character cut short (by a byte that is not one of its own):
+    ; it shows as '?'
+    sub term_utf8_cut() {
+        if term_now.utf8_left != 0 {
+            term_now.utf8_left = 0
+            term_put($3f)
+        }
+    }
+
+    ; a byte of a UTF-8 character: the character takes a cell (two for the
+    ; wide ones, '?' and a space), as term_unicode() draws it
     sub term_utf8(ubyte b) {
         if b < $c0 {
             ; a byte after the first
@@ -751,31 +932,93 @@ uilib {
                 return
             }
             term_now.utf8_left--
-            if term_now.utf8_left == 0 {
-                ubyte c = $3f
-                if term_now.utf8_char != 0
-                    c = (term_now.utf8_char << 6) | (b & $3f)
-                if c < $a0
-                    c = $3f
-                term_put(c)
-            }
+            if term_now.utf8_left == 0
+                term_unicode(b)
+            else if term_now.utf8_second == 0
+                term_now.utf8_second = b
             return
         }
-        if term_now.utf8_left != 0
-            term_put($3f)                               ; the one before, cut short
-        term_now.utf8_char = 0
-        if b < $e0 {
+        term_utf8_cut()
+        term_now.utf8_lead = b
+        term_now.utf8_second = 0
+        if b < $e0
             term_now.utf8_left = 1
-            if b == $c2 or b == $c3
-                term_now.utf8_char = b
-        } else if b < $f0
+        else if b < $f0
             term_now.utf8_left = 2
         else if b < $f8
             term_now.utf8_left = 3
-        else {
-            term_now.utf8_left = 0
+        else
             term_put($3f)
+    }
+
+    ; a UTF-8 character, its last byte come: Latin-1's as themselves, the
+    ; lines, blocks and arrows as the platform's glyphs, some punctuation
+    ; as ASCII's, the others as '?'
+    sub term_unicode(ubyte last) {
+        ubyte lead = term_now.utf8_lead
+        ubyte low = last & $3f
+        if lead < $e0 {
+            ; U+0080 to U+07FF
+            if lead == $c2 or lead == $c3 {
+                ubyte c = (lead << 6) | low
+                if c >= $a0 {
+                    term_put(c)
+                    return
+                }
+            } else if uilib_features.USE_TERM_GLYPHS and lead == $cf and last == $80 {
+                term_cell(term_glyph(G_PI))                     ; U+03C0
+                return
+            }
+            term_put($3f)
+            return
         }
+        if lead < $f0 {
+            ; U+0800 to U+FFFF
+            if uilib_features.USE_TERM_GLYPHS and lead == $e2 {
+                ; U+2000 to U+2FFF: cp is past U+2000
+                uword cp = mkword((term_now.utf8_second & $3f) >> 2, (term_now.utf8_second << 6) | low)
+                if cp >= $500 and cp < $5a0 {
+                    term_glyph_put(term_u2500[lsb(cp - $500)])
+                    return
+                }
+                ubyte g = 0
+                ubyte ascii = 0
+                when cp {
+                    $190, $5c0 -> g = G_LEFTA                   ; ← ◀
+                    $191, $5b2 -> g = G_UP                      ; ↑ ▲
+                    $192, $5b6 -> g = G_RIGHTA                  ; → ▶
+                    $193, $5bc -> g = G_DOWN                    ; ↓ ▼
+                    $022, $5cf -> g = G_BULLET                  ; • ●
+                    $5c6 -> g = G_DIAMOND                       ; ◆
+                    $5a0, $5aa -> g = G_SQUARE                  ; ■ ▪
+                    $264 -> g = G_LE
+                    $265 -> g = G_GE
+                    $260 -> g = G_NE
+                    $010, $011, $012, $013, $014, $015 -> ascii = $2d   ; dashes: -
+                    $018, $019 -> ascii = $27                   ; ' '
+                    $01c, $01d -> ascii = $22                   ; " "
+                    $026 -> ascii = $2e                         ; ...: .
+                    $76f, $79c -> ascii = $3e                   ; ❯ ➜ (prompts): >
+                }
+                if g != 0 {
+                    term_cell(term_glyph(g))
+                    return
+                }
+                if ascii != 0 {
+                    term_put(ascii)
+                    return
+                }
+            }
+            term_put($3f)
+            ; U+3000 to U+DFFF (CJK, Hangul) take two cells
+            if lead >= $e3 and lead <= $ed
+                term_put($20)
+            return
+        }
+        ; U+10000 and up: U+1F000 to U+3FFFF (emoji, CJK) take two cells
+        term_put($3f)
+        if lead == $f0 and term_now.utf8_second >= $9f
+            term_put($20)
     }
 
     ; to the next tab stop (every 8 columns), or the line's last column
@@ -795,6 +1038,8 @@ uilib {
             }
             $09 -> term_tab()
             $1b -> term_now.state = TS_ESC
+            $0e -> term_now.shift_out = true        ; SO: G1
+            $0f -> term_now.shift_out = false       ; SI: G0
         }
     }
 
@@ -810,8 +1055,10 @@ uilib {
             }
             ; ] and the other strings, P X ^ _: read up to their end
             $5d, $50, $58, $5e, $5f -> term_now.state = TS_OSC
-            ; ( ) * + # % and space: one more byte
-            $28, $29, $2a, $2b, $23, $25, $20 -> term_now.state = TS_SKIP
+            $28 -> term_now.state = TS_G0           ; (
+            $29 -> term_now.state = TS_G1           ; )
+            ; * + # % and space: one more byte
+            $2a, $2b, $23, $25, $20 -> term_now.state = TS_SKIP
             $37 -> term_save()                      ; 7
             $38 -> term_restore()                   ; 8
             $44 -> term_down()                      ; D
@@ -952,9 +1199,9 @@ uilib {
             $75 -> term_restore()                               ; u
             $68, $6c -> term_modes(final == $68)                ; h l: modes
             $62 -> {                                            ; b: the last character again
-                if term_now.last != 0 {
+                if term_now.has_last {
                     repeat n
-                        term_put(term_now.last)
+                        term_cell(term_now.last)
                 }
             }
             $49 -> {                                            ; I: tab stops on
@@ -1055,6 +1302,8 @@ uilib {
                 1 -> term_now.bold = true
                 22 -> term_now.bold = false
                 7 -> term_now.rev = true
+                10 -> term_now.cp437 = false
+                11 -> term_now.cp437 = true                 ; (linux's, ansi's line drawing)
                 27 -> term_now.rev = false
                 39 -> term_now.fg = TERM_DEFAULT
                 38, 48 -> {

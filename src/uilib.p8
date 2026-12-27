@@ -84,7 +84,9 @@
 ;                                     the modifier keys held (MOD_ bits)
 ;   init_platform()                   what the machine needs, run by init()
 ;   done_platform()                   and when it is done with it, by done()
-; and uilib_files_platform.p8 gives list_files() and read_file() for the
+; and uilib_term_platform.p8 gives term_glyph(g) -> ubyte for the terminal
+; (uilib_term.p8): the screen code of each of its glyphs (G_H ...), and
+; uilib_files_platform.p8 gives list_files() and read_file() for the
 ; file picker.  For drive_choose() (uilib_files) each platform also gives
 ;   drive_present(device) -> bool     whether a drive answers to the number
 ; and for a program's buffers (such as uilib_edit's text)

@@ -102,6 +102,9 @@ uilib_features {
     ; it out of a program that has only the other
     const bool USE_TERM_ANSI = true
     const bool USE_TERM_PETSCII = true
+    ; ANSI's lines and blocks (DEC line drawing, code page 437, UTF-8's)
+    ; drawn as the screen's, about 1.1 KB; off, they are '?'
+    const bool USE_TERM_GLYPHS = true
 
     ; ---- buffer sizes ----
 

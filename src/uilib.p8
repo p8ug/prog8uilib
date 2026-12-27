@@ -213,6 +213,13 @@ uilib {
     const ubyte KEY_F6 = $8b
     const ubyte KEY_F7 = $88
     const ubyte KEY_F8 = $8c
+    ; the X16's and the MEGA65's (their KERNALs' codes, which CTRL with a
+    ; letter does not give: that comes as the letter, with MOD_CTRL); the
+    ; F256 and the Picocomputer give them too
+    const ubyte KEY_F9 = $10
+    const ubyte KEY_F10 = $15
+    const ubyte KEY_F11 = $16
+    const ubyte KEY_F12 = $17
     ; the keys of a PC keyboard (the X16's codes): End, Page Up, Page Down.
     ; The X16 and the Picocomputer have them (the platform's PC_KEYS: the
     ; widgets' code for them is left out on the others); the Commodores'

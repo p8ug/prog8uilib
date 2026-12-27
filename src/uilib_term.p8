@@ -36,7 +36,8 @@
 ; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
 ; colours and the bright ones, and the backgrounds where cells have them
 ; (HAS_CELL_BACKGROUND), elsewhere black on one as reverse in its colour;
-; 38;5 and 48;5 up to 15), b (the last character again), I and Z (tab
+; 38;5, 38;2, 48;5 and 48;2 as the nearest of the 16), b (the last
+; character again), I and Z (tab
 ; stops), h/l with 4 (insert), ?1 (the cursor keys' ESC O), ?7 (wrap),
 ; ?25 (the cursor) and ?47, ?1047, ?1049 (the other screen), and 5 n,
 ; 6 n and c, which are answered (term_reply()); ESC 7, 8, D, M, E and c.
@@ -400,6 +401,10 @@ uilib {
             KEY_F6 -> return term_csi($7e, 17)
             KEY_F7 -> return term_csi($7e, 18)
             KEY_F8 -> return term_csi($7e, 19)
+            KEY_F9 -> return term_csi($7e, 20)
+            KEY_F10 -> return term_csi($7e, 21)
+            KEY_F11 -> return term_csi($7e, 23)
+            KEY_F12 -> return term_csi($7e, 24)
         }
         return term_sent
     }
@@ -1351,6 +1356,51 @@ uilib {
         }
     }
 
+    ; the nearest of ANSI's 16 colours to a red, green and blue: a part
+    ; counts when it is more than 5/8 of the largest one
+    sub term_nearest(ubyte r, ubyte g, ubyte b) -> ubyte {
+        ubyte most = max(max(r, g), b)
+        if most < 64
+            return 0
+        ubyte enough = most / 2 + most / 8
+        ubyte c = 0
+        if r > enough
+            c = 1
+        if g > enough
+            c |= 2
+        if b > enough
+            c |= 4
+        if c == 7 {
+            ; greys: dark gray, light gray, white
+            if most < 144
+                return 8
+            if most < 224
+                return 7
+            return 15
+        }
+        if most >= 192
+            c |= 8
+        return c
+    }
+
+    ; and to a colour of the 256: the 16, a cube of 6 x 6 x 6, 24 greys
+    sub term_nearest_256(ubyte n) -> ubyte {
+        if n < 16
+            return n
+        if n >= 232 {
+            n = (n - 232) * 10 + 8
+            return term_nearest(n, n, n)
+        }
+        n -= 16
+        return term_nearest(term_level(n / 36), term_level(n / 6 % 6), term_level(n % 6))
+    }
+
+    sub term_level(ubyte n) -> ubyte {
+        if n == 0
+            return 0
+        return n * 40 + 55
+    }
+
     ; ESC [ ... m: the colour and reverse video
     sub term_sgr() {
         ubyte i = 0
@@ -1372,21 +1422,21 @@ uilib {
                 39 -> term_now.fg = TERM_DEFAULT
                 49 -> term_now.bg = TERM_DEFAULT
                 38, 48 -> {
-                    ; a colour of 256 (5;n): its first 16 are the others;
-                    ; the rest, and red, green and blue (2;r;g;b), are left out
-                    if term_arg(i + 1, 0) == 5 {
-                        ubyte n = 255
-                        if i + 2 <= term_now.param and i + 2 < len(term_now.params)
-                            n = term_now.params[i + 2]
-                        if n < 16 {
-                            if p == 38
-                                term_now.fg = n
-                            else
-                                term_now.bg = n
-                        }
+                    ; a colour of 256 (5;n) or of its red, green and blue
+                    ; (2;r;g;b): the nearest of the 16
+                    ubyte c16 = TERM_DEFAULT
+                    ubyte kind = term_arg(i + 1, 0)
+                    if kind == 5 {
+                        c16 = term_nearest_256(term_arg(i + 2, 0))
                         i += 2
-                    } else
+                    } else if kind == 2 {
+                        c16 = term_nearest(term_arg(i + 2, 0), term_arg(i + 3, 0), term_arg(i + 4, 0))
                         i += 4
+                    }
+                    if p == 38
+                        term_now.fg = c16
+                    else
+                        term_now.bg = c16
                 }
                 else -> {
                     if p >= 30 and p <= 37

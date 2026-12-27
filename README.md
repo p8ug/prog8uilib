@@ -87,6 +87,8 @@ The PC keyboards of the X16 and the Picocomputer have End, Page Up and
 Page Down: `KEY_END`, `KEY_PAGE_UP` and `KEY_PAGE_DOWN` (the X16's codes,
 $04, $82 and $02).  The platform's `uilib.PC_KEYS` says whether it has
 them; on the other machines the widgets' code for them is left out.
+F9 to F12 are `KEY_F9` to `KEY_F12` ($10, $15, $16, $17, the X16's and
+the MEGA65's codes; the F256 and the Picocomputer give them too).
 `KEY_BOTTOM` ($8f, no Commodore key's) is the end of a text, on every
 machine: CTRL-End where there is End, and C= (Alt) with Home everywhere;
 CTRL-Home is `KEY_CLR`, the start, as shift-Home is.  A list goes to its last string with End and a
@@ -661,8 +663,10 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   that text, as the save stack is a stack); `ESC 7`, `8`, `D`, `M`, `E`
   and `c`.  Bold in the default colour is `t.bright`, which `term_open()`
   makes ANSI's bright white (set it after `term_open()` for another).
-  Backgrounds (`40`-`47`, `100`-`107`, `49`, and `48;5;n` up to 15, as
-  `38;5;n` for the text) are drawn where cells have a background of their
+  The 256 colours (`38;5;n`) and exact ones (`38;2;r;g;b`, which fish 4
+  sends) are the nearest of the 16: a part of red, green and blue counts
+  when it is more than 5/8 of the largest.  Backgrounds (`40`-`47`,
+  `100`-`107`, `49`, `48;5;n` and `48;2;r;g;b`) are drawn where cells have a background of their
   own (the X16, the F256 and the Picocomputer: `HAS_CELL_BACKGROUND`),
   and erased lines and reversed text take them; the default is the
   window's (`t.default_paper`, from `term_open()`).  Elsewhere black text
@@ -673,7 +677,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   `ESC [ > 4 ; 1 m`), and the strings of `ESC P`, `X`, `^` and `_`, to
   their end, as `ESC ]`'s.  Return sends CR, DEL
   BS (`$7f` with `t.del_7f`, as `linux`'s terminfo has it), STOP/ESC ESC,
-  the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
+  the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F12
   a VT220's sequences, and CTRL with a letter its control code.  C= (Alt)
   with a key sends nothing, or with `t.meta` ESC and the key (Meta, as
   Emacs and readline take it): the program reads the C= keys it wants
@@ -1009,7 +1013,7 @@ swaps a cell's colours, as in the X16's ISO.
 
 **Keys** come from the console as a terminal sends them, and `getkey()`
 turns them into uilib's codes: the cursor keys, Home (with shift or Ctrl
-`KEY_CLR`, with Alt `KEY_BOTTOM`), Insert, F1 to F8, Tab and shift-Tab, Backspace as
+`KEY_CLR`, with Alt `KEY_BOTTOM`), Insert, F1 to F12, Tab and shift-Tab, Backspace as
 `KEY_DELETE`, and ESC as STOP.  Alt counts as C= (`MENU_MODS`, `"alt-x"`
 in a menu), and Ctrl with a letter is the letter with `MOD_CTRL`
 (Ctrl-C too).  Shift, Alt and Ctrl with the cursor and function keys are
@@ -1303,11 +1307,12 @@ every other key, with `uilib.key_mods` still set as `getkey()` set it:
 - every key with C= (Alt on the X16, MEGA on the MEGA65) or CTRL,
   cursor keys and DEL too; a letter comes back as the letter;
 - STOP (and ESC, both `KEY_ESCAPE`);
-- F1-F8;
+- F1-F12 (`KEY_F9` to `KEY_F12` on the X16, the MEGA65, the F256 and
+  the Picocomputer);
 - Tab (CTRL-I on the C64) and back-Tab, when `EDIT_TAB_WIDTH` is 0;
 - Insert (shift-DEL);
 - shift-Return ($8d), shift-STOP ($83);
-- the X16's other keys: F9-F12, Delete, and so on.
+- the X16's other keys: Delete, and so on.
   These are the codes below $20 and $80-$9f that are not listed above.
 
 The same holds on the C64 with the keyboard scanner and on the X16 in

@@ -172,7 +172,7 @@ uilib {
     }
 
     ; a key as getkey() gives it, or 0 when none was typed: it does not wait.
-    ; Keys that uilib has no code for (F9 ...) are left out.
+    ; Keys that uilib has no code for (F13 ...) are left out.
     sub pollkey() -> ubyte {
         if KEY_ROUTINE {
             ubyte routine = routine_key()
@@ -256,6 +256,10 @@ uilib {
             $86 -> return KEY_F6
             $87 -> return KEY_F7
             $88 -> return KEY_F8
+            $89 -> return KEY_F9
+            $8a -> return KEY_F10
+            $8b -> return KEY_F11
+            $8c -> return KEY_F12
         }
         ; a letter, digit or sign with CTRL, Alt or FOENIX: the raw code is
         ; the key's own character

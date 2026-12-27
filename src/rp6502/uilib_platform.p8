@@ -244,7 +244,7 @@ uilib {
 
     ; a key as getkey() gives it, or 0 when none was typed: it does not
     ; wait (but for the rest of a key's sequence, which comes with it).
-    ; Keys that uilib has no code for (Delete, F9 ...) are left out.
+    ; Keys that uilib has no code for (Delete, F13 ...) are left out.
     sub pollkey() -> ubyte {
         if KEY_ROUTINE {
             ubyte routine = routine_key()
@@ -341,6 +341,10 @@ uilib {
                     17 -> return KEY_F6
                     18 -> return KEY_F7
                     19 -> return KEY_F8
+                    20 -> return KEY_F9
+                    21 -> return KEY_F10
+                    23 -> return KEY_F11
+                    24 -> return KEY_F12
                 }
             }
         }

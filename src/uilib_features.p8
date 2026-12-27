@@ -120,6 +120,13 @@ uilib_features {
     ; what was under it is not put back when it closes (the program draws
     ; it again).  Not used with USE_XMEM (XMEM_SAVE_SIZE).
     const uword SAVE_SIZE = uilib.SAVE_SIZE
+    ; where the save stack is: 0 for memory of its own in the program
+    ; ("uilib_save"), or an address, from which SAVE_SIZE bytes are the
+    ; program's to give (not in the C64's I/O, $d000-$dfff).  On the C64 it
+    ; may be under the BASIC or KERNAL ROM ($a000-$bfff, $e000-$ffff): the
+    ; ROMs are switched off a row at a time, with interrupts held, while
+    ; the stack is read and written.
+    const uword SAVE_AT = 0
 
     ; an input field's text as it was when it was started, for STOP and
     ; C=-Z: a field of more bytes (InputField.size) than this has no undo

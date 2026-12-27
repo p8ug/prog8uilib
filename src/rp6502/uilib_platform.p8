@@ -142,6 +142,11 @@ uilib {
         return color >> 4
     }
 
+    ; the save stack's memory is always there
+    sub save_ram(bool on) {
+        return
+    }
+
     sub reverse_color(ubyte color) -> ubyte {
         return color | REVERSED
     }

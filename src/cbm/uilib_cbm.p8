@@ -104,6 +104,25 @@ uilib {
         return 0
     }
 
+    ; the save stack under the C64's BASIC or KERNAL ROM
+    ; (uilib_features.SAVE_AT from $a000): around each of its rows the ROMs
+    ; are off (RAM, with the I/O for the colours) and interrupts held, whose
+    ; vectors are under the KERNAL too.  Nothing elsewhere.
+    const bool SAVE_UNDER_ROM = sys.target == 64 and uilib_features.SAVE_AT >= $a000
+    ubyte save_banks
+    sub save_ram(bool on) {
+        if SAVE_UNDER_ROM {
+            if on {
+                sys.set_irqd()
+                save_banks = @($01)
+                @($01) = (save_banks & $f8) | 5
+            } else {
+                @($01) = save_banks
+                sys.clear_irqd()
+            }
+        }
+    }
+
     inline sub reverse_color(ubyte color) -> ubyte {
         if ISO
             return color | REVERSED

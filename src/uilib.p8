@@ -47,6 +47,12 @@
 ;                                     -encoding iso), false for PETSCII
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;                                     (uilib_features.SAVE_SIZE's default)
+;   save_ram(on)                      makes the save stack's memory
+;                                     readable (on) and puts back what was
+;                                     (off), around each row: the C64's
+;                                     ROMs off for a stack under them
+;                                     (uilib_features.SAVE_AT), nothing
+;                                     elsewhere
 ;   SAVE_COLORS                       what the save stack keeps of a cell's
 ;                                     colour: 2 a byte, 1 four bits (two
 ;                                     in a byte), 0 nothing (no colours)
@@ -672,7 +678,7 @@ uilib {
 
     ; (one byte in an extended memory build, where it is not used)
     const uword SAVE_BYTES = if XMEM 1 else uilib_features.SAVE_SIZE
-    ^^ubyte save_buffer = memory("uilib_save", SAVE_BYTES, 1)
+    ^^ubyte save_buffer = if uilib_features.SAVE_AT != 0 uilib_features.SAVE_AT else memory("uilib_save", if uilib_features.SAVE_AT != 0 1 else SAVE_BYTES, 1)
     uword save_top = 0
     ubyte[xrects.STATE] save_xrects     ; the stack in extended memory
     bool save_open = false
@@ -709,18 +715,21 @@ uilib {
                 if SAVE_COLORS == 2 {
                     ; each character with its colour
                     for r in row to row + height - 1 {
+                        save_ram(true)
                         for c in col to col + width - 1 {
                             p^^ = get_char(c, r)
                             p++
                             p^^ = get_color(c, r)
                             p++
                         }
+                        save_ram(false)
                     }
                 } else {
                     ; the characters, then the colours, two in a byte (or none)
                     ^^ubyte q = p + (width as uword) * height
                     bool high = false
                     for r in row to row + height - 1 {
+                        save_ram(true)
                         for c in col to col + width - 1 {
                             p^^ = get_char(c, r)
                             p++
@@ -734,14 +743,17 @@ uilib {
                                 high = not high
                             }
                         }
+                        save_ram(false)
                     }
                     p = save_buffer + save_top + need - 4
                 }
             }
+            save_ram(true)
             p[0] = col
             p[1] = row
             p[2] = width
             p[3] = height
+            save_ram(false)
             save_top += need
             return true
         }
@@ -858,25 +870,30 @@ uilib {
             if save_top == 0
                 return
             ^^ubyte p = save_buffer + save_top - 4
+            save_ram(true)
             ubyte col = p[0]
             ubyte row = p[1]
             ubyte width = p[2]
             ubyte height = p[3]
+            save_ram(false)
             save_top -= save_need(width, height)
             p = save_buffer + save_top
             ubyte r, c
             if width != 0 {
                 if SAVE_COLORS == 2 {
                     for r in row to row + height - 1 {
+                        save_ram(true)
                         for c in col to col + width - 1 {
                             restore_cell(c, r, p[0], p[1])
                             p += 2
                         }
+                        save_ram(false)
                     }
                 } else {
                     ^^ubyte q = p + (width as uword) * height
                     bool high = false
                     for r in row to row + height - 1 {
+                        save_ram(true)
                         for c in col to col + width - 1 {
                             ubyte color = 0
                             if SAVE_COLORS == 1 {
@@ -891,6 +908,7 @@ uilib {
                             restore_cell(c, r, p^^, color)
                             p++
                         }
+                        save_ram(false)
                     }
                 }
             }

@@ -593,8 +593,10 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
     term.frameless = false              ; true: no frame, the text over all of it
     void uilib.term_open(&&term, &&style, false)    ; false: keep nothing under it
     repeat {
-        if received()
+        if received() {
             uilib.term_write(&&term, buffer, count)     ; the bytes from the other end
+            send(uilib.term_reply())                    ; its answers: "" for none
+        }
         ubyte key = uilib.pollkey()
         if key != 0
             send(uilib.term_key(&&term, key))           ; a string: "" for none
@@ -605,6 +607,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
 | `term_open(&&t, &&style, keep)` | draws the window, empty; false when it is not on the screen as a whole, or under 3x3 (1x1 frameless) |
 | `term_write(&&t, bytes, count)`, `term_print(&&t, text)` | shows bytes that came from the other end |
 | `term_key(&&t, key)` | the bytes a key sends, in the terminal's character set |
+| `term_reply()` | the terminal's answers to the other end's questions since the last call, `""` for none |
 | `term_focus(&&t, focused)` | shows or hides the cursor, when the focus moves to another widget |
 | `term_clear(&&t)` | clears the window |
 | `term_close(&&t)` | puts back the screen under it, when `keep` kept it |
@@ -624,6 +627,15 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   (a Commodore screen has none per cell), the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
   the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
   a VT220's sequences, and CTRL with a letter its control code.
+- **Answers**: `ESC [ 6 n` (where is the cursor?) is answered
+  `ESC [ row ; col R` (in the window's inside, from 1), `ESC [ 5 n`
+  `ESC [ 0 n`, and `ESC [ c` `ESC [ ? 6 c` (a VT102, as Linux's console
+  says): BBSes ask, to find out whether the caller has ANSI, and some
+  programs, for the screen's size.  `term_write()` keeps them, up to 32
+  bytes (`TERM_REPLY_SIZE`: an answer that does not fit is dropped,
+  whole), and `term_reply()` gives
+  them to the program to send, after each `term_write()`.  A BEL sets
+  `t.bell`, for the program to sound or flash, and to clear.
 - **The character sets** are converted, whatever the program's is: ANSI's
   ASCII and PETSCII on a PETSCII screen, and on an ISO screen (the X16's
   ISO builds, the Picocomputer, the F256), and the letters typed the other

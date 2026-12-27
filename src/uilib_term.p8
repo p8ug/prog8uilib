@@ -29,8 +29,9 @@
 ; ANSI: CR, LF, BS, Tab; ESC [ with A-G, H, f, d, J, K, L, M, @, P, X,
 ; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
 ; colours and the bright ones; not the background's, which a Commodore
-; screen has not per cell) and ?25 h/l (the cursor); ESC 7, 8, D, M, E
-; and c.  The rest is read and left out.
+; screen has not per cell), ?25 h/l (the cursor), and 5 n, 6 n and c,
+; which are answered (term_reply()); ESC 7, 8, D, M, E and c.  BEL sets
+; the terminal's bell.  The rest is read and left out.
 ;
 ; The window has to be on the screen, as a whole; it does not keep what
 ; scrolls out of it.  uilib_features.USE_TERM_ANSI and USE_TERM_PETSCII
@@ -73,6 +74,7 @@ uilib {
         ubyte shown_col
         ubyte shown_row
         bool saved          ; term_open() kept the screen under it
+        bool bell           ; a BEL came: the program's to sound, and to clear
     }
 
     const ubyte TERM_DEFAULT = 255
@@ -281,6 +283,55 @@ uilib {
         return term_sent
     }
 
+    ; what the terminal answers the other end (ESC [ 6 n, 5 n, c): the
+    ; bytes term_write() put there since the last term_reply(), in the
+    ; terminal's character set, "" for none.  The program sends them after
+    ; each term_write().  Up to TERM_REPLY_SIZE bytes: an answer that does
+    ; not fit is dropped, whole.
+    const ubyte TERM_REPLY_SIZE = 32
+    ubyte[TERM_REPLY_SIZE + 1] term_replies
+    ubyte term_replies_len
+    bool term_replies_taken = true
+
+    sub term_reply() -> str {
+        if term_replies_taken
+            return ""
+        term_replies_taken = true
+        term_replies[term_replies_len] = 0
+        return &term_replies
+    }
+
+    ; ESC [ row ; col R, put together
+    str term_position = "??????????"
+    ubyte term_position_len
+
+    ; a number's decimal digits (ASCII's: the same in PETSCII), at the end
+    sub term_position_number(ubyte n) {
+        if n >= 100 {
+            term_position[term_position_len] = $30 + n / 100
+            term_position_len++
+        }
+        if n >= 10 {
+            term_position[term_position_len] = $30 + (n / 10) % 10
+            term_position_len++
+        }
+        term_position[term_position_len] = $30 + n % 10
+        term_position_len++
+    }
+
+    ; adds an answer, in the terminal's character set, when it fits whole
+    sub term_answer(str bytes) {
+        if term_replies_taken {
+            term_replies_len = 0
+            term_replies_taken = false
+        }
+        ubyte length = strings.length(bytes)
+        if term_replies_len + length > TERM_REPLY_SIZE
+            return
+        void strings.copy(bytes, &term_replies + term_replies_len)
+        term_replies_len += length
+    }
+
     ; ---- (on term_now) ----
 
     sub term_ansi(ubyte mode) -> bool {
@@ -323,6 +374,7 @@ uilib {
         term_now.cursor = true
         term_now.region_top = 0
         term_now.region_bottom = term_rows - 1
+        term_now.bell = false
     }
 
     sub term_byte(ubyte b) {
@@ -514,6 +566,7 @@ uilib {
             return
         }
         when b {
+            $07 -> term_now.bell = true
             $0d, $8d -> {
                 term_now.x = 0
                 term_down()
@@ -597,6 +650,7 @@ uilib {
 
     sub term_ansi_control(ubyte b) {
         when b {
+            $07 -> term_now.bell = true
             $0d -> term_now.x = 0
             $0a, $0b, $0c -> term_down()
             $08 -> {
@@ -756,6 +810,30 @@ uilib {
                     term_now.cursor = final == $68
             }
             $6d -> term_sgr()                                   ; m
+            $6e -> {                                            ; n: status, the cursor's place
+                if not term_now.private {
+                    when term_arg(0, 0) {
+                        5 -> term_answer(iso:"\x1b[0n")
+                        6 -> {
+                            ; (put together first: an answer goes in whole)
+                            term_position[0] = $1b
+                            term_position[1] = $5b              ; [
+                            term_position_len = 2
+                            term_position_number(y + 1)
+                            term_position[term_position_len] = $3b      ; ;
+                            term_position_len++
+                            term_position_number(x + 1)
+                            term_position[term_position_len] = $52      ; R
+                            term_position[term_position_len + 1] = 0
+                            term_answer(term_position)
+                        }
+                    }
+                }
+            }
+            $63 -> {                                            ; c: what the terminal is
+                if not term_now.private and term_arg(0, 0) == 0
+                    term_answer(iso:"\x1b[?6c")            ; a VT102
+            }
         }
     }
 

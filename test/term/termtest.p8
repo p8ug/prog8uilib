@@ -72,6 +72,7 @@ main {
         uilib.term_close(&&term)
 
         regions()
+        replies()
 
         uilib.done()
         if failures == 0
@@ -119,6 +120,30 @@ main {
         lines()
         uilib.term_print(&&term, iso:"\x1b[r\x1b[5;1H\x0a")
         column(iso:"region reset", iso:"bcde ")
+        uilib.term_close(&&term)
+    }
+
+    ; the answers to the other end's questions (term_reply()), and BEL
+    sub replies() {
+        txt.cls()
+        open(0, 0, 20, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        check_text(iso:"no reply", uilib.term_reply(), iso:"")
+        uilib.term_print(&&term, iso:"\x1b[3;5H\x1b[6n")
+        check_text(iso:"cursor position", uilib.term_reply(), iso:"\x1b[3;5R")
+        check_text(iso:"taken", uilib.term_reply(), iso:"")
+        uilib.term_print(&&term, iso:"\x1b[5n\x1b[c")
+        check_text(iso:"status and attributes", uilib.term_reply(), iso:"\x1b[0n\x1b[?6c")
+        ; at the window's last cell, after its last column
+        uilib.term_print(&&term, iso:"\x1b[5;20Hx\x1b[6n")
+        check_text(iso:"cursor at the end", uilib.term_reply(), iso:"\x1b[5;20R")
+        ; more than fit (seven of five bytes): the six that fit, whole
+        uilib.term_print(&&term, iso:"\x1b[c\x1b[c\x1b[c\x1b[c\x1b[c\x1b[c\x1b[c")
+        check(iso:"replies that fit", strings.length(uilib.term_reply()), 30)
+        check(iso:"no bell", term.bell as ubyte, 0)
+        uilib.term_print(&&term, iso:"\x07")
+        check(iso:"bell", term.bell as ubyte, 1)
         uilib.term_close(&&term)
     }
 

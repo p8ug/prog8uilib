@@ -9,7 +9,8 @@
 ; networks, and a test can feed it a file.
 ;
 ; term_open() draws its window (with its frame and title, as a text
-; view's), term_close() puts back the screen under it.  It stays on the
+; view's, or frameless: the text over all of it), term_close() puts back
+; the screen under it.  It stays on the
 ; screen as the program's other widgets do (the comment at STEP_USED in
 ; uilib.p8): the program reads the keys with pollkey(), gives the
 ; terminal's to term_key(), and calls term_focus() when the focus moves,
@@ -46,7 +47,10 @@ uilib {
         ubyte width
         ubyte height
         ubyte mode          ; TERM_PETSCII or TERM_ANSI
+        bool frameless      ; no frame and no title: the text fills the window
         ; (the rest is the terminal's: term_open() sets it)
+        ubyte cols          ; the inside's size: the window's, less the frame
+        ubyte rows
         ubyte x             ; the cursor, in the window's inside; x is the
         ubyte y             ; inside's width after the line's last column
         ubyte color         ; the colour of what comes next
@@ -58,7 +62,7 @@ uilib {
         ubyte saved_y
         ubyte state         ; the escape sequence read so far (TS_)
         ubyte param         ; ESC [: the parameter being read
-        ubyte[4] params
+        ubyte[TERM_PARAMS] params
         bool private        ; ESC [ ?
         bool cursor         ; the other end shows the cursor (ESC [ ?25 h)
         bool focused        ; term_focus()
@@ -69,6 +73,9 @@ uilib {
     }
 
     const ubyte TERM_DEFAULT = 255
+    ; the parameters of an escape sequence that are kept: ESC [ 0;1;5;37;44 m
+    ; has five, and a colour of 38;2;r;g;b five by itself.  More are dropped.
+    const ubyte TERM_PARAMS = 16
 
     ; what was read of an escape sequence
     const ubyte TS_TEXT = 0
@@ -102,18 +109,32 @@ uilib {
     ubyte[16] term_ansi_colors = [0, 2, 5, 8, 6, 4, 3, 15, 11, 10, 13, 7, 14, 4, 3, 1]
 
     ; draws the terminal's window, empty, with the cursor in its top left
-    ; corner.  With keep it keeps the screen under it, for term_close().
-    ; False when the window is too small or not on the screen as a whole.
+    ; corner: with a frame and its title, or frameless, the text over all
+    ; of it.  With keep it keeps the screen under it, for term_close().
+    ; False when the window is too small (3x3 with a frame, 1x1 without)
+    ; or not on the screen as a whole.
     sub term_open(^^Terminal t, ^^Style style, bool keep) -> bool {
-        if t.width < 3 or t.height < 3 or t.col + t.width > screen_width or t.row + t.height > screen_height
+        ubyte least = 3
+        if t.frameless
+            least = 1
+        if t.width < least or t.height < least or t.col + t.width > screen_width or t.row + t.height > screen_height
             return false
-        t.saved = widget_open(style, t.title, (t as ^^ubyte) + offsetof(Terminal.col), keep)
         t.normal = style.color
+        if t.frameless {
+            t.saved = false
+            if keep
+                t.saved = save_rect(t.col, t.row, t.width, t.height)
+        } else
+            t.saved = widget_open(style, t.title, (t as ^^ubyte) + offsetof(Terminal.col), keep)
         t.shown = false
         t.focused = true
         term_load(t)
         term_reset()
+        if t.frameless
+            term_erase_rows(0, term_rows)
         term_store(t)
+        t.cols = term_cols
+        t.rows = term_rows
         term_cursor_show(t)
         return true
     }
@@ -267,10 +288,18 @@ uilib {
 
     sub term_load(^^Terminal t) {
         sys.memcopy(t, &term_now, sizeof(Terminal))
-        term_left = t.col + 1
-        term_top = t.row + 1
-        term_cols = t.width - 2
-        term_rows = t.height - 2
+        ubyte frame = term_frame(t)
+        term_left = t.col + frame
+        term_top = t.row + frame
+        term_cols = t.width - frame * 2
+        term_rows = t.height - frame * 2
+    }
+
+    ; the frame's cells on each side: 1, or 0 frameless
+    sub term_frame(^^Terminal t) -> ubyte {
+        if t.frameless
+            return 0
+        return 1
     }
 
     sub term_store(^^Terminal t) {
@@ -444,8 +473,9 @@ uilib {
     sub term_cursor_show(^^Terminal t) {
         if t.shown or not t.cursor or not t.focused
             return
-        t.shown_col = t.col + 1 + min(t.x, t.width - 3)
-        t.shown_row = t.row + 1 + t.y
+        ubyte frame = term_frame(t)
+        t.shown_col = t.col + frame + min(t.x, t.width - frame * 2 - 1)
+        t.shown_row = t.row + frame + t.y
         term_invert(t.shown_col, t.shown_row)
         t.shown = true
     }
@@ -581,10 +611,7 @@ uilib {
             $5b -> {                                ; [
                 term_now.state = TS_CSI
                 term_now.param = 0
-                term_now.params[0] = 0
-                term_now.params[1] = 0
-                term_now.params[2] = 0
-                term_now.params[3] = 0
+                sys.memset(&term_now.params, TERM_PARAMS, 0)
                 term_now.private = false
             }
             $5d -> term_now.state = TS_OSC          ; ]

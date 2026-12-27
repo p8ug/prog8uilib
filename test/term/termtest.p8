@@ -1,0 +1,110 @@
+%import textio
+%import conv
+%import uilib
+%import uilib_term
+%import emudbg
+%zeropage basicsafe
+
+; make test-term: the terminal (uilib_term.p8) on the X16's testbench,
+; which has no keyboard or display to drive, so the cells are read back:
+; a window with a frame and one without, the inside's size, the cursor's
+; cell, and escape sequences with more than four parameters.  Prints
+; "ok <name>" or "fail <name> <value>" for each (in ISO, on the host's
+; standard output), and "done" at the end; tools/termtest.sh checks them.
+main {
+    uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
+    uilib.Terminal term
+    ubyte failures = 0
+
+    sub start() {
+        uilib.init()
+        txt.cls()
+
+        ; with a frame: the text starts inside it
+        open(0, 0, 12, 5, false)
+        check(iso:"framed opens", uilib.term_open(&&term, &&style, false) as ubyte, 1)
+        check(iso:"framed cols", term.cols, 10)
+        check(iso:"framed rows", term.rows, 3)
+        uilib.term_print(&&term, iso:"ab")
+        check(iso:"framed text", uilib.get_char(1, 1), $01)
+        ; the cursor after it: the cell in reverse video
+        check(iso:"framed cursor", uilib.get_char(3, 1), $20 | uilib.REVERSE_BIT)
+        uilib.term_close(&&term)
+
+        ; without a frame: over all of the window, from its corner
+        txt.cls()
+        open(2, 3, 10, 3, true)
+        check(iso:"frameless opens", uilib.term_open(&&term, &&style, false) as ubyte, 1)
+        check(iso:"frameless cols", term.cols, 10)
+        check(iso:"frameless rows", term.rows, 3)
+        uilib.term_print(&&term, iso:"ab")
+        check(iso:"frameless text", uilib.get_char(2, 3), $01)
+        check(iso:"frameless cursor", uilib.get_char(4, 3), $20 | uilib.REVERSE_BIT)
+        ; the last line's last cell, and a scroll (without the focus: the
+        ; cursor waits on that cell, reversing it, until the next character)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, iso:"\x1b[3;10Hz")
+        check(iso:"frameless corner", uilib.get_char(11, 5), $1a)
+        uilib.term_print(&&term, iso:"\r\x0a")
+        check(iso:"frameless scroll", uilib.get_char(11, 4), $1a)
+        uilib.term_close(&&term)
+
+        ; the smallest windows
+        open(0, 0, 1, 1, true)
+        check(iso:"frameless 1x1", uilib.term_open(&&term, &&style, false) as ubyte, 1)
+        open(0, 0, 2, 2, false)
+        check(iso:"framed 2x2 refused", uilib.term_open(&&term, &&style, false) as ubyte, 0)
+
+        ; more than four parameters: reverse as the fifth; a colour after
+        ; 38;2;r;g;b (which takes five); twenty, which are more than are kept
+        txt.cls()
+        open(0, 0, 20, 3, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, iso:"\x1b[0;1;22;27;7mA\x1b[0m")
+        check(iso:"fifth parameter", uilib.get_char(0, 0), $41 | uilib.REVERSE_BIT)
+        uilib.term_print(&&term, iso:"\x1b[38;2;1;2;3;31mB\x1b[0m")
+        check(iso:"after 38;2;r;g;b", uilib.get_color(1, 0) & 15, uilib.COLOR_RED & 15)
+        uilib.term_print(&&term, iso:"\x1b[1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1;1mC")
+        check(iso:"twenty parameters", uilib.get_char(2, 0), $43)
+        uilib.term_print(&&term, iso:"\x1b[2;5HD")
+        check(iso:"and the next sequence", uilib.get_char(4, 1), $44)
+        uilib.term_close(&&term)
+
+        uilib.done()
+        if failures == 0
+            emudbg.console_write(iso:"done")
+        else
+            emudbg.console_write(iso:"failed")
+        emudbg.console_nl()
+        sys.poweroff_system()
+    }
+
+    sub open(ubyte col, ubyte row, ubyte width, ubyte height, bool frameless) {
+        term.title = uilib.NULL
+        term.col = col
+        term.row = row
+        term.width = width
+        term.height = height
+        term.mode = uilib.TERM_ANSI
+        term.frameless = frameless
+    }
+
+    ; the wanted cells are screen codes of the lowercase set: a is $01, A $41
+    sub check(str name, ubyte got, ubyte wanted) {
+        if got == wanted
+            emudbg.console_write(iso:"ok ")
+        else {
+            emudbg.console_write(iso:"fail ")
+            failures++
+        }
+        emudbg.console_write(name)
+        if got != wanted {
+            emudbg.console_write(iso:" ")
+            emudbg.console_write(conv.str_ubhex(got))
+            emudbg.console_write(iso:" not ")
+            emudbg.console_write(conv.str_ubhex(wanted))
+        }
+        emudbg.console_nl()
+    }
+}

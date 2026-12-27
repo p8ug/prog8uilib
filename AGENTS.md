@@ -247,6 +247,9 @@ After a change, run `make check`, `make` and `make test`: the scripts in
 `test/` (`test/<demo>.uictl`) typed into the C64 and C64 REU builds of
 their demos in VICE by `tools/uictl.py` (the README's "Testing with
 uictl"; the same script commands as nk's `nkctl.py`).  After a change to
+the terminal (`uilib_term`) also run `make test-term`
+(`tools/termtest.sh`: `test/term/termtest.p8` on the X16's testbench,
+the cells read back: frames, sizes, parameters).  After a change to
 the editor's file reading or writing also run `make test-files`
 (`tools/filetest.sh`: line ends and the character set, on the X16's
 testbench).  After a change for the MEGA65 also run `make test-m65`:

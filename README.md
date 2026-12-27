@@ -590,6 +590,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
     term.width = 40
     term.height = 24
     term.mode = uilib.TERM_ANSI         ; or uilib.TERM_PETSCII
+    term.frameless = false              ; true: no frame, the text over all of it
     void uilib.term_open(&&term, &&style, false)    ; false: keep nothing under it
     repeat {
         if received()
@@ -601,7 +602,7 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
 
 | Routine | What it does |
 |---|---|
-| `term_open(&&t, &&style, keep)` | draws the window, empty; false when it is not on the screen as a whole |
+| `term_open(&&t, &&style, keep)` | draws the window, empty; false when it is not on the screen as a whole, or under 3x3 (1x1 frameless) |
 | `term_write(&&t, bytes, count)`, `term_print(&&t, text)` | shows bytes that came from the other end |
 | `term_key(&&t, key)` | the bytes a key sends, in the terminal's character set |
 | `term_focus(&&t, focused)` | shows or hides the cursor, when the focus moves to another widget |
@@ -629,6 +630,14 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   page 437 yet).  A program's own strings for the terminal are `iso:` or
   `petscii:` strings, with LF as `\x0a` (`p8c` makes `\n` the machine's
   new line, 13 on a Commodore, in an `iso:` string too).
+- **Without a frame** (`frameless`) the text fills the window from
+  `col`, `row`: a full-screen terminal of 40 or 80 columns, as hosts lay
+  out for.  The title is not drawn.  After `term_open()`, `t.cols` and
+  `t.rows` are the inside's size (the window's, less the frame), the
+  size to tell a telnet host.
+- **Parameters**: an escape sequence keeps sixteen (`TERM_PARAMS`), the
+  rest are dropped.  A colour of 256 (`38;5;n`) or of red, green and blue
+  (`38;2;r;g;b`, and `48`'s) is skipped, with its numbers.
 - **The cursor** is the cell under it in reverse video.  The window has
   to be on the screen as a whole, and keeps nothing of what scrolls out
   of it.  The C64 and C128 scroll it a row at a time in their screen

@@ -30,6 +30,8 @@
 #               rp6502-emu (tools/uictl.py rp6502)
 # test-files:   the editor reading and writing files (line ends, the
 #               character set) on the X16's testbench (tools/filetest.sh)
+# test-term:    the terminal's cells read back on the X16's testbench
+#               (tools/termtest.sh)
 # clean:        removes everything in build/
 #
 
@@ -216,6 +218,9 @@ PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
 test-files:
 	tools/filetest.sh
 
+test-term:
+	tools/termtest.sh
+
 check-hl:
 	$(PCC) -check -srcdirs $(HL_SRCDIR):$(c64_SRCDIRS) -target c64 demo/edit.p8 && \
 	$(PCC) -check -srcdirs $(HL_SRCDIR)/cx16:$(CURDIR)/demo/edit-cx16:$(HL_SRCDIR):$(cx16_SRCDIRS) -target cx16 -encoding iso demo/edit.p8
@@ -223,7 +228,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -fsroot build -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files emu-cx16iso clean disk test test-plus4 test-f256 test-f256-one test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files test-term emu-cx16iso clean disk test test-plus4 test-f256 test-f256-one test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 

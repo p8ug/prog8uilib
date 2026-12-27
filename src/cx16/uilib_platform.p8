@@ -43,6 +43,46 @@ uilib {
     ; the background too
     alias restore_cell = txt.setcc2
 
+    ; count cells of a row, characters and colours, to the same columns of
+    ; another row: VERA's two data ports, one reading and one writing, two
+    ; bytes a cell (the text matrix has 256 bytes a row)
+    sub copy_cells(ubyte col, ubyte from_row, ubyte to_row, ubyte count) {
+        if count == 0
+            return
+        %asm {{
+            lda  p8v_col
+            asl  a
+            sta  P8ZP_SCRATCH_B1        ; the column's byte in the row
+            stz  cx16.VERA_CTRL         ; data port 0: the row read
+            lda  #%00010000 | txt.VERA_TEXTMATRIX>>16
+            sta  cx16.VERA_ADDR_H
+            lda  P8ZP_SCRATCH_B1
+            sta  cx16.VERA_ADDR_L
+            lda  p8v_from_row
+            clc
+            adc  #>txt.VERA_TEXTMATRIX
+            sta  cx16.VERA_ADDR_M
+            lda  #1
+            sta  cx16.VERA_CTRL         ; data port 1: the row written
+            lda  #%00010000 | txt.VERA_TEXTMATRIX>>16
+            sta  cx16.VERA_ADDR_H
+            lda  P8ZP_SCRATCH_B1
+            sta  cx16.VERA_ADDR_L
+            lda  p8v_to_row
+            clc
+            adc  #>txt.VERA_TEXTMATRIX
+            sta  cx16.VERA_ADDR_M
+            ldx  p8v_count
+-           lda  cx16.VERA_DATA0
+            sta  cx16.VERA_DATA1
+            lda  cx16.VERA_DATA0
+            sta  cx16.VERA_DATA1
+            dex
+            bne  -
+            stz  cx16.VERA_CTRL
+        }}
+    }
+
     ; the modifier keys held now, as MOD_ bits: the KERNAL gives shift, Alt
     ; (in C='s bit) and Ctrl in the same bits
     sub key_modifiers() -> ubyte {

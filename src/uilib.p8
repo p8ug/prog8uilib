@@ -31,6 +31,10 @@
 ;                                     put() has them) on the screen
 ;   restore_cell(col, row, char, c)   puts back a character and the colour
 ;                                     that get_color() gave for it
+;   copy_cells(col, from, to, count)  copies count cells of row from,
+;                                     characters and colours, to the same
+;                                     columns of row to (the terminal's
+;                                     scroll): as quick as the machine can
 ;   ISO                               true when the strings and the screen
 ;                                     are ISO (the F256; the X16 built with
 ;                                     -encoding iso), false for PETSCII

@@ -640,9 +640,12 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   (`38;2;r;g;b`, and `48`'s) is skipped, with its numbers.
 - **The cursor** is the cell under it in reverse video.  The window has
   to be on the screen as a whole, and keeps nothing of what scrolls out
-  of it.  The C64 and C128 scroll it a row at a time in their screen
-  memory; the others a cell at a time, which on the Picocomputer (through
-  the RIA) takes a moment for a whole window.
+  of it.  It scrolls a row at a time with the platform's `copy_cells()`:
+  in screen memory on the C64, the C128 and the Plus/4, with VERA's two
+  data ports on the X16, the RIA's two ports on the Picocomputer, the
+  text and colour pages on the F256; a cell at a time on the others.  A
+  scroll of a full 80x60 window on the X16 takes about 132,000 cycles
+  (60 a second; `make bench-term`), of 40x23 on the C64 2.7 jiffies.
 - **Sizes** on the C64: about 4 KB, of which ANSI is 1.9 KB and PETSCII
   340 bytes; `USE_TERM_ANSI` or `USE_TERM_PETSCII` off leaves one out.
 

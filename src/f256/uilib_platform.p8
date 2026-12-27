@@ -287,6 +287,20 @@ uilib {
 
     ; a cell's character and colour, and the screen's size
     alias get_char = txt.getchr
+
+    ; count cells of a row, characters and colours, to the same columns of
+    ; another row: a copy of memory with the text (I/O page 2) and then the
+    ; colours (page 3) at $c000, a row screen_width bytes
+    sub copy_cells(ubyte col, ubyte from_row, ubyte to_row, ubyte count) {
+        uword from_at = f256.Screen + (from_row as uword) * screen_width + col
+        uword to_at = f256.Screen + (to_row as uword) * screen_width + col
+        ubyte mapped = f256.io_ctrl
+        f256.io_ctrl = 2
+        sys.memcopy(from_at, to_at, count)
+        f256.io_ctrl = 3
+        sys.memcopy(from_at, to_at, count)
+        f256.io_ctrl = mapped
+    }
     alias get_color = txt.getclr
     alias text_columns = txt.width
     alias text_rows = txt.height

@@ -171,6 +171,18 @@ uilib {
         return rp6502.ria_rw0
     }
 
+    ; count cells of a row, characters and colours, to the same columns of
+    ; another row: the RIA's two ports, one reading and one writing
+    sub copy_cells(ubyte col, ubyte from_row, ubyte to_row, ubyte count) {
+        cell_at(col, from_row)
+        rp6502.ria_step1 = 1
+        rp6502.ria_addr1 = screen_xram + ((to_row as uword) * COLUMNS + col) * 2
+        repeat count {
+            rp6502.ria_rw1 = rp6502.ria_rw0
+            rp6502.ria_rw1 = rp6502.ria_rw0
+        }
+    }
+
     ; the screen's size
     sub text_columns() -> ubyte {
         return COLUMNS

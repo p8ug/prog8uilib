@@ -407,20 +407,7 @@ uilib {
 
     ; a line of the window, its characters and colours, to another line
     sub term_copy_row(ubyte source, ubyte target) {
-        ubyte from_row = term_top + source
-        ubyte to_row = term_top + target
-        if SCREEN_IN_MEMORY {
-            uword from_at = (from_row as uword) * screen_width + term_left
-            uword to_at = (to_row as uword) * screen_width + term_left
-            sys.memcopy(SCREEN_RAM + from_at, SCREEN_RAM + to_at, term_cols)
-            sys.memcopy(COLOR_RAM + from_at, COLOR_RAM + to_at, term_cols)
-        } else {
-            ubyte col = term_left
-            repeat term_cols {
-                restore_cell(col, to_row, get_char(col, from_row), get_color(col, from_row))
-                col++
-            }
-        }
+        copy_cells(term_left, term_top + source, term_top + target, term_cols)
     }
 
     ; a cell of the cursor's line to another column of it

@@ -615,11 +615,13 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   Page Up, Page Down and `KEY_BOTTOM`, which PETSCII has not, send nothing.
 - **ANSI**: CR, LF, BS and Tab; `ESC [` with `A`-`G`, `H`, `f`, `d`
   (the cursor), `J`, `K`, `X` (erasing), `L`, `M` (lines in and out), `@`,
-  `P` (characters in and out), `s`, `u`, `m` (bold, reverse, the eight
-  colours and the bright ones) and `?25h`/`?25l` (the cursor); `ESC 7`,
-  `8`, `D`, `M`, `E` and `c`.  The rest is read and left out: the
-  background's colours (a Commodore screen has none per cell), scrolling
-  regions, the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
+  `P` (characters in and out), `S`, `T` (scrolling up and down), `r`
+  (the scrolling region: LF, `ESC D`, `ESC E`, `ESC M`, `L`, `M`, `S` and
+  `T` scroll only its lines; `ESC [ r` and `ESC c` make it the whole
+  window again), `s`, `u`, `m` (bold, reverse, the eight colours and the
+  bright ones) and `?25h`/`?25l` (the cursor); `ESC 7`, `8`, `D`, `M`,
+  `E` and `c`.  The rest is read and left out: the background's colours
+  (a Commodore screen has none per cell), the character sets.  Return sends CR, DEL BS, STOP/ESC ESC,
   the cursor keys, Home, End, Insert, Page Up and Page Down and F1 to F8
   a VT220's sequences, and CTRL with a letter its control code.
 - **The character sets** are converted, whatever the program's is: ANSI's

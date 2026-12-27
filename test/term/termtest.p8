@@ -71,6 +71,8 @@ main {
         check(iso:"and the next sequence", uilib.get_char(4, 1), $44)
         uilib.term_close(&&term)
 
+        regions()
+
         uilib.done()
         if failures == 0
             emudbg.console_write(iso:"done")
@@ -78,6 +80,84 @@ main {
             emudbg.console_write(iso:"failed")
         emudbg.console_nl()
         sys.poweroff_system()
+    }
+
+    ; the scrolling region (ESC [ t;b r): lines a to e in a window of five,
+    ; the region lines 2 to 4
+    sub regions() {
+        txt.cls()
+        open(0, 0, 4, 5, true)
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        lines()
+        ; a line feed on the region's last line scrolls only the region
+        uilib.term_print(&&term, iso:"\x1b[2;4r\x1b[4;1H\x0a")
+        column(iso:"region lf", iso:"acd e")
+        ; ESC M on its first line scrolls it down
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[2;1H\x1bM")
+        column(iso:"region esc m", iso:"a bce")
+        ; L and M from the cursor's line to the region's last
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[3;1H\x1b[L")
+        column(iso:"region insert line", iso:"ab ce")
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[3;1H\x1b[M")
+        column(iso:"region delete line", iso:"abd e")
+        ; outside the region L does nothing
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[5;1H\x1b[L")
+        column(iso:"insert line below the region", iso:"abcde")
+        ; S and T scroll the region
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[2S")
+        column(iso:"region scroll up", iso:"ad  e")
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[T")
+        column(iso:"region scroll down", iso:"a bce")
+        ; ESC [ r makes the window the region again
+        lines()
+        uilib.term_print(&&term, iso:"\x1b[r\x1b[5;1H\x0a")
+        column(iso:"region reset", iso:"bcde ")
+        uilib.term_close(&&term)
+    }
+
+    ; the window's first column: lines a to e (with the region kept)
+    sub lines() {
+        uilib.term_print(&&term, iso:"\x1b[1;1Ha\x1b[2;1Hb\x1b[3;1Hc\x1b[4;1Hd\x1b[5;1He")
+    }
+
+    ; the first column of the window's five lines, as letters (a space
+    ; for an empty cell)
+    sub column(str name, str wanted) {
+        ubyte[6] got
+        ubyte r
+        for r in 0 to 4 {
+            ubyte c = uilib.get_char(0, r)
+            if c >= 1 and c <= 26
+                got[r] = c + $60
+            else
+                got[r] = $20
+        }
+        got[5] = 0
+        check_text(name, &got, wanted)
+    }
+
+    sub check_text(str name, str got, str wanted) {
+        if strings.compare(got, wanted) == 0
+            emudbg.console_write(iso:"ok ")
+        else {
+            emudbg.console_write(iso:"fail ")
+            failures++
+        }
+        emudbg.console_write(name)
+        if strings.compare(got, wanted) != 0 {
+            emudbg.console_write(iso:" ")
+            emudbg.console_write(got)
+            emudbg.console_write(iso:" not ")
+            emudbg.console_write(wanted)
+        }
+        emudbg.console_nl()
     }
 
     sub open(ubyte col, ubyte row, ubyte width, ubyte height, bool frameless) {

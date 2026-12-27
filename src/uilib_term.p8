@@ -27,9 +27,10 @@
 ; CLR, DEL and INST, and Return (which also ends reverse).  The others
 ; ($0e, $8e ...) are left out.
 ; ANSI: CR, LF, BS, Tab; ESC [ with A-G, H, f, d, J, K, L, M, @, P, X,
-; s, u, m (bold, reverse, the eight colours and the bright ones; not the
-; background's, which a Commodore screen has not per cell) and ?25 h/l
-; (the cursor); ESC 7, 8, D, M, E and c.  The rest is read and left out.
+; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
+; colours and the bright ones; not the background's, which a Commodore
+; screen has not per cell) and ?25 h/l (the cursor); ESC 7, 8, D, M, E
+; and c.  The rest is read and left out.
 ;
 ; The window has to be on the screen, as a whole; it does not keep what
 ; scrolls out of it.  uilib_features.USE_TERM_ANSI and USE_TERM_PETSCII
@@ -58,6 +59,8 @@ uilib {
         bool rev
         bool bold
         ubyte fg            ; ANSI's colour, 0-15, or TERM_DEFAULT
+        ubyte region_top    ; the scrolling region (ESC [ t;b r): its first
+        ubyte region_bottom ; and last line, in the inside
         ubyte saved_x       ; ESC 7, ESC [ s
         ubyte saved_y
         ubyte state         ; the escape sequence read so far (TS_)
@@ -318,6 +321,8 @@ uilib {
         term_now.fg = TERM_DEFAULT
         term_now.state = TS_TEXT
         term_now.cursor = true
+        term_now.region_top = 0
+        term_now.region_bottom = term_rows - 1
     }
 
     sub term_byte(ubyte b) {
@@ -377,17 +382,29 @@ uilib {
     }
 
     ; the cursor a line down; at the last line the lines scroll up
+    ; the cursor a line down; on the scrolling region's last line the
+    ; region scrolls up instead (below the region the cursor stops at the
+    ; window's last line)
     sub term_down() {
-        if term_now.y + 1 < term_rows
+        if term_now.y == term_now.region_bottom
+            term_scroll(term_now.region_top, false)
+        else if term_now.y + 1 < term_rows
             term_now.y++
-        else
-            term_scroll(0, false)
     }
 
-    ; the lines from first on scroll a line up (down: down), and the line
-    ; left free is cleared
+    ; the cursor a line up; on the scrolling region's first line the region
+    ; scrolls down instead
+    sub term_up() {
+        if term_now.y == term_now.region_top
+            term_scroll(term_now.region_top, true)
+        else if term_now.y != 0
+            term_now.y--
+    }
+
+    ; the lines from first to the scrolling region's last scroll a line up
+    ; (down: down), and the line left free is cleared
     sub term_scroll(ubyte first, bool down) {
-        ubyte last = term_rows - 1
+        ubyte last = term_now.region_bottom
         if down {
             ubyte r = last
             while r > first {
@@ -610,12 +627,7 @@ uilib {
                 term_now.x = 0
                 term_down()
             }
-            $4d -> {                                ; M
-                if term_now.y != 0
-                    term_now.y--
-                else
-                    term_scroll(0, true)
-            }
+            $4d -> term_up()                        ; M
             $63 -> {                                ; c
                 term_reset()
                 term_erase_rows(0, term_rows)
@@ -711,9 +723,28 @@ uilib {
                 }
             }
             $4c, $4d -> {                                       ; L M: insert, delete lines
-                repeat min(n, term_rows - y)
-                    term_scroll(y, final == $4c)
+                ; (in the scrolling region, from the cursor's line down)
+                if y >= term_now.region_top and y <= term_now.region_bottom {
+                    repeat min(n, term_now.region_bottom - y + 1)
+                        term_scroll(y, final == $4c)
+                }
                 term_now.x = 0
+            }
+            $53, $54 -> {                                       ; S T: scroll up, down
+                if not term_now.private {
+                    repeat min(n, term_now.region_bottom - term_now.region_top + 1)
+                        term_scroll(term_now.region_top, final == $54)
+                }
+            }
+            $72 -> {                                            ; r: the scrolling region
+                ubyte top = term_arg(0, 1) - 1
+                ubyte bottom = min(term_arg(1, term_rows), term_rows) - 1
+                if not term_now.private and top < bottom {
+                    term_now.region_top = top
+                    term_now.region_bottom = bottom
+                    term_now.x = 0
+                    term_now.y = 0
+                }
             }
             $40 -> term_shift(n, true)                          ; @: insert characters
             $50 -> term_shift(n, false)                         ; P: delete characters

@@ -610,7 +610,8 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
 
 - **PETSCII**: the colour codes, reverse on and off, the cursor keys,
   Home, CLR, DEL and INST, and Return (which also ends reverse).  The
-  keys are sent as they are: uilib's `KEY_` codes are PETSCII's.
+  keys are sent as they are (uilib's `KEY_` codes are PETSCII's), but End,
+  Page Up, Page Down and `KEY_BOTTOM`, which PETSCII has not, send nothing.
 - **ANSI**: CR, LF, BS and Tab; `ESC [` with `A`-`G`, `H`, `f`, `d`
   (the cursor), `J`, `K`, `X` (erasing), `L`, `M` (lines in and out), `@`,
   `P` (characters in and out), `s`, `u`, `m` (bold, reverse, the eight

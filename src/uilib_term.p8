@@ -171,8 +171,8 @@ uilib {
     ; by the next call).  ANSI: Return is CR, DEL is BS, STOP/ESC is ESC,
     ; the cursor keys, Home, End, Insert, Page Up and Down and F1 to F8 are
     ; a VT220's sequences, and CTRL with a letter is its control code.
-    ; PETSCII: the key itself, which is PETSCII's code (End and Page Up and
-    ; Down are left out); CTRL with a letter too.
+    ; PETSCII: the key itself, which is PETSCII's code (End, Page Up and
+    ; Down and KEY_BOTTOM are left out); CTRL with a letter too.
     str term_sent = "??????"
 
     sub term_key(^^Terminal t, ubyte key) -> str {
@@ -194,7 +194,7 @@ uilib {
         if is_command_key()
             return term_sent
         if not term_ansi(t.mode) {
-            if key != KEY_END and key != KEY_PAGE_UP and key != KEY_PAGE_DOWN
+            if key != KEY_END and key != KEY_PAGE_UP and key != KEY_PAGE_DOWN and key != KEY_BOTTOM
                 void term_sent1(key)
             return term_sent
         }

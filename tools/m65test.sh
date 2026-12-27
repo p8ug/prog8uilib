@@ -20,6 +20,19 @@ XMEGA65=${XMEGA65:-xmega65}
 HERE=$(dirname "$0")
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/m65test.XXXXXX")
 
+# disk images (-8 build/x.d81) are copies: what a script saves on them
+# does not stay in build/
+for arg in "$@"; do
+    shift
+    case "$arg" in
+    *.d64|*.d71|*.d81)
+        cp "$arg" "$DIR/"
+        arg="$DIR/$(basename "$arg")"
+        ;;
+    esac
+    set -- "$@" "$arg"
+done
+
 "$XMEGA65" -headless -besure -model 5 -videostd 1 -prgmode 65 \
     -uartmon "$DIR/monitor" "$@" -prg "$PROG" > "$DIR/xemu.log" 2>&1 &
 XEMU=$!

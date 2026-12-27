@@ -44,6 +44,7 @@ uilib {
     ubyte read_file_status
     ; read_file_open() opened the file and made it the input
     bool read_file_opened
+    const ubyte READ_STATUS_CHANNEL = 14
 
     ; reads up to count bytes of the open file into bytes; returns how many
     ; (0 and READ_ERROR when it could not be opened)
@@ -180,12 +181,25 @@ uilib {
     ; READST does, in read_file_bytes().
     sub read_file_open(str name) {
         read_file_opened = false
+        ; (closing the command channel closes all of the drive's files, so
+        ; it stays open as long as the file)
+        cbm.SETNAM(0, name)
+        cbm.SETLFS(READ_STATUS_CHANNEL, diskio.drivenumber, 15)
+        void cbm.OPEN()
         cbm.SETNAM(strings.length(name), name)
         cbm.SETLFS(READ_FILE_CHANNEL, diskio.drivenumber, 2)
         void cbm.OPEN()
         if_cs
             return
-        if diskio.status_code() != 0
+        ; the status, from the channel opened before the file
+        void cbm.CHKIN(READ_STATUS_CHANNEL)
+        bool found = cbm.CHRIN() == '0'
+        if cbm.CHRIN() != '0'
+            found = false
+        while cbm.READST() == 0
+            void cbm.CHRIN()
+        cbm.CLRCHN()
+        if not found
             return
         void cbm.CHKIN(READ_FILE_CHANNEL)
         read_file_opened = true
@@ -193,6 +207,7 @@ uilib {
 
     sub read_file_close() {
         cbm.CLOSE(READ_FILE_CHANNEL)
+        cbm.CLOSE(READ_STATUS_CHANNEL)
         cbm.CLRCHN()
         read_file_opened = false
     }

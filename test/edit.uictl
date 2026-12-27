@@ -1,6 +1,6 @@
 # make test-c64 DEMO=edit: typing, DEL, undo and redo (C=-Z), the
 # position, Tab and shift-Tab, selecting and the clipboard, find (C=-F, C=-G, C=-H), replace (C=-R), go to line (C=-L), a new text
-# (F7), and C=-Q with
+# (F7), a file saved (F5) and opened again (F1), and C=-Q with
 # changes, which asks before it ends
 wait f1 open
 line Hello world
@@ -179,6 +179,22 @@ pc key ctrl-home
 pc wait 1:1 
 pc key ctrl-end
 pc wait 2:7 
+# a file that is there: saved (F5, Save as), a new text (F7), and opened
+# again (F1: the list is sorted, zz is its last name); then a change
+key f5
+wait Save as
+type zz
+key return
+wait saved
+key f7
+wait new text
+key f1
+wait zz
+key down down down down down down down down down down
+key return
+wait yzb cd
+expect ax
+type q
 # C=-Q asks about the changes; D discards them and the program ends
 key c=-q
 wait Save the changes

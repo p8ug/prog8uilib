@@ -23,10 +23,20 @@ MODEL=${MODEL:-ntsc}
 KIND=${KIND:-c64}
 HERE=$(dirname "$0")
 
+# the disk image is a copy: what a script saves on it (the editor's
+# script saves a file and opens it again) does not stay in build/
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/uitest.XXXXXX")
+case "$PROG" in
+*.d64|*.d71|*.d81)
+    cp "$PROG" "$DIR/"
+    PROG="$DIR/$(basename "$PROG")"
+    ;;
+esac
+
 "$X64" -default -keymap 1 -model "$MODEL" -warp \
     -binarymonitor -binarymonitoraddress "ip4://127.0.0.1:$PORT" \
     "$@" -autostartprgmode 1 -autostart "$PROG" > /dev/null 2>&1 &
 VICE=$!
-trap 'kill $VICE 2>/dev/null' EXIT INT TERM
+trap 'kill $VICE 2>/dev/null; rm -rf "$DIR"' EXIT INT TERM
 
 python3 "$HERE/uictl.py" vice --kind "$KIND" --port "$PORT" --timeout "$TIMEOUT" "$SCRIPT"

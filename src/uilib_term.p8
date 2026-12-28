@@ -249,7 +249,7 @@ uilib {
     ; where cells have a background: the colour (a colour byte, as
     ; term_colors's) for text whose own is the window's background's, on
     ; that background, where it would not be seen; TERM_DEFAULT for none
-    ; (it stays so).  From the next ESC [ ... m.
+    ; (it stays so).  From the next ESC [ ... m or PETSCII colour code.
     ubyte term_instead = TERM_DEFAULT
     ubyte[16] term_ansi_colors = [0, 2, 5, 8, 6, 4, 3, 15, 11, 10, 13, 7, 14, 4, 3, 1]
 
@@ -939,6 +939,9 @@ uilib {
                 for i in 0 to len(term_petscii_colors) - 1 {
                     if term_petscii_colors[i] == b {
                         term_now.color = term_colors[i]
+                        ; (as in term_sgr(): not seen on the background)
+                        if HAS_CELL_BACKGROUND and term_instead != TERM_DEFAULT and ink_of(term_now.color) == term_now.paper
+                            term_now.color = term_instead
                         return
                     }
                 }

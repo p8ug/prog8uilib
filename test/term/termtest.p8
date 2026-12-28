@@ -434,6 +434,22 @@ main {
         uilib.term_print(&&term, "\x0e")
         check(iso:"lowercase again", term.upper as ubyte, 0)
         check(iso:"lowercase changed", term.charset_changed as ubyte, 1)
+        ; a colour code of the window's background's colour: as it is, or
+        ; the program's term_instead
+        ubyte code = 0
+        ubyte k
+        for k in 0 to len(uilib.term_petscii_colors) - 1 {
+            if uilib.term_colors[k] == term.paper
+                code = uilib.term_petscii_colors[k]
+        }
+        ubyte[4] seq = [$13, 0, 'x', 0]
+        seq[1] = code
+        uilib.term_print(&&term, &seq)
+        check(iso:"petscii: the background's colour", uilib.get_color(0, 0) & 15, term.paper)
+        uilib.term_instead = uilib.COLOR_DARK_GRAY
+        uilib.term_print(&&term, &seq)
+        check(iso:"petscii: term_instead", uilib.get_color(0, 0) & 15, uilib.COLOR_DARK_GRAY)
+        uilib.term_instead = uilib.TERM_DEFAULT
         ; C= and a letter: its graphics character, with cbm_graphics
         uilib.key_mods = uilib.MOD_CBM
         check(iso:"c= a without cbm_graphics: nothing", uilib.term_key(&&term, 'a')[0], 0)

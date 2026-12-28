@@ -85,6 +85,11 @@ uilib {
         return color & $0f
     }
 
+    ; the graphics character of C= and a letter: none here
+    sub cbm_graphic(ubyte key) -> ubyte {
+        return 0
+    }
+
     ; the save stack's memory is always there
     sub save_ram(bool on) {
         return

@@ -30,8 +30,13 @@
 ; program's (Terminal.glyphs).
 ;
 ; PETSCII: the colour codes, reverse on and off, the cursor keys, Home,
-; CLR, DEL and INST, and Return (which also ends reverse).  The others
-; ($0e, $8e ...) are left out.
+; CLR, DEL and INST, and Return (which also ends reverse).  After a line's
+; last column the cursor moves as the KERNAL's does: left, DEL, right, up
+; and down from the next line's start, Return and a character once.  $0e
+; and $8e (the lowercase and the uppercase set) set Terminal.upper and
+; charset_changed: the program switches the screen's set (txt.uppercase(),
+; txt.lowercase()) and back to its own while a menu is up.  The others
+; ($08, $09 ...) are left out.
 ; ANSI: CR, LF, BS, Tab; ESC [ with A-G, H, f, d, J, K, L, M, @, P, X,
 ; S, T, r (the scrolling region), s, u, m (bold, reverse, the eight
 ; colours and the bright ones, and the backgrounds where cells have them
@@ -65,6 +70,8 @@ uilib {
                             ; TERM_CP437 (code page 437, as BBSes send)
         bool del_7f         ; ANSI: DEL sends $7f (linux's kbs), not BS
         bool meta           ; ANSI: C= (Alt) with a key sends ESC and the key
+        bool cbm_graphics   ; PETSCII: C= with a letter sends its graphics
+                            ; character, as a Commodore's keyboard types it
         ^^ubyte glyphs      ; the lines' and blocks' screen codes, TERM_GLYPHS + 1
                             ; of them (G_ order); NULL for the platform's
         ; (the rest is the terminal's: term_open() sets it)
@@ -113,6 +120,10 @@ uilib {
         ubyte shown_row
         bool saved          ; term_open() kept the screen under it
         bool bell           ; a BEL came: the program's to sound, and to clear
+        bool upper          ; PETSCII: the other end chose the uppercase set
+                            ; ($8e), not the lowercase ($0e)
+        bool charset_changed ; upper changed: the program's to switch the
+                            ; screen's set, and to clear
     }
 
     const ubyte TERM_DEFAULT = 255
@@ -338,7 +349,8 @@ uilib {
     ; the cursor keys, Home, End, Insert, Page Up and Down and F1 to F8 are
     ; a VT220's sequences, and CTRL with a letter is its control code.
     ; PETSCII: the key itself, which is PETSCII's code (End, Page Up and
-    ; Down and KEY_BOTTOM are left out); CTRL with a letter too.
+    ; Down and KEY_BOTTOM are left out); CTRL with a letter too, and C= with
+    ; one its graphics character with Terminal.cbm_graphics.
     str term_sent = "??????"
 
     sub term_key(^^Terminal t, ubyte key) -> str {
@@ -349,6 +361,12 @@ uilib {
         ubyte letter = key & $1f
         if key_mods & MOD_CTRL != 0 and letter >= 1 and letter <= 26 and key & $40 != 0
             return term_sent1(letter)
+        ; C= and a letter: its graphics character
+        if t.cbm_graphics and not term_ansi(t.mode) {
+            ubyte graphic = cbm_graphic(key)
+            if graphic != 0
+                return term_sent1(graphic)
+        }
         if is_printable(key) {
             if term_ansi(t.mode) {
                 key = term_ascii_key(key)
@@ -569,6 +587,7 @@ uilib {
         term_now.region_top = 0
         term_now.region_bottom = term_rows - 1
         term_now.bell = false
+        term_set_upper(false)
         term_now.has_last = false
         term_now.g0_dec = false
         term_now.g1_dec = false
@@ -858,27 +877,42 @@ uilib {
                 term_down()
                 term_now.rev = false
             }
-            $11 -> term_down()
+            ; (after a line's last column, as the KERNAL: from the next line's
+            ; start, but down and Return only once)
+            $11 -> {
+                if term_now.x >= term_cols
+                    term_now.x = 0
+                term_down()
+            }
             $91 -> {
-                if term_now.y != 0
+                if term_now.x >= term_cols
+                    term_now.x = 0
+                else if term_now.y != 0
                     term_now.y--
             }
             $1d -> {
-                term_now.x = term_col() + 1
+                if term_now.x >= term_cols {
+                    term_now.x = 0
+                    term_down()
+                }
+                term_now.x++
                 if term_now.x == term_cols {
                     term_now.x = 0
                     term_down()
                 }
             }
             $9d -> {
-                term_now.x = term_col()
-                if term_now.x != 0
+                if term_now.x >= term_cols
+                    term_now.x = term_cols - 1
+                else if term_now.x != 0
                     term_now.x--
                 else if term_now.y != 0 {
                     term_now.y--
                     term_now.x = term_cols - 1
                 }
             }
+            $0e -> term_set_upper(false)
+            $8e -> term_set_upper(true)
             $13 -> {
                 term_now.x = 0
                 term_now.y = 0
@@ -891,8 +925,10 @@ uilib {
             $12 -> term_now.rev = true
             $92 -> term_now.rev = false
             $14 -> {
-                term_now.x = term_col()
-                if term_now.x != 0 {
+                if term_now.x >= term_cols {
+                    term_now.x = term_cols - 1
+                    term_shift(1, false)
+                } else if term_now.x != 0 {
                     term_now.x--
                     term_shift(1, false)
                 }
@@ -907,6 +943,14 @@ uilib {
                     }
                 }
             }
+        }
+    }
+
+    ; PETSCII's character set, $0e (lowercase) or $8e (uppercase)
+    sub term_set_upper(bool upper) {
+        if term_now.upper != upper {
+            term_now.upper = upper
+            term_now.charset_changed = true
         }
     }
 

@@ -83,6 +83,7 @@ main {
         accents()
         backgrounds()
         cell_background()
+        petscii_wrap()
 
         uilib.done()
         if failures == 0
@@ -401,6 +402,50 @@ main {
         uilib.term_close(&&term)
     }
 
+    ; PETSCII after a line's last column, as the C64's KERNAL (tried in
+    ; VICE): left, DEL, right, up and down from the next line's start,
+    ; Return once; $0e and $8e; C= and a letter
+    sub petscii_wrap() {
+        txt.cls()
+        open(0, 0, 10, 4, true)
+        term.mode = uilib.TERM_PETSCII
+        void uilib.term_open(&&term, &&style, false)
+        uilib.term_focus(&&term, false)
+        uilib.term_print(&&term, "\x93aaaaaaaaaa\x9db")
+        check(iso:"left after the last column", uilib.get_char(9, 0), $02)
+        uilib.term_print(&&term, "\x93aaaaaaaaaa\x14c")
+        check(iso:"del after the last column", uilib.get_char(9, 0), $03)
+        uilib.term_print(&&term, "\x93aaaaaaaaaa\x1dd")
+        check(iso:"right after the last column", uilib.get_char(1, 1), $04)
+        uilib.term_print(&&term, "\x93aaaaaaaaaa\x11e")
+        check(iso:"down after the last column", uilib.get_char(0, 1), $05)
+        uilib.term_print(&&term, "\x93\x11aaaaaaaaaa\x91f")
+        check(iso:"up after the last column", uilib.get_char(0, 1), $06)
+        uilib.term_print(&&term, "\x93aaaaaaaaaa\x0dg")
+        check(iso:"return after the last column", uilib.get_char(0, 1), $07)
+        ; the character sets
+        check(iso:"lowercase", term.upper as ubyte, 0)
+        uilib.term_print(&&term, "\x8e")
+        check(iso:"uppercase", term.upper as ubyte, 1)
+        check(iso:"uppercase changed", term.charset_changed as ubyte, 1)
+        term.charset_changed = false
+        uilib.term_print(&&term, "\x8e")
+        check(iso:"uppercase again", term.charset_changed as ubyte, 0)
+        uilib.term_print(&&term, "\x0e")
+        check(iso:"lowercase again", term.upper as ubyte, 0)
+        check(iso:"lowercase changed", term.charset_changed as ubyte, 1)
+        ; C= and a letter: its graphics character, with cbm_graphics
+        uilib.key_mods = uilib.MOD_CBM
+        check(iso:"c= a without cbm_graphics: nothing", uilib.term_key(&&term, 'a')[0], 0)
+        term.cbm_graphics = true
+        check(iso:"c= a", uilib.term_key(&&term, 'a')[0], $b0)
+        check(iso:"c= z", uilib.term_key(&&term, 'z')[0], $ad)
+        uilib.key_mods = 0
+        check(iso:"a without c=", uilib.term_key(&&term, 'a')[0], 'a')
+        term.cbm_graphics = false
+        uilib.term_close(&&term)
+    }
+
     ; a cell drawn by set_cell() is on the screen's background, whatever
     ; was there (a terminal's background, under a menu)
     sub cell_background() {
@@ -508,6 +553,7 @@ main {
         term.host = uilib.TERM_LATIN1
         term.del_7f = false
         term.meta = false
+        term.cbm_graphics = false
     }
 
     ; the wanted cells are screen codes of the lowercase set: a is $01, A $41

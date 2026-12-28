@@ -37,6 +37,8 @@ input when none is named, a command a line:
     pc key end              the rest of the line, on a machine with a PC
                             keyboard's End, Page Up and Page Down (the
                             Picocomputer); skipped on the others
+    cbm expect text         the rest of the line, on a Commodore, where
+                            C= with a letter types a graphics character
     ended                   until the program has ended (the C64's
                             and the MEGA65's "ready.", the F256's
                             SuperBASIC)
@@ -346,6 +348,7 @@ class Rp6502:
 
     FRAMES = 10  # frames between two looks at the screen
     PC_KEYS = True  # End, Page Up, Page Down
+    CBM_KEYS = False  # C= with a letter types a graphics character
 
     def __init__(self, rom, timeout):
         self.timeout = timeout
@@ -492,6 +495,7 @@ class F256:
 
     FRAMES = 10  # frames between two looks at the screen
     PC_KEYS = True  # End, Page Up, Page Down (shift-HOME, CTRL with up, down)
+    CBM_KEYS = False  # C= with a letter types a graphics character
 
     def __init__(self, program, timeout, mame, roms, sdcard):
         self.timeout = timeout
@@ -625,6 +629,7 @@ class F256:
 
 class Machine:
     PC_KEYS = False
+    CBM_KEYS = True
 
     def __init__(self, link, timeout, screen=None, kind="c64"):
         self.link = link
@@ -754,6 +759,8 @@ def run_line(machine, line, out=sys.stdout):
         return True
     if command == "pc":
         return run_line(machine, rest, out) if machine.PC_KEYS else True
+    if command == "cbm":
+        return run_line(machine, rest, out) if machine.CBM_KEYS else True
     if command == "key":
         # keys that follow each other with the same modifiers go together
         row, held = [], 0

@@ -273,6 +273,17 @@ uilib {
     ubyte[26] cbm_letters = [$b0, $bf, $bc, $ac, $b1, $bb, $a5, $b4, $a2, $b5, $a1, $b6, $a7,
                              $aa, $b9, $af, $ab, $b2, $ae, $a3, $b8, $be, $b3, $bd, $b7, $ad]
 
+    ; the graphics character that C= and a letter type on a Commodore
+    ; keyboard (the letter, with MOD_CBM, from getkey()), else 0
+    sub cbm_graphic(ubyte key) -> ubyte {
+        if key_mods & MOD_CBM != 0 {
+            key = fold_case(key)
+            if key >= 'a' and key <= 'z'
+                return cbm_letters[key - 'a']
+        }
+        return 0
+    }
+
     ; a key typed with C= or CTRL held as its letter, else the key
     sub command_letter(ubyte key) -> ubyte {
         ; (in ISO, Alt gives the letter itself)

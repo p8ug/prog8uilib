@@ -7,7 +7,10 @@
 ; play what a BBS might send, in ANSI and in PETSCII.  F1 switches the
 ; terminal between the two, F7 leaves.  C=-M (Alt-M) brings up a menu bar
 ; over the terminal's first row, which goes away with its menu
-; (menubar_popup()), as a full screen terminal would have it.
+; (menubar_popup()), as a full screen terminal would have it.  In
+; PETSCII C= with a letter types its graphics character, and the other
+; end's $8e and $0e switch the screen to the uppercase set and back; the
+; menu is in the lowercase one.
 main {
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
     uilib.Terminal term
@@ -67,6 +70,7 @@ main {
         term.width = w
         term.height = h - 1
         term.mode = uilib.TERM_ANSI
+        term.cbm_graphics = true
         void uilib.term_open(&&term, &&style, false)
         void strings.copy(uilib.MOD_CBM_LABEL, menu_label)
         void strings.append(menu_label, "m menu")
@@ -99,6 +103,7 @@ main {
                 uilib.KEY_F7 -> break
                 else -> echo(key)
             }
+            charset()
         }
         uilib.term_close(&&term)
         txt.cls()
@@ -126,7 +131,11 @@ main {
     ; for Quit.
     sub menu() -> bool {
         uilib.term_focus(&&term, false)
+        if term.upper and not uilib.ISO
+            txt.lowercase()
         ubyte command = uilib.menubar_popup(&&bar, 0)
+        term.charset_changed = true
+        charset()
         uilib.term_focus(&&term, true)
         when command {
             CMD_ANSI, CMD_PETSCII -> {
@@ -140,6 +149,18 @@ main {
             CMD_QUIT -> return false
         }
         return true
+    }
+
+    ; the screen's character set, the other end's ($0e, $8e)
+    sub charset() {
+        ; (an ISO screen has one set: PETSCII is shown in it)
+        if term.charset_changed and not uilib.ISO {
+            term.charset_changed = false
+            if term.upper
+                txt.uppercase()
+            else
+                txt.lowercase()
+        }
     }
 
     sub help() {

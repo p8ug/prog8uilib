@@ -310,6 +310,7 @@ reads the same in both projects:
 | `expect text`, `absent text` | fails unless (if) the screen has it now |
 | `screen` | prints the screen as text |
 | `pc key end` | the rest of the line, only on a machine with End, Page Up and Page Down (the Picocomputer) |
+| `cbm expect there+` | the rest of the line, only on a Commodore, where C= with a letter types a graphics character (not the Picocomputer and the F256) |
 | `ended` | until the program has ended (the C64's and MEGA65's `ready.`, the Picocomputer's exit) |
 | `sleep 2` | seconds |
 | `quit` | the end: VICE quits, the Ultimate goes on |
@@ -643,9 +644,22 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
 | `term_close(&&t)` | puts back the screen under it, when `keep` kept it |
 
 - **PETSCII**: the colour codes, reverse on and off, the cursor keys,
-  Home, CLR, DEL and INST, and Return (which also ends reverse).  The
+  Home, CLR, DEL and INST, and Return (which also ends reverse).  After a
+  line's last column the cursor moves as the C64's KERNAL has it (tried in
+  VICE): left, DEL, right and up go from the next line's start (left and
+  DEL to the last column), and down, Return and the next character to the
+  next line, once.  `$0e` and `$8e` (the lowercase and the uppercase set,
+  which C64 BBSes send) set `t.upper` and `t.charset_changed`: the program
+  switches the screen's set (`txt.uppercase()`, `txt.lowercase()`), clears
+  `t.charset_changed`, and goes back to the lowercase set while a menu is up,
+  as the `term` demo does (not in ISO, which has one set).  `$08` and `$09`
+  (the lock) are left out.  The
   keys are sent as they are (uilib's `KEY_` codes are PETSCII's), but End,
   Page Up, Page Down and `KEY_BOTTOM`, which PETSCII has not, send nothing.
+  C= with a letter sends nothing (the program reads the C= keys it wants
+  first), or with `t.cbm_graphics` the graphics character that a
+  Commodore's keyboard types for it (`cbm_graphic()`; not on the F256 and
+  the Picocomputer).
 - **ANSI**: CR, LF, BS and Tab; `ESC [` with `A`-`G`, `H`, `f`, `d`
   (the cursor), `J`, `K`, `X` (erasing), `L`, `M` (lines in and out), `@`,
   `P` (characters in and out), `S`, `T` (scrolling up and down), `r`

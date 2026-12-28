@@ -24,6 +24,10 @@ expect    moved
 expect abdef
 type there
 expect there
+# C= with a letter: its graphics character on a Commodore (C=-A, an
+# upper left corner)
+cbm key c=-a
+cbm expect there+
 # F1: ANSI, the window cleared; Return is CR and the echo's LF
 key f1
 expect f1 ansi

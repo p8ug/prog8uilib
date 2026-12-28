@@ -47,6 +47,8 @@
 ;                                     -encoding iso), false for PETSCII
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;                                     (uilib_features.SAVE_SIZE's default)
+;   cbm_graphic(key)                  the graphics character of C= and a
+;                                     letter (key, with MOD_CBM), else 0
 ;   save_ram(on)                      makes the save stack's memory
 ;                                     readable (on) and puts back what was
 ;                                     (off), around each row: the C64's

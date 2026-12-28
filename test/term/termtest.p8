@@ -215,7 +215,13 @@ main {
         check_text(iso:"c= x sends nothing", uilib.term_key(&&term, 'x'), iso:"")
         term.meta = true
         check_text(iso:"meta: c= x sends esc x", uilib.term_key(&&term, 'x'), iso:"\x1bx")
+        ; CTRL-I and CTRL-X, which getkey() gives as Tab and back-Tab
+        uilib.key_mods = uilib.MOD_CTRL
+        check_text(iso:"ctrl-i sends 09", uilib.term_key(&&term, uilib.KEY_TAB), iso:"\x09")
+        check_text(iso:"ctrl-x sends 18", uilib.term_key(&&term, uilib.KEY_BACKTAB), iso:"\x18")
         uilib.key_mods = 0
+        check_text(iso:"tab sends 09", uilib.term_key(&&term, uilib.KEY_TAB), iso:"\x09")
+        check_text(iso:"back-tab sends esc [ z", uilib.term_key(&&term, uilib.KEY_BACKTAB), iso:"\x1b[Z")
         uilib.term_print(&&term, iso:"\x1b[1m")
         check(iso:"bold: the bright colour", term.color, term.bright)
         check(iso:"the bright colour is not the normal one", (term.bright != term.normal) as ubyte, 1)

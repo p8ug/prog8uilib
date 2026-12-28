@@ -446,6 +446,10 @@ uilib {
         ubyte letter = key & $1f
         if key_mods & MOD_CTRL != 0 and letter >= 1 and letter <= 26 and key & $40 != 0
             return term_sent1(letter)
+        ; CTRL-I and CTRL-X, which getkey() gives as Tab and back-Tab: their
+        ; codes are the same
+        if key_mods & MOD_CTRL != 0 and (key == KEY_TAB or key == KEY_BACKTAB)
+            return term_sent1(key)
         ; C= and a letter: its graphics character
         if t.cbm_graphics and not term_ansi(t.mode) {
             ubyte graphic = cbm_graphic(key)
@@ -493,6 +497,7 @@ uilib {
             }
             KEY_ESCAPE -> return term_sent1($1b)
             KEY_TAB -> return term_sent1($09)
+            KEY_BACKTAB -> return term_csi($5a, 0)          ; ESC [ Z
             KEY_UP -> return term_cursor_key(t, $41)        ; A
             KEY_DOWN -> return term_cursor_key(t, $42)      ; B
             KEY_RIGHT -> return term_cursor_key(t, $43)     ; C

@@ -252,6 +252,10 @@ uictl"; the same script commands as nk's `nkctl.py`).  After a change to
 the terminal (`uilib_term`) also run `make test-term`
 (`tools/termtest.sh`: `test/term/termtest.p8` on the X16's testbench,
 the cells read back: frames, sizes, parameters).  After a change to
+the file routines (`uilib_files_platform.p8`) run `make test-write`
+(`tools/writetest.sh`: `test/files/wtest.p8` in VICE on a 1541 and a
+1581: a file written a piece at a time with another read between, append,
+a full disk).  After a change to
 the editor's file reading or writing also run `make test-files`
 (`tools/filetest.sh`: line ends and the character set, on the X16's
 testbench).  After a change for the MEGA65 also run `make test-m65`:

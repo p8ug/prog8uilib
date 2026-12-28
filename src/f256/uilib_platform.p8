@@ -85,6 +85,12 @@ uilib {
         return color & $0f
     }
 
+    ; opens a file to write at its end (write_file_append()): the kernel
+    ; does not append yet
+    sub open_append(str name) -> bool {
+        return false
+    }
+
     ; the graphics character of C= and a letter: none here
     sub cbm_graphic(ubyte key) -> ubyte {
         return 0

@@ -220,6 +220,9 @@ PROGS += build/edit-c64hl.prg build/edit-cx16hl.prg
 test-files:
 	tools/filetest.sh
 
+test-write:
+	tools/writetest.sh
+
 test-term:
 	tools/termtest.sh
 
@@ -233,7 +236,7 @@ check-hl:
 emu-cx16iso:	build/$(DEMO)-cx16iso.prg
 	x16emu -scale 2 -fsroot build -run -prg $<
 
-.PHONY: all check check-xmem check-iso check-hl test-files test-term bench-term emu-cx16iso clean disk test test-plus4 test-f256 test-f256-one test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
+.PHONY: all check check-xmem check-iso check-hl test-files test-write test-term bench-term emu-cx16iso clean disk test test-plus4 test-f256 test-f256-one test-c64 test-c64reu test-c64u test-mega65 test-mega65xmem test-m65 test-rp6502 $(addprefix check-,$(TARGETS)) emu-c64reu emu-c128reu emu-mega65xmem $(addprefix emu-,$(TARGETS)) push-to-c64u
 
 all: $(PROGS)
 

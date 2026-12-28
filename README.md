@@ -414,6 +414,28 @@ number) before `dialog_run()`, and back to NULL after it.  The menu demo
 has File, Save log as, and asks to save a changed log when it ends (not on
 the VIC-20 and the PET, whose demos have no room for it).
 
+### A file a piece at a time
+
+A file can be written while the program goes on with other things (a
+terminal's capture, a file transfer): `write_file_open(name)` replaces a
+file of that name, `write_file_append(name)` adds to one or makes it (not
+on the F256, whose kernel does not append yet: `write_ok` is false),
+`write_file_bytes(bytes, count)` writes a piece, and `write_file_close()`
+says whether all of it was written; `file_error()` says what went wrong.
+`uilib.write_ok` says whether it is going well: false when the file could
+not be opened, or after an error.  Between two pieces the program may
+draw, read keys, open menus and read or write another file: on the
+Commodores each piece is sent to the drive on its own (`CHKOUT` and
+`CLRCHN`), the drive's command channel stays open while a file is (closing
+it closes all of the drive's files), shared by reading and writing, and
+writing has its own channel on the drive (3, reading's is 2).
+`write_file_check()` asks the drive whether all is well: a full disk is in
+the drive's status, not the KERNAL's, and comes back from it before the
+end ("72, disk full").  A 1541 takes 0.3 to 0.4 s for 128 bytes, a 1581
+half of that.  `read_file_open()`, `read_file_bytes()` and
+`read_file_close()` read one a piece at a time the same way.
+`make test-write` tries it in VICE, on a 1541 and a 1581.
+
 ### Drives
 
 `uilib.drive_choose(&&style)` (from `uilib_files`) lists the drives that

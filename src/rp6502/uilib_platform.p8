@@ -142,6 +142,12 @@ uilib {
         return color >> 4
     }
 
+    ; opens a file to write at its end (write_file_append()), made when
+    ; there is none
+    sub open_append(str name) -> bool {
+        return diskio.f_open_w_append(name)
+    }
+
     ; the graphics character of C= and a letter: none here
     sub cbm_graphic(ubyte key) -> ubyte {
         return 0

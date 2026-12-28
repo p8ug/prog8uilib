@@ -150,13 +150,28 @@ uilib {
     }
 
     ; writing a file a piece at a time: write_file_open(name) (it replaces
-    ; a file of that name), write_file_bytes() for each piece, then
-    ; write_file_close(), which says whether all of it was written
+    ; a file of that name) or write_file_append(name) (it adds to one, or
+    ; makes it), write_file_bytes() for each piece, then write_file_close(),
+    ; which says whether all of it was written.  write_ok says whether it
+    ; is going well.  Between two pieces the program may do other things.
     bool write_ok
     sub write_file_open(str name) {
         write_ok = diskio.f_open_w(name)
         if not write_ok
             keep_error()
+    }
+
+    ; as write_file_open(), but at the end of the file (the platform's
+    ; open_append(): not on the F256, whose kernel does not append yet)
+    sub write_file_append(str name) {
+        write_ok = open_append(name)
+        if not write_ok
+            keep_error()
+    }
+
+    ; whether the file is going well: each piece says so here
+    sub write_file_check() -> bool {
+        return write_ok
     }
 
     sub write_file_bytes(^^ubyte bytes, uword count) {

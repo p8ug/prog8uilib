@@ -72,6 +72,8 @@ uilib {
         bool meta           ; ANSI: C= (Alt) with a key sends ESC and the key
         bool cbm_graphics   ; PETSCII: C= with a letter sends its graphics
                             ; character, as a Commodore's keyboard types it
+        bool smooth         ; each line scrolls on its own, not several at
+                            ; once (jump scrolling)
         ^^ubyte glyphs      ; the lines' and blocks' screen codes, TERM_GLYPHS + 1
                             ; of them (G_ order); NULL for the platform's
         ; (the rest is the terminal's: term_open() sets it)
@@ -333,12 +335,15 @@ uilib {
             ; a run of printable characters at once, or a byte the long way
             ubyte n = term_run(bytes, count)
             if n == 0 {
+                term_ahead = bytes + 1
+                term_ahead_left = count - 1
                 term_byte(@(bytes))
                 n = 1
             }
             bytes += n
             count -= n
         }
+        term_ahead_left = 0
         term_store(t)
         term_cursor_show(t)
     }
@@ -813,40 +818,139 @@ uilib {
     ; the cursor a line down; on the scrolling region's last line the
     ; region scrolls up instead (below the region the cursor stops at the
     ; window's last line)
+    ;
+    ; Jump scrolling: the line feeds that come after it in what term_write()
+    ; was given, with nothing between them that moves the cursor
+    ; (term_ahead_lines()), scroll with it, at once; the cursor goes to the
+    ; line where the next one's text goes.  What is on the screen at the
+    ; end is the same.
     sub term_down() {
-        if term_now.y == term_now.region_bottom
-            term_scroll(term_now.region_top, false)
-        else if term_now.y + 1 < term_rows
+        if term_now.y == term_now.region_bottom {
+            ubyte n = 1
+            if not term_now.smooth {
+                n = min(1 + term_ahead_lines(), term_now.region_bottom - term_now.region_top + 1)
+                term_now.y -= n - 1
+            }
+            term_scroll(term_now.region_top, false, n)
+        } else if term_now.y + 1 < term_rows
             term_now.y++
+    }
+
+    ; what term_write() has after the byte it is at, for term_ahead_lines()
+    ^^ubyte term_ahead
+    uword term_ahead_left = 0
+
+    ; the line feeds ahead (PETSCII: Returns) up to the first thing that
+    ; would move the cursor or erase otherwise: printable characters, CR,
+    ; BS, Tab, BEL, and in ANSI ESC [ ... K and ESC [ ... m (not a
+    ; background's, nor any with a background set: the lines scrolled in
+    ; take it); PETSCII's colours and reverse
+    sub term_ahead_lines() -> ubyte {
+        ubyte lines = 0
+        ^^ubyte p = term_ahead
+        uword left = term_ahead_left
+        bool ansi = term_ansi(term_now.mode)
+        while left != 0 and lines < 255 {
+            ubyte b = p^^
+            p++
+            left--
+            if ansi {
+                if b >= $20 and b != $7f
+                    continue
+                when b {
+                    $0a, $0b, $0c -> lines++
+                    $0d, $08, $09, $07 -> {
+                    }
+                    $1b -> {
+                        ; ESC [ numbers m or K
+                        if left == 0 or p^^ != $5b
+                            break
+                        p++
+                        left--
+                        bool background = false
+                        ubyte number = 0
+                        while left != 0 {
+                            b = p^^
+                            if b < $30 or b > $3b
+                                break
+                            p++
+                            left--
+                            if b == $3b {
+                                number = 0
+                                continue
+                            }
+                            number = number * 10 + b - $30
+                            if (number >= 40 and number <= 49) or (number >= 100 and number <= 107)
+                                background = true
+                        }
+                        if left == 0
+                            break
+                        p++
+                        left--
+                        if b == $4b
+                            continue
+                        if b != $6d or background or term_now.bg != TERM_DEFAULT
+                            break
+                    }
+                    else -> break
+                }
+            } else {
+                if b & $7f >= $20
+                    continue
+                when b {
+                    $0d, $8d -> lines++
+                    $12, $92, $07 -> {
+                    }
+                    else -> {
+                        ; a colour code, else something that moves
+                        bool color = false
+                        ubyte i
+                        for i in 0 to len(term_petscii_colors) - 1 {
+                            if term_petscii_colors[i] == b
+                                color = true
+                        }
+                        if not color
+                            break
+                    }
+                }
+            }
+        }
+        return lines
     }
 
     ; the cursor a line up; on the scrolling region's first line the region
     ; scrolls down instead
     sub term_up() {
         if term_now.y == term_now.region_top
-            term_scroll(term_now.region_top, true)
+            term_scroll(term_now.region_top, true, 1)
         else if term_now.y != 0
             term_now.y--
     }
 
     ; the lines from first to the scrolling region's last scroll a line up
     ; (down: down), and the line left free is cleared
-    sub term_scroll(ubyte first, bool down) {
+    ; the lines from first to the region's last, n lines down or up, and
+    ; the lines that come in cleared
+    sub term_scroll(ubyte first, bool down, ubyte n) {
         ubyte last = term_now.region_bottom
+        n = min(n, last - first + 1)
+        if n == 0
+            return
+        ubyte r
         if down {
-            ubyte r = last
-            while r > first {
-                term_copy_row(r - 1, r)
+            r = last
+            while r >= first + n {
+                term_copy_row(r - n, r)
                 r--
             }
-            term_erase(first, 0, term_cols)
+            term_erase_rows(first, n)
         } else {
             r = first
-            while r < last {
-                term_copy_row(r + 1, r)
+            while r + n <= last {
+                term_copy_row(r + n, r)
                 r++
             }
-            term_erase(last, 0, term_cols)
+            term_erase_rows(last - n + 1, n)
         }
     }
 
@@ -1386,17 +1490,13 @@ uilib {
             }
             $4c, $4d -> {                                       ; L M: insert, delete lines
                 ; (in the scrolling region, from the cursor's line down)
-                if y >= term_now.region_top and y <= term_now.region_bottom {
-                    repeat min(n, term_now.region_bottom - y + 1)
-                        term_scroll(y, final == $4c)
-                }
+                if y >= term_now.region_top and y <= term_now.region_bottom
+                    term_scroll(y, final == $4c, n)
                 term_now.x = 0
             }
             $53, $54 -> {                                       ; S T: scroll up, down
-                if not term_now.private {
-                    repeat min(n, term_now.region_bottom - term_now.region_top + 1)
-                        term_scroll(term_now.region_top, final == $54)
-                }
+                if not term_now.private
+                    term_scroll(term_now.region_top, final == $54, n)
             }
             $72 -> {                                            ; r: the scrolling region
                 ubyte top = term_arg(0, 1) - 1

@@ -84,6 +84,7 @@ main {
         backgrounds()
         cell_background()
         petscii_wrap()
+        jump_scroll()
 
         uilib.done()
         if failures == 0
@@ -558,6 +559,54 @@ main {
         emudbg.console_nl()
     }
 
+    ; jump scrolling (several line feeds at once) leaves what scrolling a
+    ; line at a time does: the same text both ways in a window of 12 x 5,
+    ; every cell compared
+    ubyte[60] cells_smooth
+    ubyte[60] colors_smooth
+    sub jump_scroll() {
+        jump_same(iso:"jump: lines", iso:"one\x0d\x0atwo\x0d\x0athree\x0d\x0afour\x0d\x0afive\x0d\x0asix\x0d\x0aseven\x0d\x0aeight\x0d\x0a", false)
+        jump_same(iso:"jump: more than the window", iso:"a\x0ab\x0ac\x0ad\x0ae\x0af\x0ag\x0ah\x0ai\x0aj\x0ak\x0al\x0a", false)
+        jump_same(iso:"jump: colours", iso:"\x1b[31mred\x1b[0m\x0d\x0a\x1b[1;32mgreen\x1b[m\x0d\x0ax\x0d\x0ay\x0d\x0az\x0d\x0aw\x0d\x0a", false)
+        jump_same(iso:"jump: a long line wraps", iso:"1\x0d\x0a2\x0d\x0aabcdefghijklmnopqrstuvwxyz\x0d\x0a3\x0d\x0a4\x0d\x0a5\x0d\x0a", false)
+        jump_same(iso:"jump: erase in line", iso:"xxxxxxxx\x0d\x0ayyyy\x1b[K\x0d\x0a\x1b[2Kz\x0d\x0a1\x0d\x0a2\x0d\x0a3\x0d\x0a", false)
+        jump_same(iso:"jump: a background", iso:"\x1b[44mblue\x0d\x0ab\x0d\x0ac\x1b[0m\x0d\x0ad\x0d\x0ae\x0d\x0af\x0d\x0a", false)
+        jump_same(iso:"jump: a cursor move", iso:"a\x0d\x0ab\x0d\x0ac\x0d\x0ad\x0d\x0ae\x1b[2;3Hq\x0d\x0af\x0d\x0ag\x0d\x0a", false)
+        jump_same(iso:"jump: a region", iso:"\x1b[2;4r\x1b[4;1Ha\x0d\x0ab\x0d\x0ac\x0d\x0ad\x0d\x0a\x1b[r", false)
+        jump_same(iso:"jump: petscii", "one\rtwo\r\x1cred\r\x12rev\x92\rx\ry\rz\r", true)
+    }
+
+    sub jump_same(str name, str text, bool petscii) {
+        ubyte r, c
+        ubyte i
+        bool same = true
+        ubyte pass
+        for pass in 0 to 1 {
+            txt.cls()
+            open(0, 0, 12, 5, true)
+            if petscii
+                term.mode = uilib.TERM_PETSCII
+            term.smooth = pass == 0
+            void uilib.term_open(&&term, &&style, false)
+            uilib.term_focus(&&term, false)
+            uilib.term_print(&&term, iso:"\x1b[2J")
+            uilib.term_print(&&term, text)
+            i = 0
+            for r in 0 to 4 {
+                for c in 0 to 11 {
+                    if pass == 0 {
+                        cells_smooth[i] = uilib.get_char(c, r)
+                        colors_smooth[i] = uilib.get_color(c, r)
+                    } else if cells_smooth[i] != uilib.get_char(c, r) or colors_smooth[i] != uilib.get_color(c, r)
+                        same = false
+                    i++
+                }
+            }
+            uilib.term_close(&&term)
+        }
+        check(name, same as ubyte, 1)
+    }
+
     sub open(ubyte col, ubyte row, ubyte width, ubyte height, bool frameless) {
         term.title = uilib.NULL
         term.col = col
@@ -570,6 +619,7 @@ main {
         term.del_7f = false
         term.meta = false
         term.cbm_graphics = false
+        term.smooth = false
     }
 
     ; the wanted cells are screen codes of the lowercase set: a is $01, A $41

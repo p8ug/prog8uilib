@@ -8,7 +8,8 @@
 ; make bench-term: how quick the terminal (uilib_term.p8) is on the X16's
 ; testbench, in the CPU's cycles (emudbg.cpu_cycles(): 8 MHz): a full
 ; screen frameless terminal, characters written on a line without a
-; scroll, and scrolls of the whole window.
+; scroll, scrolls of the whole window, and ten lines in one write, jump
+; scrolling and smooth.
 main {
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
     uilib.Terminal term
@@ -45,6 +46,22 @@ main {
             uilib.term_print(&&term, iso:"\x0a")
         cycles = emudbg.cpu_cycles() - start
         report_long(iso:"cycles a scroll", cycles / 20)
+
+        ; ten short lines in one write, at the last line: jump scrolling
+        ; scrolls them at once, smooth scrolling a line at a time
+        ubyte pass
+        for pass in 0 to 1 {
+            term.smooth = pass == 1
+            start = emudbg.cpu_cycles()
+            repeat 10
+                uilib.term_print(&&term, iso:"one\x0d\x0atwo\x0d\x0athree\x0d\x0afour\x0d\x0afive\x0d\x0asix\x0d\x0aseven\x0d\x0aeight\x0d\x0anine\x0d\x0aten\x0d\x0a")
+            cycles = emudbg.cpu_cycles() - start
+            if pass == 0
+                report_long(iso:"cycles a line, jump", cycles / 100)
+            else
+                report_long(iso:"cycles a line, smooth", cycles / 100)
+        }
+        term.smooth = false
 
         uilib.done()
         sys.poweroff_system()

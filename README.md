@@ -797,6 +797,14 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   memory on the C64 and the C128, a cell at a time on the others).  On
   the X16 a character takes about 290 cycles (27,000 a second); on the C64
   40 lines of 38 take 37 jiffies (2,500 a second).
+  **Jump scrolling**: a line feed on the last line scrolls the lines
+  with it at once that come after it in the same `term_write()`, with
+  nothing between them that moves the cursor (printable characters, CR,
+  BS, Tab, `ESC [ ... K` and colours, but not a background's, go): ten
+  lines in one write take about 22,000 cycles a line on the X16, 123,000
+  a line at a time (`make bench-term`).  What is on the screen at the end
+  is the same; set `t.smooth` for a line at a time.  `ESC [ n L`, `M`,
+  `S` and `T` move their lines once too.
 - **Sizes** on the C64: about 4 KB, of which ANSI is 1.9 KB and PETSCII
   340 bytes; `USE_TERM_ANSI` or `USE_TERM_PETSCII` off leaves one out.
 

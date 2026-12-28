@@ -372,11 +372,18 @@ uilib {
                 }
             }
         }
+        ; a clipboard at the program's address has what was there before:
+        ; empty, the first time
+        if uilib_features.CLIPBOARD_AT != 0 and not clipboard_ready {
+            clipboard[0] = 0
+            clipboard_ready = true
+        }
         if KEYBOARD
             keyboard.on()
         if MOUSE
             mouse_show(true)
     }
+    bool clipboard_ready = false
 
     ; what a program calls before it ends (defer uilib.done() after init()):
     ; gives the keyboard back to the KERNAL when the scanner read it

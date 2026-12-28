@@ -128,6 +128,15 @@ uilib_features {
     ; the stack is read and written.
     const uword SAVE_AT = 0
 
+    ; where the input field's undo buffer, the dialog's and the clipboard
+    ; are: 0 for memory of their own in the program, or an address from
+    ; which their size (INPUT_UNDO_SIZE, DIALOG_UNDO_SIZE, CLIPBOARD_SIZE)
+    ; is the program's to give.  Ordinary RAM, not under a ROM: such as
+    ; the C64's $0400-$07ff when the screen is elsewhere (OSCII's font).
+    const uword INPUT_UNDO_AT = 0
+    const uword DIALOG_UNDO_AT = 0
+    const uword CLIPBOARD_AT = 0
+
     ; an input field's text as it was when it was started, for STOP and
     ; C=-Z: a field of more bytes (InputField.size) than this has no undo
     ; (STOP and C=-Z leave its text).  256 for every field; 1 for none.

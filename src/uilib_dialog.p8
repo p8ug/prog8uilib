@@ -65,7 +65,7 @@ uilib {
     ListBox dialog_list
     ; the controls' values, for when the dialog is cancelled
     const uword DIALOG_UNDO_SIZE = uilib_features.DIALOG_UNDO_SIZE
-    ^^ubyte dialog_undo_buffer = memory("uilib_dialog_undo", DIALOG_UNDO_SIZE, 1)
+    ^^ubyte dialog_undo_buffer = if uilib_features.DIALOG_UNDO_AT != 0 uilib_features.DIALOG_UNDO_AT else memory("uilib_dialog_undo", if uilib_features.DIALOG_UNDO_AT != 0 1 else DIALOG_UNDO_SIZE, 1)
 
     ; runs a dialog.  Returns the value of the button that was pressed, or
     ; 0 when it was cancelled.

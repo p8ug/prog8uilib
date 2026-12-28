@@ -119,7 +119,9 @@ when writing or debugging `%asm`, `asmsub`, `extsub`, or `.asm` code.
   its `key_routine` (keys before the keyboard, on every machine), `USE_TERM_ANSI` and
   `USE_TERM_PETSCII` for the terminal's character sets, `USE_TERM_GLYPHS`
   for its lines and blocks, `SAVE_SIZE`, `SAVE_AT` (the save stack at an
-  address of the program's, on the C64 under its ROMs),
+  address of the program's, on the C64 under its ROMs), `INPUT_UNDO_AT`,
+  `DIALOG_UNDO_AT` and `CLIPBOARD_AT` (the same for those buffers, in
+  ordinary RAM),
   `INPUT_UNDO_SIZE` and `DIALOG_UNDO_SIZE` for the save stack and the
   undo buffers, with
   smaller defaults on the VIC-20).  A copy of the module (such as

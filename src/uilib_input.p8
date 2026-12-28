@@ -46,7 +46,7 @@ uilib {
     ; (input_kept is false).
     const uword INPUT_UNDO_SIZE = uilib_features.INPUT_UNDO_SIZE
     const bool INPUT_UNDO_ALL = INPUT_UNDO_SIZE > 255
-    ^^ubyte input_undo = memory("uilib_undo", INPUT_UNDO_SIZE, 1)
+    ^^ubyte input_undo = if uilib_features.INPUT_UNDO_AT != 0 uilib_features.INPUT_UNDO_AT else memory("uilib_undo", if uilib_features.INPUT_UNDO_AT != 0 1 else INPUT_UNDO_SIZE, 1)
     bool input_undone = false
     bool input_kept = true
     ; the cursor, and the number of the first character the field shows
@@ -61,7 +61,7 @@ uilib {
     ; the clipboard: a text, shared by every field (and later the editor);
     ; uilib_features.USE_CLIPBOARD and CLIPBOARD_SIZE
     const ubyte CLIPBOARD_SIZE = if uilib_features.USE_CLIPBOARD uilib_features.CLIPBOARD_SIZE else 1
-    ^^ubyte clipboard = memory("uilib_clipboard", CLIPBOARD_SIZE, 1)
+    ^^ubyte clipboard = if uilib_features.CLIPBOARD_AT != 0 uilib_features.CLIPBOARD_AT else memory("uilib_clipboard", if uilib_features.CLIPBOARD_AT != 0 1 else CLIPBOARD_SIZE, 1)
 
     const ubyte EDIT_UNDO = 1
     const ubyte EDIT_CUT = 2

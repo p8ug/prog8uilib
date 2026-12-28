@@ -12,6 +12,8 @@ uilib {
 
     ; the program is ISO: built with -encoding iso, on the X16
     const bool ISO = sys.target == 16 and 'a' == $61
+    ; the screen has Latin-1's characters: with the X16's ISO font
+    const bool LATIN1 = ISO
 
     ; shade and block characters, e.g. for a window's shadow
     const ubyte GLYPH_SHADE = if ISO $b7 else $66       ; middle dot; checkerboard

@@ -57,6 +57,8 @@ uilib {
 
     ; the strings are ISO, as the screen is
     const bool ISO = true
+    ; the font's $a0-$ff are lines and shapes, not Latin-1's characters
+    const bool LATIN1 = false
     sub screen_char(ubyte ch) -> ubyte {
         return ch
     }

@@ -708,12 +708,13 @@ uilib {
     ; on the next line
     sub term_put(ubyte b) {
         if term_ansi(term_now.mode) {
-            if not ISO {
+            if not LATIN1 {
                 if b >= $c0
                     b = term_latin1_letters[b - $c0]  ; without its accent
-                else if b < $80
-                    b = term_to_petscii(b)
-                else if b == $a0
+                else if b < $80 {
+                    if not ISO
+                        b = term_to_petscii(b)
+                } else if b == $a0
                     b = ' '                 ; (no-break space)
                 else
                     b = '?'

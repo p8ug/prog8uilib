@@ -48,6 +48,13 @@
 ;   ISO                               true when the strings and the screen
 ;                                     are ISO (the F256; the X16 built with
 ;                                     -encoding iso), false for PETSCII
+;   LATIN1                            true when screen_char() gives
+;                                     Latin-1's characters ($a0-$ff) a
+;                                     glyph of the font's (the X16's ISO
+;                                     font, the Picocomputer's), false
+;                                     when the terminal has to draw them
+;                                     without accents (the F256's font
+;                                     has lines and shapes there)
 ;   SAVE_SIZE                         bytes for the screen under menus
 ;                                     (uilib_features.SAVE_SIZE's default)
 ;   open_append(name)                 (a machine without src/cbm) opens a

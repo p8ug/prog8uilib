@@ -96,6 +96,8 @@ uilib {
     ; the strings are ISO 8859-15; the font is code page 437, which has the
     ; same ASCII
     const bool ISO = true
+    ; screen_char() has the font's for Latin-1's characters
+    const bool LATIN1 = true
 
     ; ISO 8859-15's $a0-$ff in code page 437: the letter itself where it has
     ; it, else the plain one

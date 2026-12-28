@@ -254,17 +254,23 @@ uilib {
     str file_status_text = "?" * 40
     sub file_status_read() -> ubyte {
         ubyte n = 0
+        ; to its very end (EOI), not to the Return: an X16's Calypso has a 0
+        ; after that, which would be the next status's first byte
+        bool ended = false
         void cbm.CHKIN(FILE_STATUS_CHANNEL)
         if_cc {
             repeat {
                 ubyte ch = cbm.CHRIN()
-                if cbm.READST() & $bf != 0 or ch == $0d
+                ubyte status = cbm.READST()
+                if status & $bf != 0
                     break
-                if n < len(file_status_text) - 1 {
+                if ch == $0d
+                    ended = true
+                if not ended and n < len(file_status_text) - 1 {
                     file_status_text[n] = ch
                     n++
                 }
-                if cbm.READST() != 0
+                if status != 0
                     break
             }
         }

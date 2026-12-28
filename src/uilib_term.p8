@@ -329,13 +329,93 @@ uilib {
             return
         term_cursor_hide(t)
         term_load(t)
-        repeat count {
-            term_byte(@(bytes))
-            bytes++
+        while count != 0 {
+            ; a run of printable characters at once, or a byte the long way
+            ubyte n = term_run(bytes, count)
+            if n == 0 {
+                term_byte(@(bytes))
+                n = 1
+            }
+            bytes += n
+            count -= n
         }
         term_store(t)
         term_cursor_show(t)
     }
+
+    ; draws the printable characters at bytes, up to count and the line's
+    ; end, with the colours worked out once; how many (0: the first is not
+    ; such a character, or the terminal is in the middle of something, and
+    ; term_byte() takes it).  ANSI: ASCII's $20-$7e, not in DEC line
+    ; drawing; PETSCII: all but the control codes.
+    sub term_run(^^ubyte bytes, uword count) -> ubyte {
+        if term_now.x >= term_cols or term_now.insert
+            return 0
+        bool ansi = term_ansi(term_now.mode)
+        if ansi {
+            if not uilib_features.USE_TERM_ANSI or term_now.state != TS_TEXT or term_now.utf8_left != 0
+                return 0
+            if term_now.g0_dec or term_now.g1_dec or term_now.shift_out
+                return 0
+        } else if not uilib_features.USE_TERM_PETSCII
+            return 0
+        ubyte room = min(term_cols - term_now.x, len(term_run_codes))
+        if count < room
+            room = lsb(count)
+        ubyte n = 0
+        while n < room {
+            ubyte b = bytes[n]
+            if ansi {
+                if b < $20 or b >= $7f
+                    break
+            } else if b & $7f < $20
+                break
+            n++
+        }
+        if n == 0
+            return 0
+        ; the colour, and the reverse bit where there is no background
+        ubyte color
+        ubyte bit = 0
+        if term_paper()
+            color = term_cell_color(term_now.rev)
+        else {
+            pen_style(term_now.color, term_now.rev != term_now.bg_rev)
+            color = pen_cell_color
+            bit = pen_bit
+        }
+        ubyte code
+        ubyte i
+        if ansi and not ISO {
+            ; ASCII's screen codes, from a table made the first time
+            if not term_ascii_made {
+                for i in 0 to len(term_ascii_codes) - 1
+                    term_ascii_codes[i] = screen_char(term_to_petscii(i + $20))
+                term_ascii_made = true
+            }
+            for i in 0 to n - 1 {
+                code = term_ascii_codes[bytes[i] - $20]
+                term_run_codes[i] = code | bit
+            }
+        } else {
+            for i in 0 to n - 1 {
+                code = bytes[i]
+                if not ansi and ISO
+                    code = term_to_ascii(code)
+                code = screen_char(code)
+                term_run_codes[i] = code | bit
+            }
+        }
+        put_cells(term_left + term_now.x, term_top + term_now.y, &term_run_codes, n, color)
+        term_now.last = code
+        term_now.has_last = true
+        term_now.x += n
+        return n
+    }
+    ubyte[80] term_run_codes        ; term_run()'s screen codes
+    ; ASCII's $20-$7e as screen codes on a PETSCII screen (term_run())
+    ubyte[95] term_ascii_codes
+    bool term_ascii_made = false
 
     ; the same for a string's bytes: in the terminal's character set
     ; (iso: and petscii: strings), not the program's

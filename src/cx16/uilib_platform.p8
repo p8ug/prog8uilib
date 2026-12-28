@@ -44,6 +44,38 @@ uilib {
     ; the background too
     alias restore_cell = txt.setcc2
 
+    ; count screen codes on a row from col, each with the colour byte that
+    ; restore_cell() takes: VERA's address set once, and its data port
+    ; going on by itself
+    sub put_cells(ubyte col, ubyte row, ^^ubyte codes, ubyte count, ubyte color) {
+        if count == 0
+            return
+        %asm {{
+            stz  cx16.VERA_CTRL
+            lda  #%00010000 | txt.VERA_TEXTMATRIX>>16
+            sta  cx16.VERA_ADDR_H
+            lda  p8v_col
+            asl  a
+            sta  cx16.VERA_ADDR_L
+            lda  p8v_row
+            clc
+            adc  #>txt.VERA_TEXTMATRIX
+            sta  cx16.VERA_ADDR_M
+            lda  p8v_codes
+            sta  P8ZP_SCRATCH_W1
+            lda  p8v_codes+1
+            sta  P8ZP_SCRATCH_W1+1
+            ldx  p8v_color
+            ldy  #0
+-           lda  (P8ZP_SCRATCH_W1),y
+            sta  cx16.VERA_DATA0
+            stx  cx16.VERA_DATA0
+            iny
+            cpy  p8v_count
+            bne  -
+        }}
+    }
+
     ; count cells of a row, characters and colours, to the same columns of
     ; another row: VERA's two data ports, one reading and one writing, two
     ; bytes a cell (the text matrix has 256 bytes a row)

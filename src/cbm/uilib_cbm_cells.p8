@@ -14,6 +14,51 @@ uilib {
     ; the C128's and the Plus/4's, of txt.DEFAULT_WIDTH (40) columns: a
     ; constant, which the multiplication is quicker for), else a cell at a
     ; time
+    ; count screen codes on a row from col, each with the colour that
+    ; restore_cell() takes: into the screen's memory on the C64 and the C128
+    ; (40 columns, the colours as they are there), else a cell at a time
+    sub put_cells(ubyte col, ubyte row, ^^ubyte codes, ubyte count, ubyte color) {
+        if count == 0
+            return
+        if SCREEN_IN_MEMORY and (sys.target == 64 or sys.target == 128) {
+            uword at = (row as uword) * txt.DEFAULT_WIDTH + col
+            copy_cells_to = SCREEN_RAM + at
+            copy_cells_color_to = COLOR_RAM + at
+            copy_cells_from = codes
+            ; (the addresses written into the loop's instructions)
+            %asm {{
+                lda  p8v_copy_cells_from
+                sta  _code+1
+                lda  p8v_copy_cells_from+1
+                sta  _code+2
+                lda  p8v_copy_cells_to
+                sta  _char+1
+                lda  p8v_copy_cells_to+1
+                sta  _char+2
+                lda  p8v_copy_cells_color_to
+                sta  _color+1
+                lda  p8v_copy_cells_color_to+1
+                sta  _color+2
+                ldy  p8v_color
+                ldx  p8v_count
+                dex
+_code           lda  $ffff,x
+_char           sta  $ffff,x
+                tya
+_color          sta  $ffff,x
+                dex
+                cpx  #$ff
+                bne  _code
+            }}
+        } else {
+            repeat count {
+                restore_cell(col, row, codes^^, color)
+                codes++
+                col++
+            }
+        }
+    }
+
     uword copy_cells_from
     uword copy_cells_to
     uword copy_cells_color_from

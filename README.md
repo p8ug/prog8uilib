@@ -780,7 +780,8 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   size to tell a telnet host.
 - **Parameters**: an escape sequence keeps sixteen (`TERM_PARAMS`), the
   rest are dropped.  A colour of 256 (`38;5;n`) or of red, green and blue
-  (`38;2;r;g;b`, and `48`'s) is skipped, with its numbers.
+  (`38;2;r;g;b`, and `48`'s) takes its numbers with it, and is the
+  nearest of the 16.
 - **The cursor** is the cell under it in reverse video.  The window has
   to be on the screen as a whole, and keeps nothing of what scrolls out
   of it.  It scrolls a row at a time with the platform's `copy_cells()`:
@@ -789,6 +790,13 @@ other end at all: what is typed comes back, and F3 and F5 play samples.
   text and colour pages on the F256; a cell at a time on the others.  A
   scroll of a full 80x60 window on the X16 takes about 132,000 cycles
   (60 a second; `make bench-term`), of 40x23 on the C64 2.7 jiffies.
+  A run of printable characters (up to a control code, an escape sequence
+  or the line's end) is drawn at once: the colours worked out once, ASCII
+  turned into screen codes from a table, and the cells put with the
+  platform's `put_cells()` (VERA's address set once on the X16, screen
+  memory on the C64 and the C128, a cell at a time on the others).  On
+  the X16 a character takes about 290 cycles (27,000 a second); on the C64
+  40 lines of 38 take 37 jiffies (2,500 a second).
 - **Sizes** on the C64: about 4 KB, of which ANSI is 1.9 KB and PETSCII
   340 bytes; `USE_TERM_ANSI` or `USE_TERM_PETSCII` off leaves one out.
 

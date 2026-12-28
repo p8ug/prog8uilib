@@ -200,6 +200,16 @@ uilib {
 
     ; count cells of a row, characters and colours, to the same columns of
     ; another row: the RIA's two ports, one reading and one writing
+    ; count screen codes on a row from col, each with the colour that
+    ; restore_cell() takes: a cell at a time
+    sub put_cells(ubyte col, ubyte row, ^^ubyte codes, ubyte count, ubyte color) {
+        repeat count {
+            restore_cell(col, row, codes^^, color)
+            codes++
+            col++
+        }
+    }
+
     sub copy_cells(ubyte col, ubyte from_row, ubyte to_row, ubyte count) {
         cell_at(col, from_row)
         rp6502.ria_step1 = 1

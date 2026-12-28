@@ -38,6 +38,9 @@
 ;                                     put() has them) on the screen
 ;   restore_cell(col, row, char, c)   puts back a character and the colour
 ;                                     that get_color() gave for it
+;   put_cells(col, row, codes, count, color)  puts count screen codes on
+;                                     a row, each with restore_cell()'s
+;                                     colour (the terminal's runs of text)
 ;   copy_cells(col, from, to, count)  copies count cells of row from,
 ;                                     characters and colours, to the same
 ;                                     columns of row to (the terminal's

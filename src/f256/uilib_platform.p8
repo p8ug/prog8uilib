@@ -322,6 +322,16 @@ uilib {
     ; count cells of a row, characters and colours, to the same columns of
     ; another row: a copy of memory with the text (I/O page 2) and then the
     ; colours (page 3) at $c000, a row screen_width bytes
+    ; count screen codes on a row from col, each with the colour that
+    ; restore_cell() takes: a cell at a time
+    sub put_cells(ubyte col, ubyte row, ^^ubyte codes, ubyte count, ubyte color) {
+        repeat count {
+            restore_cell(col, row, codes^^, color)
+            codes++
+            col++
+        }
+    }
+
     sub copy_cells(ubyte col, ubyte from_row, ubyte to_row, ubyte count) {
         uword from_at = f256.Screen + (from_row as uword) * screen_width + col
         uword to_at = f256.Screen + (to_row as uword) * screen_width + col

@@ -8,7 +8,9 @@
 ; Keys: Tab (CTRL-I on the C64) and shift-Tab move to the next and the
 ; previous control, as do the cursor keys that the control does not use
 ; (up and down in a field; left and right on a check box, radio button or
-; button; up and down at the ends of a list or of radio buttons).  Return
+; button; up and down at the ends of a list or of radio buttons).  Up and
+; down move over a radio button's options without choosing one: Space
+; chooses the one that has the focus.  Return
 ; presses the button that has the focus, or the first button.  Space
 ; toggles a check box or presses a button.  A hotkey moves to its control
 ; (a label's hotkey to the control after the label), toggles a check box,
@@ -74,6 +76,7 @@ uilib {
     ; file_save().  Set before dialog_run(), and back to NULL after it.
     ^^Control dialog_follow = NULL
     ubyte dialog_follow_index       ; its number in the dialog
+    ubyte dialog_option             ; the option of a radio button control that has the focus
     bool dialog_followed = false
 
     sub dialog_run(^^Dialog d, ^^Style style) -> ubyte {
@@ -92,7 +95,7 @@ uilib {
             }
         }
         if focus != 255
-            control_focus(d, style, focus)
+            control_focus(d, style, focus, 0)
 
         repeat {
             ubyte key = getkey()
@@ -139,7 +142,7 @@ uilib {
             if next != 255 and next != focus {
                 control_draw(d, style, focus, false)
                 focus = next
-                control_focus(d, style, focus)
+                control_focus(d, style, focus, key)
                 ; (a click in a field that gets the focus: its cursor goes there)
                 if MOUSE and key == KEY_MOUSE and control_at(d, focus).kind == ControlKind::input and control_key(d, focus, key)
                     control_draw(d, style, focus, true)
@@ -215,6 +218,7 @@ uilib {
                 while label != NULL {
                     if label_hotkey(label) == hotkey {
                         c.value = option
+                        dialog_option = option
                         return i, 255
                     }
                     label = label_next(label)
@@ -265,8 +269,10 @@ uilib {
                     return i, i
                 if kind == ControlKind::check
                     c.value ^= 1
-                else if kind == ControlKind::radio
+                else if kind == ControlKind::radio {
                     c.value = mouse_row - row
+                    dialog_option = c.value
+                }
                 else if kind == ControlKind::list and control_key(d, i, KEY_MOUSE) and list_chosen and i == focus
                     return i, dialog_default(d)
                 else if kind == ControlKind::input and i == focus
@@ -310,12 +316,20 @@ uilib {
         dialog_list.selected = c.value
     }
 
-    ; gives the focus to a control and draws it
-    sub control_focus(^^Dialog d, ^^Style style, ubyte index) {
+    ; gives the focus to a control and draws it.  key: the one that moved
+    ; the focus there.  A radio button's option with the focus is the first
+    ; one from above, the last from below, else the chosen one.
+    sub control_focus(^^Dialog d, ^^Style style, ubyte index, ubyte key) {
         ^^Control c = control_at(d, index)
         if c.kind == ControlKind::input {
             control_field(d, c, style)
             input_start(&&dialog_field)
+        } else if c.kind == ControlKind::radio {
+            dialog_option = c.value
+            when key {
+                KEY_TAB, KEY_DOWN, KEY_RIGHT -> dialog_option = 0
+                KEY_BACKTAB, KEY_UP, KEY_LEFT -> dialog_option = radio_count(c) - 1
+            }
         }
         control_draw(d, style, index, true)
     }
@@ -333,20 +347,24 @@ uilib {
                 }
             }
             ControlKind::radio -> {
+                ; up and down move the focus over the options, Space chooses
                 when key {
                     KEY_UP -> {
-                        if c.value != 0 {
-                            c.value--
+                        if dialog_option != 0 {
+                            dialog_option--
                             return true
                         }
                     }
                     KEY_DOWN -> {
-                        if c.value + 1 < radio_count(c) {
-                            c.value++
+                        if dialog_option + 1 < radio_count(c) {
+                            dialog_option++
                             return true
                         }
                     }
-                    ' ' -> return true
+                    ' ' -> {
+                        c.value = dialog_option
+                        return true
+                    }
                 }
             }
             ControlKind::list -> {
@@ -408,7 +426,7 @@ uilib {
                 while label != NULL {
                     bool chosen = option == c.value
                     pen_at(col, row)
-                    pen_style(color, focused and chosen)
+                    pen_style(color, focused and option == dialog_option)
                     out_mark(offsetof(Marks.radio_off), chosen)
                     out_label(label, hot_color)
                     label = label_next(label)

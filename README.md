@@ -488,7 +488,10 @@ A control's col and row count from the dialog's upper left corner.  The
 dialog changes the controls' values (and the fields' texts) in place;
 STOP, or a button whose value is 0, cancels it and puts them back.  Tab
 (CTRL-I on the C64) and shift-Tab, or the cursor keys that a control does
-not use, move the focus; Return presses the first button.  Radio button
+not use, move the focus; Return presses the first button.  Up and down
+move over a radio button's options, and on to the next control at the
+ends, without choosing one: Space chooses the one that has the focus (a
+hotkey or a click chooses at once).  Radio button
 options and message box buttons are labels separated by `|`; a message
 box's lines are separated by `\n`, and it returns the number of the
 button, or 255 for STOP.

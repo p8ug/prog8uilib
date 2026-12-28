@@ -59,6 +59,41 @@ wait Verbose
 expect [x] Verbose
 key space return
 absent Verbose
+# radio buttons (Output): down passes over the options to Ok and chooses
+# none; up from Ok comes to the last, Disk, which Space chooses; up from
+# the first leaves for the check box, and a hotkey chooses at once
+key c=-p
+wait Settings...
+key s
+wait Verbose
+key down down down return
+absent Verbose
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect (*) Program
+expect ( ) Disk
+key up space
+expect (*) Disk
+key return
+absent Verbose
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect (*) Disk
+key up up return
+absent Verbose
+key c=-p
+wait Settings...
+key s
+wait Verbose
+expect (*) Disk
+key p
+expect (*) Program
+key return
+absent Verbose
 key c=-t
 wait Target
 key stop

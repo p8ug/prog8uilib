@@ -1627,6 +1627,16 @@ uilib {
         ubyte most = max(max(r, g), b)
         ubyte chroma = most - min(min(r, g), b)
         bool clear = most >= 20 and chroma > most / 4 + most / 8
+        if not HAS_CELL_BACKGROUND {
+            ; a dark green is nearer to brown than to green, which is a light
+            ; one: twice as light.  (With backgrounds it is mostly on a light
+            ; green, where brown can be read and green cannot)
+            if clear and most < 24 and g > r and g > b {
+                r <<= 1
+                g <<= 1
+                b <<= 1
+            }
+        }
         uword least = $ffff
         ubyte best = 0
         uword grays = term_grays
